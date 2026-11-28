@@ -8227,6 +8227,12 @@ void cEditorCtrl::GenerateFromFile(bool index)
         generator.SetCodePage(GetCodePage());
         generator.mSpellCheckLanguage = mSpellCheckLanguage;
         generator.GetLayout()->SetHyphenationLanguage(mSpellCheckLanguage);
+        if (mLayout != nullptr)
+        {
+            generator.SetPaperSize(mLayout->GetStartPaperWidth(), mLayout->GetStartPaperHeight());
+            generator.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, mLayout->GetNoteFont(NOTE_KIND_FOOTNOTE));
+            generator.GetLayout()->SetNoteFont(NOTE_KIND_ENDNOTE, mLayout->GetNoteFont(NOTE_KIND_ENDNOTE));
+        }
 
         readable = generator.LoadFile(source);
         if (readable && index)

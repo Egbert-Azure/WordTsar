@@ -499,7 +499,7 @@ void CollectIndexMarks(cDocument *doc, const sParagraphLayout *paraLayout, PARAG
 
 /////////////////////////////////////////////////////////////////////////////
 // Lays the document out as print does: dot commands and markers hidden,
-// no active paragraph. Restore() puts the layout's own settings back and
+// no active paragraph, footnotes taking their space. Restore() puts the layout's own settings back and
 // lays the document out again; the destructor restores if still needed.
 /////////////////////////////////////////////////////////////////////////////
 class cPrintLayout
@@ -510,10 +510,12 @@ public:
         mShowControl = mLayout->GetShowControl() ;
         mActiveParagraph = mLayout->GetActiveParagraph() ;
         mMarkersVisible = mLayout->GetMarkersVisible() ;
+        mPrint = mLayout->GetPrintLayout() ;
 
         mLayout->SetShowControl(SHOW_NONE) ;
         mLayout->SetActiveParagraph(-1) ;
         mLayout->SetMarkersVisible(false) ;
+        mLayout->SetPrintLayout(true) ;
         mEditor->LayoutWholeDocument() ;
     }
 
@@ -535,6 +537,7 @@ public:
         mLayout->SetShowControl(mShowControl) ;
         mLayout->SetActiveParagraph(mActiveParagraph) ;
         mLayout->SetMarkersVisible(mMarkersVisible) ;
+        mLayout->SetPrintLayout(mPrint) ;
         mEditor->LayoutWholeDocument() ;
     }
 
@@ -544,6 +547,7 @@ private:
     eShowControl mShowControl ;
     PARAGRAPH_T mActiveParagraph ;
     bool mMarkersVisible ;
+    bool mPrint ;
     bool mRestored = false ;
 };
 

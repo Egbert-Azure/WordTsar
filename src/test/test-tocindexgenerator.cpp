@@ -938,3 +938,92 @@ TEST_CASE("GUI Generate - page numbers come from the open editor's font")
     CHECK(guiRun == bigRun) ;
     CHECK(guiRun != defaultRun) ;
 }
+
+
+namespace {
+
+/////////////////////////////////////////////////////////////////////////////
+/// Page of the .tc paragraph when `sourcePath` is laid out as the PDF
+/// printout lays it out, on `width` x `height` paper, with or without the
+/// space footnotes take on the page.
+/////////////////////////////////////////////////////////////////////////////
+PAGE_T PrintedPage(const std::string &sourcePath, COORD_T width, COORD_T height, const std::string &noteFont, bool print)
+{
+    cEditorCtrl editor ;
+    editor.SetFont("Monospace|12.0|0|0|0|0|0") ;
+    editor.SetPaperSize(width, height) ;
+    editor.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, noteFont) ;
+    REQUIRE(editor.LoadFile(sourcePath)) ;
+    cLayoutBase *layout = editor.GetLayout() ;
+    layout->SetShowControl(SHOW_NONE) ;
+    layout->SetActiveParagraph(-1) ;
+    layout->SetMarkersVisible(false) ;
+    layout->SetPrintLayout(print) ;
+    editor.LayoutWholeDocument() ;
+    PARAGRAPH_T heading = tocindextest::FindParagraph(editor, ".tc End #") ;
+    REQUIRE(heading != NOT_SET) ;
+    const sParagraphLayout *para = layout->GetParagraphLayout(heading) ;
+    REQUIRE(para != nullptr) ;
+    return para->endPage ;
+}
+
+} // namespace
+
+
+TEST_CASE("GUI Generate - page numbers match the print layout on 6 x 9 in paper with footnotes")
+{
+    ensureQApplication() ;
+
+    tocindextest::cScratchDir dir("guipaper") ;
+    REQUIRE(dir.IsValid()) ;
+    std::string sourcePath = dir.File("book.ws") ;
+    {
+        cEditorCtrl writer ;
+        cDocument *doc = writer.GetDocument() ;
+        doc->Clear() ;
+        for (int loop = 1 ; loop <= 150 ; loop++)
+        {
+            doc->Insert("Line " + std::to_string(loop)) ;
+            cDocument content ;
+            REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), content)) ;
+            content.SetPosition(2) ;
+            content.Insert("Note " + std::to_string(loop)) ;
+            doc->InsertNote(NOTE_KIND_FOOTNOTE, content) ;
+            doc->Insert(HARD_RETURN) ;
+        }
+        doc->Insert(".tc End #") ;
+        doc->Insert(HARD_RETURN) ;
+        doc->Insert(".ix Last") ;
+        doc->Insert(HARD_RETURN) ;
+        writer.GetLayout()->LayoutDocument(doc) ;
+        cWordstarFile file(&writer) ;
+        REQUIRE(file.SaveFile(sourcePath, doc->GetTextSize())) ;
+    }
+
+    const COORD_T width = 8640 ;
+    const COORD_T height = 12960 ;
+    const std::string noteFont = "Monospace|18.0|0|0|0|0|0" ;
+    PAGE_T printed = PrintedPage(sourcePath, width, height, noteFont, true) ;
+    PAGE_T letter = PrintedPage(sourcePath, 12240, 15840, noteFont, true) ;
+    PAGE_T screen = PrintedPage(sourcePath, width, height, noteFont, false) ;
+    PAGE_T plainNotes = PrintedPage(sourcePath, width, height, "", true) ;
+    MESSAGE("printed " << printed << " letter " << letter << " screen " << screen << " default note font " << plainNotes) ;
+    REQUIRE(letter != printed) ;
+    REQUIRE(screen != printed) ;
+    REQUIRE(plainNotes != printed) ;
+
+    cGenerateTestEditor editor ;
+    editor.SetFont("Monospace|12.0|0|0|0|0|0") ;
+    editor.SetPaperSize(width, height) ;
+    editor.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, noteFont) ;
+    editor.mChooserAnswer = sourcePath ;
+    editor.GenerateTOCFromFile() ;
+    editor.GenerateIndexFromFile() ;
+    REQUIRE(editor.mMessages.size() == 2) ;
+
+    cEditorCtrl reader ;
+    std::string stem = dir.File("book") ;
+    std::string page = std::to_string(printed) ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, stem + ".TOC")) == "End " + page) ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, stem + ".IDX")) == "Last, " + page) ;
+}
