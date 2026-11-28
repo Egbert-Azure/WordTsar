@@ -6377,7 +6377,7 @@ void cEditorCtrl::PageLayout(void)
     constexpr double PAPER_TOLERANCE = 30.0;      // twips
     int paperIndex = -1;
 
-    // Populate page size combo list; item data is the QPageSize id
+    // Populate page size combo list; item data is the QPageSize id, -1 for Custom
     for (int loop = 0; loop <= QPageSize::LastPageSize; loop++)
     {
         QPageSize psize(static_cast<QPageSize::PageSizeId>(loop));
@@ -6399,6 +6399,17 @@ void cEditorCtrl::PageLayout(void)
 
         pagelayout.mPaperSize->addItem(sizeText(psize.name(), widthTwips, heightTwips), loop);
     }
+
+    // 6 x 9 in has no QPageSize id; item data PAPER_6X9 stands for it
+    constexpr int PAPER_6X9 = -2;
+    const QSizeF sixByNine(6.0 * TWIPSPERINCH, 9.0 * TWIPSPERINCH);
+    if (paperIndex < 0 &&
+        std::fabs(sixByNine.width() - paperShort) <= PAPER_TOLERANCE &&
+        std::fabs(sixByNine.height() - paperLong) <= PAPER_TOLERANCE)
+    {
+        paperIndex = pagelayout.mPaperSize->count();
+    }
+    pagelayout.mPaperSize->addItem(sizeText("6 x 9 in", sixByNine.width(), sixByNine.height()), PAPER_6X9);
 
     if (paperIndex < 0)
     {
@@ -6510,9 +6521,11 @@ void cEditorCtrl::PageLayout(void)
 
         // Paper size has no dot command: it goes to Preferences, not the document
         int newPaper = pagelayout.mPaperSize->currentData().toInt();
-        if (pagelayout.mPaperSize->currentIndex() != paperIndex && newPaper >= 0)
+        if (pagelayout.mPaperSize->currentIndex() != paperIndex && (newPaper >= 0 || newPaper == PAPER_6X9))
         {
-            QSizeF newSize = pageTwips(QPageSize(static_cast<QPageSize::PageSizeId>(newPaper)));
+            QSizeF newSize = newPaper == PAPER_6X9
+                ? sixByNine
+                : pageTwips(QPageSize(static_cast<QPageSize::PageSizeId>(newPaper)));
             COORD_T width = static_cast<COORD_T>(std::lround(newSize.width()));
             COORD_T height = static_cast<COORD_T>(std::lround(newSize.height()));
 

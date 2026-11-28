@@ -29,6 +29,8 @@
 #include "src/core/document/document.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
 #include "src/input/wordtsarinput.h"  // For CTRL_* constants and eSpecialChars
 #include "src/input/moderninput.h"   // For Modern/CUA input handler tests
 #include "src/gui/menu/wordstarmenu.h"
@@ -18201,6 +18203,139 @@ TEST_CASE("Main window - startup with A4 saved in Preferences lays out on A4")
     CHECK(layout->GetPaperWidth() == doctest::Approx(width));
     CHECK(layout->GetPaperHeight() == doctest::Approx(height));
     delete window;
+
+    setenv("HOME", oldHome.c_str(), 1);
+    if (oldXdgEnv != nullptr)
+    {
+        setenv("XDG_CONFIG_HOME", oldXdg.c_str(), 1);
+    }
+    else
+    {
+        unsetenv("XDG_CONFIG_HOME");
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+
+    CHECK(fingerprint() == realBefore);
+}
+
+
+TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected again")
+{
+    ensureQApplication();
+
+    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
+    REQUIRE(realHome != nullptr);
+    const std::filesystem::path realConfig =
+        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
+    auto fingerprint = [&realConfig]()
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(realConfig, ec))
+        {
+            return std::string("missing");
+        }
+        QFile file(QString::fromStdString(realConfig.string()));
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
+        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
+        return sha.toStdString() + " " + std::to_string(mtime);
+    };
+    const std::string realBefore = fingerprint();
+
+    std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-pagelayout-XXXXXX").string();
+    REQUIRE(mkdtemp(dir.data()) != nullptr);
+    const std::string oldHome = std::getenv("HOME");
+    const char* oldXdgEnv = std::getenv("XDG_CONFIG_HOME");
+    const std::string oldXdg = oldXdgEnv != nullptr ? oldXdgEnv : "";
+    setenv("HOME", dir.c_str(), 1);
+    setenv("XDG_CONFIG_HOME", (dir + "/.config").c_str(), 1);
+    REQUIRE(cConfig::GetConfigFilePath().find(dir) == 0);
+
+    // Finds the open Page Layout dialog and its Paper Size list
+    auto openDialog = []() -> std::pair<QDialog*, QComboBox*>
+    {
+        for (QWidget* widget : QApplication::topLevelWidgets())
+        {
+            QDialog* dlg = qobject_cast<QDialog*>(widget);
+            if (dlg != nullptr && dlg->isVisible())
+            {
+                return {dlg, dlg->findChild<QComboBox*>("mPaperSize")};
+            }
+        }
+        return {nullptr, nullptr};
+    };
+    auto findItem = [](QComboBox* combo, const QString& prefix)
+    {
+        for (int index = 0; index < combo->count(); index++)
+        {
+            if (combo->itemText(index).startsWith(prefix))
+            {
+                return index;
+            }
+        }
+        return -1;
+    };
+
+    cEditorCtrl editor;
+    editor.SetPaperSize(12240, 15840);
+
+    int sixByNine = -1;
+    QString firstShown;
+    QTimer::singleShot(0, [&]()
+    {
+        auto [dlg, combo] = openDialog();
+        if (dlg == nullptr)
+        {
+            return;
+        }
+        if (combo != nullptr)
+        {
+            firstShown = combo->currentText();
+            sixByNine = findItem(combo, "6 x 9 in");
+            if (sixByNine >= 0)
+            {
+                combo->setCurrentIndex(sixByNine);
+            }
+        }
+        dlg->accept();
+    });
+    editor.PageLayout();
+
+    CHECK(sixByNine >= 0);
+    CHECK_FALSE(firstShown.startsWith("6 x 9 in"));
+    cLayoutBase* layout = editor.GetLayout();
+    CHECK(layout->GetPaperWidth() == doctest::Approx(8640));
+    CHECK(layout->GetPaperHeight() == doctest::Approx(12960));
+    {
+        cConfig saved;
+        saved.Load();
+        CHECK(saved.mPaperWidth == doctest::Approx(8640));
+        CHECK(saved.mPaperHeight == doctest::Approx(12960));
+    }
+
+    // Either way round, as .pr or=l swaps it
+    editor.SetPaperSize(12960, 8640);
+    QString secondShown;
+    int customIndex = 0;
+    QTimer::singleShot(0, [&]()
+    {
+        auto [dlg, combo] = openDialog();
+        if (dlg == nullptr)
+        {
+            return;
+        }
+        if (combo != nullptr)
+        {
+            secondShown = combo->currentText();
+            customIndex = findItem(combo, "Custom");
+        }
+        dlg->reject();
+    });
+    editor.PageLayout();
+
+    CHECK(secondShown.startsWith("6 x 9 in"));
+    CHECK(customIndex == -1);
 
     setenv("HOME", oldHome.c_str(), 1);
     if (oldXdgEnv != nullptr)
