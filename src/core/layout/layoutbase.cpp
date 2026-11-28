@@ -1916,8 +1916,9 @@ eDotCommandStatus cLayoutBase::ParseConditionalPageBreak(const std::string& comm
     // Calculate required space (lines * current line height)
     COORD_T requiredSpace = static_cast<COORD_T>(requiredLines * GetLineHeight());
 
-    // Calculate remaining space in box
-    COORD_T remainingSpace = currentBox->bottom - (currentBox->top + currentBox->currentY);
+    // Calculate remaining space in box above the page's footnotes
+    COORD_T remainingSpace = currentBox->bottom - (currentBox->top + currentBox->currentY)
+                           - (mPrintLayout ? GetFootnoteReserve(mCurrentPage) : 0);
 
     // If not enough space, trigger page break
     if (remainingSpace < requiredSpace)

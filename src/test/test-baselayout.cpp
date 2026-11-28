@@ -14658,3 +14658,71 @@ TEST_CASE("Footnote Font from Preferences sets the font and size of footnotes")
         CHECK(bodySnapshot() == body);
     }
 }
+
+
+TEST_CASE("Print layout: .cp counts the footnotes already on the page")
+{
+    ensureQApplication();
+
+    auto buildDoc = [](cDocument& doc, int fillers, bool withCp)
+    {
+        doc.Insert("Alpha");
+        cDocument content;
+        REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), content));
+        content.SetPosition(2);
+        content.Insert("First note line.\rSecond note line.\rThird note line.\r"
+                       "Fourth note line.\rFifth note line.\rSixth note line.");
+        doc.InsertNote(NOTE_KIND_FOOTNOTE, content);
+        doc.Insert("\r");
+        for (int i = 0; i < fillers; i++)
+        {
+            doc.Insert("Filler line.\r");
+        }
+        if (withCp)
+        {
+            doc.Insert(".cp 3\r");
+        }
+        doc.Insert("Target\r");
+    };
+
+    // lines that fit on page 1 below the footnote
+    cDocument probe;
+    buildDoc(probe, 200, false);
+    cLayout probeLayout;
+    probeLayout.SetShowControl(SHOW_NONE);
+    probeLayout.SetMarkersVisible(false);
+    probeLayout.SetPrintLayout(true);
+    probeLayout.LayoutDocument(&probe);
+    REQUIRE(probeLayout.GetPageFootnotes(1).lines.size() >= 6);
+    int capacity = 0;
+    for (PARAGRAPH_T para = 0; para < probeLayout.GetNumberOfParagraphs(); para++)
+    {
+        for (const sLineLayout& line : probeLayout.GetParagraphLayout(para)->lines)
+        {
+            if (line.pagenumber == 1)
+            {
+                capacity++;
+            }
+        }
+    }
+    REQUIRE(capacity > 5);
+
+    // two lines left on page 1 when the .cp 3 is reached
+    int fillers = capacity - 3;
+    cDocument doc;
+    buildDoc(doc, fillers, true);
+    cLayout layout;
+    layout.SetShowControl(SHOW_NONE);
+    layout.SetMarkersVisible(false);
+    layout.SetPrintLayout(true);
+    layout.LayoutDocument(&doc);
+
+    const sParagraphLayout* lastFiller = layout.GetParagraphLayout(fillers);
+    const sParagraphLayout* target = layout.GetParagraphLayout(fillers + 2);
+    REQUIRE(lastFiller != nullptr);
+    REQUIRE(target != nullptr);
+    REQUIRE(lastFiller->lines.empty() == false);
+    REQUIRE(target->lines.empty() == false);
+    CHECK(lastFiller->lines.front().pagenumber == 1);
+    CHECK(target->lines.front().pagenumber == 2);
+}
