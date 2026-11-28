@@ -227,6 +227,41 @@ TEST_CASE("TOC/Index generator - index sorts, merges duplicates, bolds, and skip
 }
 
 
+TEST_CASE("TOC/Index generator - index separators around bold page numbers are not bold")
+{
+    ensureQApplication() ;
+
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+
+    doc->Insert(".ix +Term\r") ;
+    doc->Insert(".pa\r") ;
+    doc->Insert(".ix +Term\r") ;
+    doc->Insert(".pa\r") ;
+    doc->Insert(".ix Term\r") ;
+
+    editor.GetLayout()->LayoutDocument(doc) ;
+
+    std::string sourcePath = "/tmp/wordtsar_indexgen_boldsep_source.ws" ;
+    std::string outputFile ;
+    bool ok = cTOCIndexGenerator::GenerateIndex(&editor, sourcePath, outputFile) ;
+    REQUIRE(ok) ;
+
+    std::string content = ReadWholeFile(outputFile) ;
+    for (char &c : content)
+    {
+        if (static_cast<unsigned char>(c) == static_cast<unsigned char>(MARKER_CHAR))
+        {
+            c = '*' ;
+        }
+    }
+
+    // Bold toggles (*) enclose each page number only.
+    CHECK(content.find("Term, *1*, *2*, 3") != std::string::npos) ;
+}
+
+
 TEST_CASE("TOC/Index generator - .tc dot entries are written verbatim in document order as working dot commands")
 {
     ensureQApplication() ;

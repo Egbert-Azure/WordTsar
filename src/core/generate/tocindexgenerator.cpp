@@ -830,24 +830,18 @@ bool cTOCIndexGenerator::GenerateIndex(cEditorBase *editor, const std::string &s
 
             if (combined.empty() == false)
             {
-                sourceDoc->Insert(", ") ;
-                bool boldOn = false ;
-                for (size_t loop = 0 ; loop < combined.size() ; loop++)
+                for (const auto &page : combined)
                 {
-                    if (loop > 0)
-                    {
-                        sourceDoc->Insert(", ") ;
-                    }
-                    if (combined[loop].second != boldOn)
+                    sourceDoc->Insert(", ") ;
+                    if (page.second == true)
                     {
                         sourceDoc->BeginBold() ;
-                        boldOn = combined[loop].second ;
                     }
-                    sourceDoc->Insert(std::to_string(combined[loop].first)) ;
-                }
-                if (boldOn == true)
-                {
-                    sourceDoc->BeginBold() ;
+                    sourceDoc->Insert(std::to_string(page.first)) ;
+                    if (page.second == true)
+                    {
+                        sourceDoc->BeginBold() ;
+                    }
                 }
             }
         }
