@@ -975,6 +975,7 @@ void cLayoutBase::SaveParagraphEndState(PARAGRAPH_T para)
     mParagraphLayout[para].endRawLineNum = mCurrentRawLineNumber;
     mParagraphLayout[para].endPageLineNum = mCurrentPageLineNumber;
     mParagraphLayout[para].endPage = mCurrentPage;
+    mParagraphLayout[para].endNewPagePending = mLayoutState->ShouldDoNewPage();
     mParagraphLayout[para].endBox = mCurrentBoxIndex;
     mParagraphLayout[para].endCumulativeHeight = mCurrentCumulativeHeight;
     mParagraphLayout[para].endScreenY = mScreenY;

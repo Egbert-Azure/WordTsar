@@ -600,7 +600,7 @@ bool cTOCIndexGenerator::GenerateTOC(cEditorBase *editor, const std::string &sou
         }
 
         const sParagraphLayout *paraLayout = layout->GetParagraphLayout(loop) ;
-        PAGE_T page = (paraLayout != nullptr) ? paraLayout->endPage : 1 ;
+        PAGE_T page = (paraLayout != nullptr) ? paraLayout->endPage + (paraLayout->endNewPagePending ? 1 : 0) : 1 ;
 
         // an entry starting with '.' is a dot command for the generated
         // file and is written unchanged
@@ -721,7 +721,7 @@ bool cTOCIndexGenerator::GenerateIndex(cEditorBase *editor, const std::string &s
         if (entry.crossref == false)
         {
             const sParagraphLayout *paraLayout = layout->GetParagraphLayout(loop) ;
-            entry.page = (paraLayout != nullptr) ? paraLayout->endPage : 1 ;
+            entry.page = (paraLayout != nullptr) ? paraLayout->endPage + (paraLayout->endNewPagePending ? 1 : 0) : 1 ;
         }
 
         entries.push_back(entry) ;

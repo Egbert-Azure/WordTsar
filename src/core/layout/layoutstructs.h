@@ -515,6 +515,7 @@ struct sParagraphLayout
     COORD_T endCumulativeHeight;            // Cumulative height after this paragraph
     COORD_T endScreenY;                     // Continuous screen Y after this paragraph
     COORD_T endBoxY;                        // Box fill position (relative to box.top) after this paragraph
+    bool endNewPagePending = false;         // .CP break pending: next text paragraph starts page endPage + 1
 
     // Header / footer defined by this paragraph (.HE / .FO / .Hn / .Fn)
     bool hasHeaderFooter = false;

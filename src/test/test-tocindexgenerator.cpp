@@ -1062,3 +1062,50 @@ TEST_CASE("GUI Generate - page numbers match the print layout on 6 x 9 in paper 
     CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, stem + ".TOC")) == "End " + page) ;
     CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, stem + ".IDX")) == "Last, " + page) ;
 }
+
+
+TEST_CASE("TOC/Index generator - .tc and .ix after a .cp that starts a new page get the new page")
+{
+    ensureQApplication() ;
+    tocindextest::cScratchDir dir("tocconditional") ;
+    REQUIRE(dir.IsValid()) ;
+
+    std::vector<std::string> source ;
+    const int filler = 33 ;
+    for (int loop = 1 ; loop <= filler ; loop++)
+    {
+        source.push_back("Line " + std::to_string(loop)) ;
+    }
+    source.push_back(".tc Before #") ;
+    source.push_back(".cp 4") ;
+    source.push_back(".. heading") ;
+    source.push_back(".tc Heading #") ;
+    source.push_back(".ix Heading") ;
+    source.push_back("Heading") ;
+    source.push_back("Body") ;
+    const PARAGRAPH_T lastFiller = filler - 1 ;
+    const PARAGRAPH_T heading = filler + 5 ;
+
+    cEditorCtrl print ;
+    print.GetLayout()->SetShowControl(SHOW_NONE) ;
+    print.GetLayout()->SetActiveParagraph(-1) ;
+    print.GetLayout()->SetMarkersVisible(false) ;
+    tocindextest::SetSource(print, source) ;
+    const sParagraphLayout *fillerPara = print.GetLayout()->GetParagraphLayout(lastFiller) ;
+    const sParagraphLayout *headingPara = print.GetLayout()->GetParagraphLayout(heading) ;
+    REQUIRE(fillerPara != nullptr) ;
+    REQUIRE(headingPara != nullptr) ;
+    REQUIRE(fillerPara->lines.empty() == false) ;
+    REQUIRE(headingPara->lines.empty() == false) ;
+    REQUIRE(fillerPara->lines.back().pagenumber == 1) ;
+    REQUIRE(headingPara->lines.front().pagenumber == 2) ;
+
+    cEditorCtrl editor ;
+    std::vector<std::string> outputFiles ;
+    std::string tocPath = tocindextest::GenerateTOCFile(editor, source, dir.File("source.ws"), ".TOC", outputFiles) ;
+    std::string indexPath = tocindextest::GenerateIndexFile(editor, source, dir.File("source.ws")) ;
+
+    cEditorCtrl reader ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, tocPath)) == "Before 1|Heading 2") ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, indexPath)) == "Heading, 2") ;
+}
