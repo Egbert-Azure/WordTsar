@@ -14726,3 +14726,52 @@ TEST_CASE("Print layout: .cp counts the footnotes already on the page")
     CHECK(lastFiller->lines.front().pagenumber == 1);
     CHECK(target->lines.front().pagenumber == 2);
 }
+
+
+TEST_CASE("Print layout: headers and footnotes use the margins of the document's first text line")
+{
+    ensureQApplication();
+
+    cDocument doc;
+    doc.Insert(".he Head\rBody line.\r.lm 0.5i\r");
+    for (int i = 0; i < 120; i++)
+    {
+        doc.Insert("List item.");
+        if (i == 70)
+        {
+            cDocument content;
+            REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), content));
+            content.SetPosition(2);
+            content.Insert("A note in the list.");
+            doc.InsertNote(NOTE_KIND_FOOTNOTE, content);
+        }
+        doc.Insert("\r");
+    }
+
+    cLayout layout;
+    layout.SetShowControl(SHOW_NONE);
+    layout.SetMarkersVisible(false);
+    layout.SetPrintLayout(true);
+    layout.LayoutDocument(&doc);
+
+    PAGE_T notePage = 0;
+    for (PAGE_T page = 1; page <= layout.GetNumberOfPages() && notePage == 0; page++)
+    {
+        if (!layout.GetPageFootnotes(page).lines.empty())
+        {
+            notePage = page;
+        }
+    }
+    REQUIRE(notePage > 1);
+
+    sPageInfo info = layout.GetPageInfo(notePage);
+    REQUIRE(info.leftmargin == 720);
+
+    const auto& headers = layout.GetPageHeaders(notePage);
+    REQUIRE(headers.empty() == false);
+    CHECK(headers[0].line.pagex == info.pageoffset);
+
+    sPageFootnotes notes = layout.GetPageFootnotes(notePage);
+    CHECK(notes.ruleLeft == info.pageoffset);
+    CHECK(notes.lines[0].line.pagex == info.pageoffset);
+}

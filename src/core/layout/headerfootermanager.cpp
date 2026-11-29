@@ -187,7 +187,8 @@ std::vector<sHeaderFooterLine> cHeaderFooterManager::GetPageLines(PAGE_T page, b
 ///
 /// @brief
 /// The automatic page number: the page number in the default font, at the
-/// column .PC set (0 = centered between the page's margins). No inline
+/// column .PC set (0 = centered between the document ruler's margins,
+/// GetDocumentRuler(), offset by the page offset). No inline
 /// formatting is supported here, matching the manual's own "Page numbers are
 /// printed in the default font. To use another font, insert a footer."
 ///
@@ -205,8 +206,11 @@ sHeaderFooterLine cHeaderFooterManager::AutomaticPageNumber(PAGE_T page, COORD_T
     }
 
     std::string font = mLayoutBase->mLayoutState->GetDefaultFont();
-    COORD_T leftMargin = pageInfo.pageoffset + pageInfo.leftmargin;
-    COORD_T rightMargin = pageInfo.pageoffset + pageInfo.rightmargin;
+    COORD_T rulerLeft = 0;
+    COORD_T rulerRight = 0;
+    mLayoutBase->GetDocumentRuler(page, rulerLeft, rulerRight);
+    COORD_T leftMargin = pageInfo.pageoffset + rulerLeft;
+    COORD_T rightMargin = pageInfo.pageoffset + rulerRight;
     COORD_T lineHeight = std::max(mLayoutBase->GetFontLineSpacing(font), static_cast<COORD_T>(0));
     if (lineHeight <= 0)
     {
@@ -271,9 +275,9 @@ sHeaderFooterLine cHeaderFooterManager::AutomaticPageNumber(PAGE_T page, COORD_T
 /// @brief
 /// Lays out one header / footer line for a page: segments from
 /// BuildHeaderFooterSegments() (same control-code handling as body text,
-/// '#' expanded to the page number), X from the page's offset and left
-/// margin, centre / right alignment within the page's margins, and the line
-/// height.
+/// '#' expanded to the page number), X from the page's offset and the left
+/// margin of the document ruler (GetDocumentRuler()), centre / right
+/// alignment within the ruler's margins, and the line height.
 ///
 /////////////////////////////////////////////////////////////////////////////
 sHeaderFooterLine cHeaderFooterManager::LayoutHeaderFooterText(const sHeaderFooterDefinition& definition,
@@ -285,9 +289,12 @@ sHeaderFooterLine cHeaderFooterManager::LayoutHeaderFooterText(const sHeaderFoot
     sHeaderFooterLine result;
     sLineLayout& line = result.line;
 
-    // Page geometry in effect for this page (not the state at the end of the layout)
+    // Page offset of this page, left and right margins of the document ruler
     sPageInfo pageInfo = mLayoutBase->GetPageInfo(page);
-    COORD_T headerX = pageInfo.pageoffset + pageInfo.leftmargin;
+    COORD_T rulerLeft = 0;
+    COORD_T rulerRight = 0;
+    mLayoutBase->GetDocumentRuler(page, rulerLeft, rulerRight);
+    COORD_T headerX = pageInfo.pageoffset + rulerLeft;
 
     // Set position
     line.pagex = headerX;
@@ -348,7 +355,7 @@ sHeaderFooterLine cHeaderFooterManager::LayoutHeaderFooterText(const sHeaderFoot
         }
 
         // Calculate available width (right margin - left margin)
-        COORD_T lineWidth = pageInfo.rightmargin - pageInfo.leftmargin;
+        COORD_T lineWidth = rulerRight - rulerLeft;
         COORD_T remainingSpace = lineWidth - contentWidth;
         if (remainingSpace < 0)
         {

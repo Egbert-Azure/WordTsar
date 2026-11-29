@@ -3331,8 +3331,9 @@ void cLayoutBase::AddLineFootnotes(PARAGRAPH_T paragraphNum, const sLineLayout& 
 /// @brief
 /// Decodes the note into a document of its own and lays it out with a
 /// second layout of the same kind (CreateNoteLayout()) in the font set for
-/// the note's kind (SetNoteFont()), else in the default font, within the
-/// left and right margins in effect. Empty lines at the end are
+/// the note's kind (SetNoteFont()), else in the default font. A footnote
+/// takes the margins of the document ruler (GetDocumentRuler()), an endnote
+/// the left and right margins in effect. Empty lines at the end are
 /// dropped.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -3362,11 +3363,17 @@ std::vector<sHeaderFooterLine> cLayoutBase::LayoutNoteLines(POSITION_T position)
         }
     }
 
-    // The note takes the margins in effect where it prints
+    // A footnote takes the document ruler, an endnote the margins in effect where it prints
+    COORD_T leftMargin = mLayoutState->GetLeftMargin();
+    COORD_T rightMargin = mLayoutState->GetRightMargin();
+    if (note.kind == NOTE_KIND_FOOTNOTE)
+    {
+        GetDocumentRuler(mCurrentPage, leftMargin, rightMargin);
+    }
     char margins[64];
     snprintf(margins, sizeof(margins), ".lm %.4f\"\r.rm %.4f\"\r",
-             static_cast<double>(mLayoutState->GetLeftMargin()) / TWIPSPERINCH,
-             static_cast<double>(mLayoutState->GetRightMargin()) / TWIPSPERINCH);
+             static_cast<double>(leftMargin) / TWIPSPERINCH,
+             static_cast<double>(rightMargin) / TWIPSPERINCH);
     content.SetPosition(0);
     content.Insert(margins);
 
@@ -3435,8 +3442,9 @@ std::vector<sHeaderFooterLine> cLayoutBase::LayoutNoteLines(POSITION_T position)
 ///
 /// @brief
 /// Adds note lines to the footnotes of the current page while they fit
-/// between the text and the bottom of the text box. The first footnote
-/// line of a page also takes the rule block. A page without text and
+/// between the text and the bottom of the text box, from the page offset
+/// and the document ruler. The first footnote line of a page also takes the
+/// rule block. A page without text and
 /// footnotes takes at least one line.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -3451,9 +3459,13 @@ void cLayoutBase::PlaceFootnoteLines(std::vector<sHeaderFooterLine>& lines)
     sFootnoteArea& area = mFootnoteAreas[mCurrentPage];
     if (area.lines.empty())
     {
+        COORD_T rulerLeft = 0;
+        COORD_T rulerRight = 0;
+        GetDocumentRuler(mCurrentPage, rulerLeft, rulerRight);
+        COORD_T pageOffset = GetPageInfo(mCurrentPage).pageoffset;
         area.bottom = box->bottom;
-        area.left = box->left;
-        area.right = box->right;
+        area.left = pageOffset + rulerLeft;
+        area.right = pageOffset + rulerRight;
     }
 
     COORD_T available = box->bottom - (box->top + box->currentY) - area.height;
@@ -4564,6 +4576,50 @@ sPageInfo cLayoutBase::GetPageInfo(PAGE_T page)
     info.pageNumberColumn = mLayoutState->GetPageNumberColumn();
 
     return info;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  page  [in]  page number, for the fallback
+/// @param  left  [out] left margin of the document ruler
+/// @param  right [out] right margin of the document ruler
+///
+/// @brief
+/// The document ruler: the left and right margins in effect at the
+/// document's first text line. Headers, footers, automatic page numbers
+/// and footnotes use it. Without a text line, the margins of the page.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutBase::GetDocumentRuler(PAGE_T page, COORD_T& left, COORD_T& right)
+{
+    for (PARAGRAPH_T para = 0; para < GetNumberOfParagraphs(); para++)
+    {
+        const sParagraphLayout* paraLayout = GetParagraphLayout(para);
+        if (paraLayout == nullptr)
+        {
+            continue;
+        }
+        for (const sLineLayout& line : paraLayout->lines)
+        {
+            if (!line.isPrintable)
+            {
+                continue;
+            }
+            const sBoxes* box = GetBoxByIndex(line.boxIndex);
+            if (box == nullptr)
+            {
+                break;
+            }
+            left = box->pageInfo.leftmargin;
+            right = box->pageInfo.rightmargin;
+            return;
+        }
+    }
+
+    sPageInfo info = GetPageInfo(page);
+    left = info.leftmargin;
+    right = info.rightmargin;
 }
 
 

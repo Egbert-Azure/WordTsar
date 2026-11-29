@@ -329,6 +329,7 @@ public:
     LINE_T GetParagraphLineFromPosition(POSITION_T pos, PARAGRAPH_T para, bool up);
     sPageInfo GetPageInfo(PAGE_T page);
     sPageInfo GetPageInfoFromLine(LINE_T line);
+    void GetDocumentRuler(PAGE_T page, COORD_T& left, COORD_T& right);
     COORD_T GetLineBaseX(LINE_T line);
     COORD_T GetLineScreenY(LINE_T line);
     COORD_T GetLineHeight(LINE_T line);
