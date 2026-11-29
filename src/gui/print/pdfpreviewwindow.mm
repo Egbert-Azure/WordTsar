@@ -49,6 +49,45 @@
 - (void)updatePageLabel;
 @end
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Print info used to print document: a copy of the shared print info with
+/// paper the size and orientation of the first page's media box, no
+/// margins, 100% scale. The shared print info is left unchanged.
+///
+/////////////////////////////////////////////////////////////////////////////
+static NSPrintInfo* PrintInfoForDocument(PDFDocument* document)
+{
+    NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
+    PDFPage* page = (document.pageCount > 0) ? [document pageAtIndex:0] : nil;
+    if (!page)
+    {
+        return info;
+    }
+
+    NSSize size = [page boundsForBox:kPDFDisplayBoxMediaBox].size;
+    if ((page.rotation % 180) != 0)
+    {
+        size = NSMakeSize(size.height, size.width);
+    }
+    const BOOL landscape = (size.width > size.height);
+
+    // Paper is set in portrait dimensions, then rotated by the orientation.
+    info.orientation = NSPaperOrientationPortrait;
+    info.paperSize = NSMakeSize(MIN(size.width, size.height), MAX(size.width, size.height));
+    info.orientation = landscape ? NSPaperOrientationLandscape : NSPaperOrientationPortrait;
+    info.leftMargin = 0.0;
+    info.rightMargin = 0.0;
+    info.topMargin = 0.0;
+    info.bottomMargin = 0.0;
+    info.horizontallyCentered = YES;
+    info.verticallyCentered = YES;
+    info.scalingFactor = 1.0;
+    return info;
+}
+
+
 @implementation WTPDFPreviewController
 
 - (void)zoomIn:(id)sender
@@ -80,7 +119,7 @@
     (void)sender;
     // Prints the exact PDFDocument already shown on screen -- same bytes,
     // no independent re-render.
-    [mPdfView printWithInfo:[NSPrintInfo sharedPrintInfo] autoRotate:YES];
+    [mPdfView printWithInfo:PrintInfoForDocument(mPdfView.document) autoRotate:YES];
 }
 
 - (void)updatePageLabel
@@ -269,7 +308,7 @@ bool PrintPDFWithDialog(const std::string& pdfPath, const std::string& jobTitle)
         }
 
         NSPrintOperation* operation =
-            [document printOperationForPrintInfo:[NSPrintInfo sharedPrintInfo]
+            [document printOperationForPrintInfo:PrintInfoForDocument(document)
                                      scalingMode:kPDFPrintPageScaleNone
                                       autoRotate:YES];
         if (!operation)
@@ -281,6 +320,27 @@ bool PrintPDFWithDialog(const std::string& pdfPath, const std::string& jobTitle)
         operation.showsProgressPanel = YES;
         [NSApp activateIgnoringOtherApps:YES];
         [operation runOperation];
+    }
+    return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+bool GetPDFPrintPaper(const std::string& pdfPath, double& paperWidth, double& paperHeight,
+                      bool& landscape)
+{
+    @autoreleasepool
+    {
+        NSString* nsPath = [NSString stringWithUTF8String:pdfPath.c_str()];
+        PDFDocument* document = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:nsPath]];
+        if (!document)
+        {
+            return false;
+        }
+        NSPrintInfo* info = PrintInfoForDocument(document);
+        paperWidth = info.paperSize.width;
+        paperHeight = info.paperSize.height;
+        landscape = (info.orientation == NSPaperOrientationLandscape);
     }
     return true;
 }

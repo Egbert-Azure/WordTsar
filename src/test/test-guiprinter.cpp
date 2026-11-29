@@ -22,6 +22,7 @@
 #include "doctest.h"
 
 #include "src/gui/print/pdfprintout.h"
+#include "src/gui/print/pdfpreviewwindow.h"
 #include "src/gui/editor/editorctrl.h"
 #include "src/gui/layout/layout.h"
 #include "src/core/document/document.h"
@@ -364,4 +365,40 @@ TEST_CASE("GeneratePDF handles a populated multi-segment document")
     CHECK(GetPDFPageCount(path) >= 1);
 
     std::remove(path.c_str());
+}
+
+
+TEST_CASE("Printing a PDF uses paper of the PDF page size")
+{
+    ensureQApplication();
+
+    // 6 x 9 in portrait and landscape
+    const CGFloat sizes[2][2] = {{432.0, 648.0}, {648.0, 432.0}};
+    for (const auto& size : sizes)
+    {
+        std::string path = TempPDFPath(size[0] < size[1] ? "paper-portrait" : "paper-landscape");
+        CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault,
+            reinterpret_cast<const UInt8*>(path.c_str()),
+            static_cast<CFIndex>(path.length()),
+            false);
+        REQUIRE(url != nullptr);
+        CGRect box = CGRectMake(0, 0, size[0], size[1]);
+        CGContextRef context = CGPDFContextCreateWithURL(url, &box, nullptr);
+        CFRelease(url);
+        REQUIRE(context != nullptr);
+        CGContextBeginPage(context, &box);
+        CGContextEndPage(context);
+        CGContextRelease(context);
+
+        double width = 0.0;
+        double height = 0.0;
+        bool landscape = false;
+        REQUIRE(GetPDFPrintPaper(path, width, height, landscape));
+        CHECK(width == doctest::Approx(size[0]));
+        CHECK(height == doctest::Approx(size[1]));
+        CHECK(landscape == (size[0] > size[1]));
+
+        std::remove(path.c_str());
+    }
 }

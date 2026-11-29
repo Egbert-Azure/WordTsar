@@ -59,4 +59,21 @@ void ShowPDFPrintPreview(const std::string& pdfPath, const std::string& windowTi
 /////////////////////////////////////////////////////////////////////////////
 bool PrintPDFWithDialog(const std::string& pdfPath, const std::string& jobTitle);
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  pdfPath [in] - Path to an already-generated PDF file
+/// @param  paperWidth [out] - Paper width in points
+/// @param  paperHeight [out] - Paper height in points
+/// @param  landscape [out] - true for landscape orientation
+///
+/// @return false if the PDF could not be loaded
+///
+/// @brief
+/// Paper of the print info that PrintPDFWithDialog() and the preview's
+/// Print button use for the PDF at pdfPath.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool GetPDFPrintPaper(const std::string& pdfPath, double& paperWidth, double& paperHeight,
+                      bool& landscape);
+
 #endif // GUI_PDFPREVIEWWINDOW_H
