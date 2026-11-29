@@ -14832,3 +14832,72 @@ TEST_CASE("Print layout: .sb on suppresses a blank line at the top of a page")
     CHECK(target->lines.front().pagenumber == 2);
     CHECK(target->lines.front().pagey == layout.GetPageInfo(2).topmargin);
 }
+
+
+TEST_CASE("Print layout: a footnote starts on the page of its reference")
+{
+    ensureQApplication();
+
+    auto buildDoc = [](cDocument& doc, int fillers, bool withNote)
+    {
+        for (int i = 0; i < fillers; i++)
+        {
+            doc.Insert("Filler line.\r");
+        }
+        doc.Insert("Reference");
+        if (withNote)
+        {
+            cDocument content;
+            REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), content));
+            content.SetPosition(2);
+            content.Insert("First note line.\rSecond note line.");
+            doc.InsertNote(NOTE_KIND_FOOTNOTE, content);
+        }
+        doc.Insert("\r");
+        for (int i = 0; i < 60; i++)
+        {
+            doc.Insert("After line.\r");
+        }
+    };
+    auto layoutDoc = [](cDocument& doc, cLayout& layout)
+    {
+        layout.SetShowControl(SHOW_NONE);
+        layout.SetMarkersVisible(false);
+        layout.SetPrintLayout(true);
+        layout.LayoutDocument(&doc);
+    };
+
+    // lines that fit on page 1
+    cDocument probe;
+    buildDoc(probe, 200, false);
+    cLayout probeLayout;
+    layoutDoc(probe, probeLayout);
+    int capacity = 0;
+    for (PARAGRAPH_T para = 0; para < probeLayout.GetNumberOfParagraphs(); para++)
+    {
+        for (const sLineLayout& line : probeLayout.GetParagraphLayout(para)->lines)
+        {
+            if (line.pagenumber == 1)
+            {
+                capacity++;
+            }
+        }
+    }
+    REQUIRE(capacity > 5);
+
+    // the reference is the last line that fits on page 1
+    cDocument doc;
+    buildDoc(doc, capacity - 1, true);
+    cLayout layout;
+    layoutDoc(doc, layout);
+
+    const sParagraphLayout* lastFiller = layout.GetParagraphLayout(capacity - 2);
+    const sParagraphLayout* reference = layout.GetParagraphLayout(capacity - 1);
+    REQUIRE(lastFiller != nullptr);
+    REQUIRE(reference != nullptr);
+    REQUIRE(lastFiller->lines.empty() == false);
+    REQUIRE(reference->lines.empty() == false);
+    CHECK(lastFiller->lines.front().pagenumber == 1);
+    PAGE_T referencePage = reference->lines.front().pagenumber;
+    CHECK(layout.GetPageFootnotes(referencePage).lines.empty() == false);
+}

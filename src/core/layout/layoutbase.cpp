@@ -2540,6 +2540,31 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
     // Add line to paragraph
     para->lines.push_back(line);
 
+    // Print layout: the notes of the line's footnote markers. When the rule
+    // and the first note line do not fit below the line on a page that has
+    // text, the line starts the next page.
+    bool withFootnotes = mPrintLayout && mFullLayout && line.isPrintable && !mPrintFootnotes.empty();
+    std::vector<std::vector<sHeaderFooterLine>> lineFootnotes;
+    if (withFootnotes)
+    {
+        lineFootnotes = LayoutLineFootnotes(line);
+        if (!FirstFootnoteLineFits(line, lineFootnotes))
+        {
+            para->lines.pop_back();
+            COORD_T oldBoxLeft = mBoxLeft;
+            IncrementPageAndCreateBox();
+            line.pagex += mBoxLeft - oldBoxLeft;
+            line.pagey = mBoxTop;
+            line.screeny = mScreenY;
+            line.pagenumber = mCurrentPage;
+            line.pageLineNumber = mCurrentPageLineNumber++;
+            line.boxIndex = mCurrentBoxIndex;
+            para = &mParagraphLayout[paragraphNum];
+            para->lines.push_back(line);
+            lineFootnotes = LayoutLineFootnotes(line);
+        }
+    }
+
     // First line of paragraph gets paragraph margin (mLayoutState->GetParagraphMargin() applied to pagex).
     // Clear flag after saving first line so subsequent wrapped lines don't get margin.
     // This ensures paragraph margin (first-line indent) only applies once per paragraph.
@@ -2581,12 +2606,25 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
     mBoxTop += line.lineheight;
 
     // Print layout: the line's footnotes take space at the bottom of its page
-    if (mPrintLayout && mFullLayout && line.isPrintable && !mPrintFootnotes.empty())
+    if (withFootnotes)
     {
-        AddLineFootnotes(paragraphNum, para->lines.back());
+        AddLineFootnotes(lineFootnotes);
     }
 
     return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if no line takes height on the current page yet
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cLayoutBase::IsAtPageTop(void)
+{
+    std::vector<int> boxes = GetBoxesOnPage(mCurrentPage);
+    const sBoxes* first = boxes.empty() ? nullptr : GetBoxByIndex(boxes.front());
+    return first != nullptr && CoordsEqual(mBoxTop, first->top);
 }
 
 
@@ -2600,9 +2638,7 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
 /////////////////////////////////////////////////////////////////////////////
 bool cLayoutBase::IsBlankLineAtPageTop(const sLineLayout& line)
 {
-    std::vector<int> boxes = GetBoxesOnPage(mCurrentPage);
-    const sBoxes* first = boxes.empty() ? nullptr : GetBoxByIndex(boxes.front());
-    if (first == nullptr || !CoordsEqual(mBoxTop, first->top))
+    if (!IsAtPageTop())
     {
         return false;
     }
@@ -3327,21 +3363,17 @@ COORD_T cLayoutBase::GetFootnoteReserve(PAGE_T page) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  paragraphNum [in] paragraph of the line
-/// @param  line         [in] line just saved on the current page
+/// @param  line [in] line stored in its paragraph on the current page
 ///
-/// @brief
-/// Lays out the footnotes whose markers are on the line and places their
-/// lines at the bottom of the current page, in marker order. Lines that do
-/// not fit continue on the next page.
+/// @return the lines of each footnote whose marker is on the line, in
+///         marker order
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cLayoutBase::AddLineFootnotes(PARAGRAPH_T paragraphNum, const sLineLayout& line)
+std::vector<std::vector<sHeaderFooterLine>> cLayoutBase::LayoutLineFootnotes(const sLineLayout& line)
 {
-    POSITION_T paraStart = 0;
-    POSITION_T paraEnd = 0;
-    mDocument->GetParagraphStartandEnd(paragraphNum, paraStart, paraEnd);
-    POSITION_T first = paraStart + line.linestart;
+    std::vector<std::vector<sHeaderFooterLine>> result;
+    POSITION_T paraStart = line.documentPosition - line.linestart;
+    POSITION_T first = line.documentPosition;
     POSITION_T last = first;
     for (const sSegmentLayout& segment : line.segments)
     {
@@ -3351,7 +3383,63 @@ void cLayoutBase::AddLineFootnotes(PARAGRAPH_T paragraphNum, const sLineLayout& 
     for (auto marker = std::lower_bound(mPrintFootnotes.begin(), mPrintFootnotes.end(), first);
          marker != mPrintFootnotes.end() && *marker < last; ++marker)
     {
-        std::vector<sHeaderFooterLine> noteLines = LayoutNoteLines(*marker);
+        result.push_back(LayoutNoteLines(*marker));
+    }
+    return result;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  line      [in] line stored on the current page, before its
+///                        height is added to the page
+/// @param  footnotes [in] its footnotes (LayoutLineFootnotes())
+///
+/// @return false if the line's first footnote starts on the current page
+///         but its first line, with the rule when the page has no footnote
+///         yet, does not fit below the line on a page that already has text
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cLayoutBase::FirstFootnoteLineFits(const sLineLayout& line, const std::vector<std::vector<sHeaderFooterLine>>& footnotes)
+{
+    const std::vector<sHeaderFooterLine>* firstNote = nullptr;
+    for (const std::vector<sHeaderFooterLine>& noteLines : footnotes)
+    {
+        if (!noteLines.empty())
+        {
+            firstNote = &noteLines;
+            break;
+        }
+    }
+    const sBoxes* box = mPageManager->GetCurrentBox();
+    if (firstNote == nullptr || box == nullptr || !mFootnoteCarry.empty() || IsAtPageTop())
+    {
+        return true;
+    }
+
+    auto area = mFootnoteAreas.find(mCurrentPage);
+    bool noFootnotes = (area == mFootnoteAreas.end()) || area->second.lines.empty();
+    COORD_T areaHeight = (area == mFootnoteAreas.end()) ? 0 : area->second.height;
+    COORD_T available = box->bottom - (box->top + box->currentY) - areaHeight - line.lineheight;
+    COORD_T needed = firstNote->front().line.lineheight + (noFootnotes ? FOOTNOTE_RULE_HEIGHT : 0);
+    return needed <= available;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  footnotes [in] footnotes of the line just saved on the current
+///                        page (LayoutLineFootnotes())
+///
+/// @brief
+/// Places the footnotes' lines at the bottom of the current page, in marker
+/// order. Lines that do not fit continue on the next page.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutBase::AddLineFootnotes(std::vector<std::vector<sHeaderFooterLine>>& footnotes)
+{
+    for (std::vector<sHeaderFooterLine>& noteLines : footnotes)
+    {
         if (mFootnoteCarry.empty())
         {
             PlaceFootnoteLines(noteLines);

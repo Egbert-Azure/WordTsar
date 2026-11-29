@@ -499,8 +499,11 @@ private:
     std::pair<PARAGRAPH_T, const sLineLayout*> FindLineByRawLineNumber(LINE_T rawLineNumber) const;
 
     // ----- Footnote Helpers (print layout) -----
+    bool IsAtPageTop(void);
     bool IsBlankLineAtPageTop(const sLineLayout& line);
-    void AddLineFootnotes(PARAGRAPH_T paragraphNum, const sLineLayout& line);
+    std::vector<std::vector<sHeaderFooterLine>> LayoutLineFootnotes(const sLineLayout& line);
+    bool FirstFootnoteLineFits(const sLineLayout& line, const std::vector<std::vector<sHeaderFooterLine>>& footnotes);
+    void AddLineFootnotes(std::vector<std::vector<sHeaderFooterLine>>& footnotes);
     std::vector<sHeaderFooterLine> LayoutNoteLines(POSITION_T position);
     void PlaceFootnoteLines(std::vector<sHeaderFooterLine>& lines);
     COORD_T GetFootnoteReserve(PAGE_T page) const;
