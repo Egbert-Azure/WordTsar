@@ -18281,6 +18281,7 @@ TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected a
     editor.SetPaperSize(12240, 15840);
 
     int sixByNine = -1;
+    int sevenByNine = -1;
     QString firstShown;
     QTimer::singleShot(0, [&]()
     {
@@ -18293,6 +18294,7 @@ TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected a
         {
             firstShown = combo->currentText();
             sixByNine = findItem(combo, "6 x 9 in");
+            sevenByNine = combo->findData(static_cast<int>(QPageSize::Imperial7x9));
             if (sixByNine >= 0)
             {
                 combo->setCurrentIndex(sixByNine);
@@ -18303,6 +18305,8 @@ TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected a
     editor.PageLayout();
 
     CHECK(sixByNine >= 0);
+    CHECK(sevenByNine >= 0);
+    CHECK(sixByNine + 1 == sevenByNine);
     CHECK_FALSE(firstShown.startsWith("6 x 9 in"));
     cLayoutBase* layout = editor.GetLayout();
     CHECK(layout->GetPaperWidth() == doctest::Approx(8640));

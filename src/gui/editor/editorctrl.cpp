@@ -6377,13 +6377,36 @@ void cEditorCtrl::PageLayout(void)
     constexpr double PAPER_TOLERANCE = 30.0;      // twips
     int paperIndex = -1;
 
-    // Populate page size combo list; item data is the QPageSize id, -1 for Custom
+    // 6 x 9 in has no QPageSize id; item data PAPER_6X9 stands for it
+    constexpr int PAPER_6X9 = -2;
+    const QSizeF sixByNine(6.0 * TWIPSPERINCH, 9.0 * TWIPSPERINCH);
+    int sixByNineIndex = -1;
+    bool sixByNineMatches = std::fabs(sixByNine.width() - paperShort) <= PAPER_TOLERANCE &&
+                            std::fabs(sixByNine.height() - paperLong) <= PAPER_TOLERANCE;
+    auto addSixByNine = [&]()
+    {
+        if (sixByNineMatches)
+        {
+            sixByNineIndex = pagelayout.mPaperSize->count();
+        }
+        pagelayout.mPaperSize->addItem(sizeText("6 x 9 in", sixByNine.width(), sixByNine.height()), PAPER_6X9);
+    };
+
+    // Populate page size combo list; item data is the QPageSize id, -1 for Custom.
+    // 6 x 9 in goes directly before 7 x 9 in.
+    bool sixByNineAdded = false;
     for (int loop = 0; loop <= QPageSize::LastPageSize; loop++)
     {
         QPageSize psize(static_cast<QPageSize::PageSizeId>(loop));
         if (psize.isValid() == false)
         {
             continue;
+        }
+
+        if (loop == QPageSize::Imperial7x9)
+        {
+            addSixByNine();
+            sixByNineAdded = true;
         }
 
         QSizeF pageSize = pageTwips(psize);
@@ -6399,17 +6422,16 @@ void cEditorCtrl::PageLayout(void)
 
         pagelayout.mPaperSize->addItem(sizeText(psize.name(), widthTwips, heightTwips), loop);
     }
-
-    // 6 x 9 in has no QPageSize id; item data PAPER_6X9 stands for it
-    constexpr int PAPER_6X9 = -2;
-    const QSizeF sixByNine(6.0 * TWIPSPERINCH, 9.0 * TWIPSPERINCH);
-    if (paperIndex < 0 &&
-        std::fabs(sixByNine.width() - paperShort) <= PAPER_TOLERANCE &&
-        std::fabs(sixByNine.height() - paperLong) <= PAPER_TOLERANCE)
+    if (!sixByNineAdded)
     {
-        paperIndex = pagelayout.mPaperSize->count();
+        addSixByNine();
     }
-    pagelayout.mPaperSize->addItem(sizeText("6 x 9 in", sixByNine.width(), sixByNine.height()), PAPER_6X9);
+
+    // A matching QPageSize entry takes precedence over 6 x 9 in
+    if (paperIndex < 0)
+    {
+        paperIndex = sixByNineIndex;
+    }
 
     if (paperIndex < 0)
     {
