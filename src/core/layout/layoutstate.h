@@ -134,6 +134,8 @@ public:
     void SetHyphenationEnabled(bool enabled);
     bool IsContinuousUnderline(void) const;
     void SetContinuousUnderline(bool on);
+    bool IsSuppressBlankLines(void) const;
+    void SetSuppressBlankLines(bool on);
     const std::string& GetHyphenationLanguage(void) const;
     void SetHyphenationLanguage(const std::string& language);
     bool IsLandscapeMode(void) const;
@@ -235,6 +237,7 @@ private:
     bool mWordWrapEnabled;
     bool mHyphenationEnabled;
     bool mContinuousUnderline;  // .ul: underline spaces inside underlined text
+    bool mSuppressBlankLines;   // .sb: blank lines at the top of a printed page take no height
     bool mLandscapeMode;
     bool mPrintPageNumbers;
     COORD_T mPageNumberColumn;

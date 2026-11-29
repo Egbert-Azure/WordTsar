@@ -109,6 +109,7 @@ struct sFormattingCheckpoint
     bool wordWrapEnabled;
     bool hyphenationEnabled;
     bool continuousUnderline;
+    bool suppressBlankLines;
     PAGE_T pageNumberOffset;
     ePageNumberFormat pageNumFormat;
     bool printPageNumbers;
@@ -141,6 +142,7 @@ struct sFormattingCheckpoint
                wordWrapEnabled == other.wordWrapEnabled &&
                hyphenationEnabled == other.hyphenationEnabled &&
                continuousUnderline == other.continuousUnderline &&
+               suppressBlankLines == other.suppressBlankLines &&
                pageNumberOffset == other.pageNumberOffset &&
                pageNumFormat == other.pageNumFormat &&
                printPageNumbers == other.printPageNumbers &&
@@ -497,6 +499,7 @@ private:
     std::pair<PARAGRAPH_T, const sLineLayout*> FindLineByRawLineNumber(LINE_T rawLineNumber) const;
 
     // ----- Footnote Helpers (print layout) -----
+    bool IsBlankLineAtPageTop(const sLineLayout& line);
     void AddLineFootnotes(PARAGRAPH_T paragraphNum, const sLineLayout& line);
     std::vector<sHeaderFooterLine> LayoutNoteLines(POSITION_T position);
     void PlaceFootnoteLines(std::vector<sHeaderFooterLine>& lines);

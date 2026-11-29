@@ -10442,8 +10442,8 @@ TEST_CASE("Layout R2-1c: DOT_NOTIMPLEMENTED commands - group M-X")
     CHECK(f.parser.ParseDotCommand(".RP 3") == DOT_NOTIMPLEMENTED);
     CHECK(f.parser.ParseDotCommand(".RV name") == DOT_NOTIMPLEMENTED);
 
-    // 'S' commands (SB, SV -- SR already tested)
-    CHECK(f.parser.ParseDotCommand(".SB on") == DOT_NOTIMPLEMENTED);
+    // 'S' commands (SV -- SR and SB are implemented)
+    CHECK(f.parser.ParseDotCommand(".SB on") == DOT_GOOD);
     CHECK(f.parser.ParseDotCommand(".SV name=val") == DOT_NOTIMPLEMENTED);
 
     // 'T' commands (TB already tested; TC is DOT_GOOD, tested elsewhere --
@@ -14774,4 +14774,61 @@ TEST_CASE("Print layout: headers and footnotes use the margins of the document's
     sPageFootnotes notes = layout.GetPageFootnotes(notePage);
     CHECK(notes.ruleLeft == info.pageoffset);
     CHECK(notes.lines[0].line.pagex == info.pageoffset);
+}
+
+
+TEST_CASE("Print layout: .sb on suppresses a blank line at the top of a page")
+{
+    ensureQApplication();
+
+    auto layoutDoc = [](cDocument& doc, cLayout& layout)
+    {
+        layout.SetShowControl(SHOW_NONE);
+        layout.SetMarkersVisible(false);
+        layout.SetPrintLayout(true);
+        layout.LayoutDocument(&doc);
+    };
+
+    // lines that fit on page 1
+    cDocument probe;
+    probe.Insert(".sb on\r");
+    for (int i = 0; i < 200; i++)
+    {
+        probe.Insert("Filler line.\r");
+    }
+    cLayout probeLayout;
+    layoutDoc(probe, probeLayout);
+    int capacity = 0;
+    for (PARAGRAPH_T para = 1; para < probeLayout.GetNumberOfParagraphs(); para++)
+    {
+        for (const sLineLayout& line : probeLayout.GetParagraphLayout(para)->lines)
+        {
+            if (line.pagenumber == 1)
+            {
+                capacity++;
+            }
+        }
+    }
+    REQUIRE(capacity > 5);
+
+    // page 1 full, the blank line falls at the top of page 2
+    cDocument doc;
+    doc.Insert(".sb on\r");
+    for (int i = 0; i < capacity; i++)
+    {
+        doc.Insert("Filler line.\r");
+    }
+    doc.Insert("\rTarget\r");
+    cLayout layout;
+    layoutDoc(doc, layout);
+
+    const sParagraphLayout* blank = layout.GetParagraphLayout(capacity + 1);
+    const sParagraphLayout* target = layout.GetParagraphLayout(capacity + 2);
+    REQUIRE(blank != nullptr);
+    REQUIRE(target != nullptr);
+    REQUIRE(blank->lines.empty() == false);
+    REQUIRE(target->lines.empty() == false);
+    REQUIRE(blank->lines.front().pagenumber == 2);
+    CHECK(target->lines.front().pagenumber == 2);
+    CHECK(target->lines.front().pagey == layout.GetPageInfo(2).topmargin);
 }

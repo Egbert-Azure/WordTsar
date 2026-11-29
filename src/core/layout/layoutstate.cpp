@@ -127,6 +127,7 @@ cLayoutState::cLayoutState(void)
     mWordWrapEnabled = true;         // Word wrap enabled by default
     mHyphenationEnabled = true;      // Auto-hyphenation enabled by default (real WS7 default)
     mContinuousUnderline = true;     // .ul on is the WS7 default
+    mSuppressBlankLines = false;     // .sb off is the WS7 default
     mHyphenationLanguage = "en_US";  // Overwritten from the document's spell-check language
     mLandscapeMode = false;          // Portrait orientation by default
     mPrintPageNumbers = true;        // Auto page numbering enabled by default
@@ -650,6 +651,16 @@ bool cLayoutState::IsContinuousUnderline(void) const
 void cLayoutState::SetContinuousUnderline(bool on)
 {
     mContinuousUnderline = on;
+}
+
+bool cLayoutState::IsSuppressBlankLines(void) const
+{
+    return mSuppressBlankLines;
+}
+
+void cLayoutState::SetSuppressBlankLines(bool on)
+{
+    mSuppressBlankLines = on;
 }
 
 const std::string& cLayoutState::GetHyphenationLanguage(void) const

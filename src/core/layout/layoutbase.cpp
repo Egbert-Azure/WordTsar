@@ -2531,6 +2531,12 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
     sParagraphLayout* para = &mParagraphLayout[paragraphNum];
     para->number = paragraphNum;
 
+    // Print layout, .sb on: a blank line at the top of a page takes no height
+    if (mPrintLayout && mLayoutState->IsSuppressBlankLines() && line.isPrintable && IsBlankLineAtPageTop(line))
+    {
+        line.lineheight = 0;
+    }
+
     // Add line to paragraph
     para->lines.push_back(line);
 
@@ -2580,6 +2586,40 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
         AddLineFootnotes(paragraphNum, para->lines.back());
     }
 
+    return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  line [in] line about to be saved on the current page
+///
+/// @return true if the line has no printable character and no line takes
+///         height above it on the current page
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cLayoutBase::IsBlankLineAtPageTop(const sLineLayout& line)
+{
+    std::vector<int> boxes = GetBoxesOnPage(mCurrentPage);
+    const sBoxes* first = boxes.empty() ? nullptr : GetBoxByIndex(boxes.front());
+    if (first == nullptr || !CoordsEqual(mBoxTop, first->top))
+    {
+        return false;
+    }
+
+    for (const sSegmentLayout& segment : line.segments)
+    {
+        std::vector<std::string> graphemes;
+        segment.GetGraphemes(mDocument, graphemes);
+        for (const std::string& grapheme : graphemes)
+        {
+            unsigned char ch = grapheme.empty() ? 0 : static_cast<unsigned char>(grapheme[0]);
+            if (ch > 0x20 && ch != 0x7F)
+            {
+                return false;
+            }
+        }
+    }
     return true;
 }
 
@@ -6609,6 +6649,7 @@ void cLayoutBase::ResetFormattingState(void)
     mLayoutState->SetPageNumberOffset(0);
     mLayoutState->SetPageNumFormat(PAGE_NUM_ARABIC);
     mLayoutState->SetPrintPageNumbers(true);
+    mLayoutState->SetSuppressBlankLines(false);
     mLayoutState->SetLandscapeMode(false);
     mLayoutState->SetPageLength(0);
 
@@ -6673,6 +6714,7 @@ void cLayoutBase::SaveFormattingCheckpoint(PARAGRAPH_T para)
     cp.wordWrapEnabled = mLayoutState->IsWordWrapEnabled();
     cp.hyphenationEnabled = mLayoutState->IsHyphenationEnabled();
     cp.continuousUnderline = mLayoutState->IsContinuousUnderline();
+    cp.suppressBlankLines = mLayoutState->IsSuppressBlankLines();
     cp.pageNumberOffset = mLayoutState->GetPageNumberOffset();
     cp.pageNumFormat = mLayoutState->GetPageNumFormat();
     cp.printPageNumbers = mLayoutState->ShouldPrintPageNumbers();
@@ -6734,6 +6776,7 @@ void cLayoutBase::RestoreFormattingCheckpoint(const sFormattingCheckpoint& cp)
     mLayoutState->SetWordWrapEnabled(cp.wordWrapEnabled);
     mLayoutState->SetHyphenationEnabled(cp.hyphenationEnabled);
     mLayoutState->SetContinuousUnderline(cp.continuousUnderline);
+    mLayoutState->SetSuppressBlankLines(cp.suppressBlankLines);
     mLayoutState->SetPageNumberOffset(cp.pageNumberOffset);
     mLayoutState->SetPageNumFormat(cp.pageNumFormat);
     mLayoutState->SetPrintPageNumbers(cp.printPageNumbers);
@@ -6799,6 +6842,7 @@ bool cLayoutBase::UpdateCheckpointIfNeeded(PARAGRAPH_T para)
     newCp.wordWrapEnabled = mLayoutState->IsWordWrapEnabled();
     newCp.hyphenationEnabled = mLayoutState->IsHyphenationEnabled();
     newCp.continuousUnderline = mLayoutState->IsContinuousUnderline();
+    newCp.suppressBlankLines = mLayoutState->IsSuppressBlankLines();
     newCp.pageNumberOffset = mLayoutState->GetPageNumberOffset();
     newCp.pageNumFormat = mLayoutState->GetPageNumFormat();
     newCp.printPageNumbers = mLayoutState->ShouldPrintPageNumbers();

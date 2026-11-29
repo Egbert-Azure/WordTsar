@@ -645,9 +645,9 @@ eDotCommandStatus cDotCommandParser::ParseDotCommand(const std::string& command)
             {
                 return ParseSubSuperRoll(upperCmd);
             }
-            if (cmdCode == "SB")  // Suppress Blank Lines
+            if (cmdCode == "SB")  // Suppress blank lines at the top of a page
             {
-                return DOT_NOTIMPLEMENTED;
+                return ParseSuppressBlankLines(upperCmd);
             }
             if (cmdCode == "SV")  // Set Variable (merge print)
             {
@@ -1400,6 +1400,46 @@ eDotCommandStatus cDotCommandParser::ParseContinuousUnderline(const std::string&
 
     return DOT_GOOD;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  command [in] full dot command string (.sb on or .sb off)
+///
+/// @return DOT_GOOD if parsed successfully, DOT_ERROR otherwise
+///
+/// @brief
+/// Parses .SB (suppress blank lines at the top of a page). On, blank
+/// lines that fall at the top of a printed page take no height; off
+/// prints them. Off is the default; .sb with no parameter means on.
+///
+/////////////////////////////////////////////////////////////////////////////
+eDotCommandStatus cDotCommandParser::ParseSuppressBlankLines(const std::string& command)
+{
+    std::string param = command.substr(3);
+    param.erase(0, param.find_first_not_of(" \t\r\n"));
+    if (!param.empty())
+    {
+        param.erase(param.find_last_not_of(" \t\r\n") + 1);
+    }
+
+    // command arrives uppercased
+    if (param == "ON" || param.empty())
+    {
+        mLayoutState->SetSuppressBlankLines(true);
+    }
+    else if (param == "OFF")
+    {
+        mLayoutState->SetSuppressBlankLines(false);
+    }
+    else
+    {
+        return DOT_ERROR;
+    }
+
+    return DOT_GOOD;
+}
+
 
 /////////////////////////////////////////////////////////////////////////////
 ///
