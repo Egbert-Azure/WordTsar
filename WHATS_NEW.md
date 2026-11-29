@@ -11,7 +11,7 @@ Release history for WordTsar, in reverse chronological order.
 **Fixes**
 
 - Fixed: inside an indented list, headers, footers, page numbers and footnotes moved in with the list. They now keep the margins of the document's first text line. Endnotes have not changed (#120).
-- Fixed: a footnote could start on the page after its reference. It now starts on the same page. If no line of the note fits under the reference line, that line moves to the next page with the note. A long note still continues on the following page (#120).
+- Fixed: a footnote could start on the page after its reference. It now starts on the same page. If no line of the note fits under the reference line, that line moves to the next page with the note. A long note still continues on the following page, and while it does, a new note can still start after its reference page (#120).
 
 ## 0.19.1 (2026-11-27)
 
