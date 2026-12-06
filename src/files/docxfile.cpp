@@ -2295,6 +2295,12 @@ void cDOCXFile::FlushRun(pugi::xml_node &paragraph, std::string &buffer)
     pugi::xml_node run = paragraph.append_child("w:r") ;
     pugi::xml_node rPr = run.append_child("w:rPr") ;
 
+    if (!mWFontName.empty())
+    {
+        pugi::xml_node rFonts = rPr.append_child("w:rFonts") ;
+        rFonts.append_attribute("w:ascii") = mWFontName.c_str() ;
+        rFonts.append_attribute("w:hAnsi") = mWFontName.c_str() ;
+    }
     if (mWBold)
     {
         rPr.append_child("w:b") ;
@@ -2303,13 +2309,21 @@ void cDOCXFile::FlushRun(pugi::xml_node &paragraph, std::string &buffer)
     {
         rPr.append_child("w:i") ;
     }
-    if (mWUnderline)
-    {
-        rPr.append_child("w:u").append_attribute("w:val") = "single" ;
-    }
     if (mWStrikethrough)
     {
         rPr.append_child("w:strike") ;
+    }
+    if (!mWColor.IsDefault())
+    {
+        rPr.append_child("w:color").append_attribute("w:val") = ColorToHex(mWColor).c_str() ;
+    }
+    if (mWFontSize > 0.0)
+    {
+        rPr.append_child("w:sz").append_attribute("w:val") = static_cast<int>(mWFontSize * 2.0) ;
+    }
+    if (mWUnderline)
+    {
+        rPr.append_child("w:u").append_attribute("w:val") = "single" ;
     }
     if (mWSuperscript)
     {
@@ -2318,20 +2332,6 @@ void cDOCXFile::FlushRun(pugi::xml_node &paragraph, std::string &buffer)
     else if (mWSubscript)
     {
         rPr.append_child("w:vertAlign").append_attribute("w:val") = "subscript" ;
-    }
-    if (!mWFontName.empty())
-    {
-        pugi::xml_node rFonts = rPr.append_child("w:rFonts") ;
-        rFonts.append_attribute("w:ascii") = mWFontName.c_str() ;
-        rFonts.append_attribute("w:hAnsi") = mWFontName.c_str() ;
-    }
-    if (mWFontSize > 0.0)
-    {
-        rPr.append_child("w:sz").append_attribute("w:val") = static_cast<int>(mWFontSize * 2.0) ;
-    }
-    if (!mWColor.IsDefault())
-    {
-        rPr.append_child("w:color").append_attribute("w:val") = ColorToHex(mWColor).c_str() ;
     }
 
     if (!rPr.first_child())
@@ -2376,21 +2376,22 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
 
     pugi::xml_node pPr = para.append_child("w:pPr") ;
 
-    pugi::xml_node jc = pPr.append_child("w:jc") ;
-    switch (mWAlign)
+    if (mWSpaceBefore != 0 || mWSpaceAfter != 0 || mWLineSpaceMult > 0.0)
     {
-        case JUST_CENTER :
-            jc.append_attribute("w:val") = "center" ;
-            break ;
-        case JUST_RIGHT :
-            jc.append_attribute("w:val") = "right" ;
-            break ;
-        case JUST_JUST :
-            jc.append_attribute("w:val") = "both" ;
-            break ;
-        default :
-            jc.append_attribute("w:val") = "left" ;
-            break ;
+        pugi::xml_node spacing = pPr.append_child("w:spacing") ;
+        if (mWSpaceBefore != 0)
+        {
+            spacing.append_attribute("w:before") = mWSpaceBefore ;
+        }
+        if (mWSpaceAfter != 0)
+        {
+            spacing.append_attribute("w:after") = mWSpaceAfter ;
+        }
+        if (mWLineSpaceMult > 0.0)
+        {
+            spacing.append_attribute("w:line") = static_cast<int>(mWLineSpaceMult * 240.0) ;
+            spacing.append_attribute("w:lineRule") = "auto" ;
+        }
     }
 
     if (mWLeftMargin != 0 || mWFirstLine != 0)
@@ -2414,22 +2415,21 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
         }
     }
 
-    if (mWSpaceBefore != 0 || mWSpaceAfter != 0 || mWLineSpaceMult > 0.0)
+    pugi::xml_node jc = pPr.append_child("w:jc") ;
+    switch (mWAlign)
     {
-        pugi::xml_node spacing = pPr.append_child("w:spacing") ;
-        if (mWSpaceBefore != 0)
-        {
-            spacing.append_attribute("w:before") = mWSpaceBefore ;
-        }
-        if (mWSpaceAfter != 0)
-        {
-            spacing.append_attribute("w:after") = mWSpaceAfter ;
-        }
-        if (mWLineSpaceMult > 0.0)
-        {
-            spacing.append_attribute("w:line") = static_cast<int>(mWLineSpaceMult * 240.0) ;
-            spacing.append_attribute("w:lineRule") = "auto" ;
-        }
+        case JUST_CENTER :
+            jc.append_attribute("w:val") = "center" ;
+            break ;
+        case JUST_RIGHT :
+            jc.append_attribute("w:val") = "right" ;
+            break ;
+        case JUST_JUST :
+            jc.append_attribute("w:val") = "both" ;
+            break ;
+        default :
+            jc.append_attribute("w:val") = "left" ;
+            break ;
     }
 
     std::string buffer ;

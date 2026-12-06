@@ -308,3 +308,48 @@ TEST_CASE("DOCX writer - zip container has no ZIP64 records")
     CHECK(bytes.find(std::string("PK\x06\x06", 4)) == std::string::npos) ;
     CHECK(bytes.find(std::string("PK\x06\x07", 4)) == std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX writer - paragraph and run properties follow schema order")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".lm 10\r.ls 2\r") ;
+    sInternalFonts font ;
+    font.fontname = "Courier" ;
+    font.size = 12.0 ;
+    font.haveWSFont = false ;
+    font.name = "Courier" ;
+    doc->InsertFont(font) ;
+    doc->BeginBold() ;
+    doc->Insert("Bold indented") ;
+    doc->BeginBold() ;
+    doc->Insert("\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_order.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+    std::string xml = ExtractDocumentXml(path) ;
+
+    pugi::xml_document parsed ;
+    REQUIRE(parsed.load_string(xml.c_str())) ;
+    pugi::xml_node run = parsed.select_node("//w:r[w:rPr/w:b]").node() ;
+    REQUIRE(run) ;
+    pugi::xml_node pPr = run.parent().child("w:pPr") ;
+    REQUIRE(pPr) ;
+
+    std::string pOrder ;
+    for (pugi::xml_node child : pPr.children())
+    {
+        pOrder += std::string(child.name()) + " " ;
+    }
+    std::string rOrder ;
+    for (pugi::xml_node child : run.child("w:rPr").children())
+    {
+        rOrder += std::string(child.name()) + " " ;
+    }
+    CHECK(pOrder == "w:spacing w:ind w:jc ") ;
+    CHECK(rOrder == "w:rFonts w:b w:sz ") ;
+}
