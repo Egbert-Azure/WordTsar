@@ -102,6 +102,8 @@
 #include "src/files/wordstar/wordstarfile.h"
 
 #include "zip.h"
+#define MINIZ_HEADER_FILE_ONLY
+#include "miniz.h"
 
 
 /// @ingroup Editor
@@ -3273,8 +3275,9 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     parts.emplace_back("docProps/core.xml", BuildCoreXml()) ;
     parts.emplace_back("docProps/app.xml", BuildAppXml()) ;
 
-    zip_t *zip = zip_open(filename.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'w') ;
-    if (zip == nullptr)
+    mz_zip_archive zip ;
+    mz_zip_zero_struct(&zip) ;
+    if (mz_zip_writer_init_file(&zip, filename.c_str(), 0) == MZ_FALSE)
     {
         return false ;
     }
@@ -3282,23 +3285,22 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     bool ok = true ;
     for (const auto &part : parts)
     {
-        if (zip_entry_open(zip, part.first) != 0)
-        {
-            ok = false ;
-            break ;
-        }
-        bool written = zip_entry_write(zip, part.second.data(), part.second.size()) == 0 ;
-        bool closed = zip_entry_close(zip) == 0 ;
-        if ((written == false) || (closed == false))
+        if (mz_zip_writer_add_mem(&zip, part.first, part.second.data(), part.second.size(),
+                                  MZ_DEFAULT_LEVEL) == MZ_FALSE)
         {
             ok = false ;
             break ;
         }
     }
 
-    // zip_close reports no error when writing the central directory or
-    // closing the file fails: the written file is read back instead
-    zip_close(zip) ;
+    if (ok)
+    {
+        ok = mz_zip_writer_finalize_archive(&zip) == MZ_TRUE ;
+    }
+    if (mz_zip_writer_end(&zip) == MZ_FALSE)
+    {
+        ok = false ;
+    }
 
     return ok && DocxHasParts(filename, parts) ;
 }

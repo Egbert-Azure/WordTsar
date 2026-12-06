@@ -21,6 +21,8 @@
 
 #include "doctest.h"
 
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -286,4 +288,23 @@ TEST_CASE("DOCX writer - italics and a footnote after a non-ASCII character land
     CHECK(upright.find("after") != std::string::npos) ;
     CHECK(upright.find("word") != std::string::npos) ;
     CHECK(references == 1) ;
+}
+
+
+TEST_CASE("DOCX writer - zip container has no ZIP64 records")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    editor.GetDocument()->Clear() ;
+    editor.GetDocument()->Insert("Plain text\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_zip64.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, editor.GetDocument()->GetTextSize())) ;
+
+    std::ifstream in(path, std::ios::binary) ;
+    REQUIRE(in) ;
+    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) ;
+    CHECK(bytes.find(std::string("PK\x06\x06", 4)) == std::string::npos) ;
+    CHECK(bytes.find(std::string("PK\x06\x07", 4)) == std::string::npos) ;
 }
