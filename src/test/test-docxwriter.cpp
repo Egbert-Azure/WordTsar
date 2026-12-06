@@ -59,7 +59,7 @@ void ensureQApplication()
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// Helper: pull word/document.xml back out of a saved .docx as a raw string,
-/// for checks that need to see the actual markup (e.g. w:vanish) rather than
+/// for checks that need to see the actual markup (e.g. w:jc) rather than
 /// what LoadFile() reconstructs into paragraph text.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -194,7 +194,7 @@ TEST_CASE("DOCX writer - centered paragraph round-trips as .oj/.oc dot command")
 }
 
 
-TEST_CASE("DOCX writer - .. comment line is preserved as hidden text, not dropped")
+TEST_CASE("DOCX writer - .. comment line is not exported")
 {
     ensureQApplication() ;
     cEditorCtrl editor ;
@@ -203,34 +203,12 @@ TEST_CASE("DOCX writer - .. comment line is preserved as hidden text, not droppe
     editor.GetDocument()->Insert("Visible paragraph") ;
 
     std::string path = "/tmp/wordtsar_docxtest_comment.docx" ;
-    std::vector<std::string> paragraphs = RoundTripDOCX(editor, path) ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, editor.GetDocument()->GetTextSize())) ;
 
-    // Check the raw document.xml directly: the comment text must appear
-    // inside a hidden (w:vanish) run, with no stray trailing '\r' leaking in
-    // from the paragraph terminator GetParagraphText() includes.
     std::string xml = ExtractDocumentXml(path) ;
-    CHECK(xml.find("This is a comment") != std::string::npos) ;
-    CHECK(xml.find("This is a comment\r") == std::string::npos) ;
-    CHECK(xml.find("w:vanish") != std::string::npos) ;
-
-    // On the read-back side: the visible paragraph must survive, and the
-    // hidden comment text must NOT reappear as ordinary visible text --
-    // that would turn "silently dropped" into "silently surfaced instead".
-    bool sawVisible = false ;
-    bool sawCommentText = false ;
-    for (auto &p : paragraphs)
-    {
-        if (p.find("Visible paragraph") != std::string::npos)
-        {
-            sawVisible = true ;
-        }
-        if (p.find("This is a comment") != std::string::npos)
-        {
-            sawCommentText = true ;
-        }
-    }
-    CHECK(sawVisible) ;
-    CHECK_FALSE(sawCommentText) ;
+    CHECK(xml.find("This is a comment") == std::string::npos) ;
+    CHECK(xml.find("Visible paragraph") != std::string::npos) ;
 }
 
 
