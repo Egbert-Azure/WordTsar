@@ -299,6 +299,7 @@ private :
     int mWSpaceBefore ;             // .psb (twips)
     int mWSpaceAfter ;              // .psa (twips)
     double mWLineSpaceMult ;        // .ls -- multiplier, 0 = not set
+    double mWLineHeight ;           // .lh (twips), 0 = automatic
 
     eJustification mWAlign ;
 

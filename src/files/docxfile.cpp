@@ -91,6 +91,7 @@
 #include <deque>
 #include <iomanip>
 #include <cstring>
+#include <algorithm>
 
 #include "docxfile.h"
 
@@ -2373,7 +2374,7 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
 
     pugi::xml_node pPr = para.append_child("w:pPr") ;
 
-    if (mWSpaceBefore != 0 || mWSpaceAfter != 0 || mWLineSpaceMult > 0.0)
+    if (mWSpaceBefore != 0 || mWSpaceAfter != 0 || mWLineSpaceMult > 0.0 || mWLineHeight > 0.0)
     {
         pugi::xml_node spacing = pPr.append_child("w:spacing") ;
         if (mWSpaceBefore != 0)
@@ -2384,7 +2385,14 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
         {
             spacing.append_attribute("w:after") = mWSpaceAfter ;
         }
-        if (mWLineSpaceMult > 0.0)
+        if (mWLineHeight > 0.0)
+        {
+            // exact line height: .lh times .ls
+            double multiplier = (mWLineSpaceMult > 0.0) ? mWLineSpaceMult : 1.0 ;
+            spacing.append_attribute("w:line") = static_cast<int>(mWLineHeight * multiplier + 0.5) ;
+            spacing.append_attribute("w:lineRule") = "exact" ;
+        }
+        else if (mWLineSpaceMult > 0.0)
         {
             spacing.append_attribute("w:line") = static_cast<int>(mWLineSpaceMult * 240.0) ;
             spacing.append_attribute("w:lineRule") = "auto" ;
@@ -2828,7 +2836,7 @@ void cDOCXFile::SaveNoteProperties(pugi::xml_node &sectPr)
 /// Updates running paragraph/page formatting state from a WordStar dot
 /// command, mirroring the subset of cRTFWriter::CreateDot() this first cut
 /// supports: margins (.po/.lm/.rm/.pm/.mt/.mb), justification (.oj/.oc),
-/// spacing (.psb/.psa/.ls), page breaks (.pa, emitted immediately since
+/// spacing (.psb/.psa/.ls/.lh), page breaks (.pa, emitted immediately since
 /// unlike the other commands it isn't paragraph state). Comment lines
 /// (../.ig) produce nothing. Anything else is silently ignored -- see the
 /// file-level comment above for what's left out.
@@ -2939,6 +2947,28 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
         double value = mDocument->GetValue(text.substr(4), incdec) ;
         char type = mDocument->GetType(text.substr(4)) ;
         mWSpaceAfter = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
+    }
+    else if (startsWith(".lh"))
+    {
+        // 1/48 inch or a unit, 'a' is automatic, +/- is relative to 8/48 inch when automatic
+        std::string param = text.substr(3) ;
+        param.erase(0, param.find_first_not_of(" \t")) ;
+        param.erase(param.find_last_not_of(" \t\r\n") + 1) ;
+        bool hasUnits = false ;
+        double height = 0.0 ;
+        if (param == "a" || param == "A")
+        {
+            mWLineHeight = 0.0 ;
+        }
+        else if (mDocument->EvaluateMeasurement(param, TWIPSPERINCH / 48.0, height, incdec, &hasUnits) &&
+                 (incdec || height >= (hasUnits ? 1.0 : TWIPSPERINCH / 48.0)))
+        {
+            if (incdec)
+            {
+                height += (mWLineHeight > 0.0) ? mWLineHeight : TWIPSPERINCH / 6.0 ;
+            }
+            mWLineHeight = std::max(height, 120.0) ;
+        }
     }
     else if (startsWith(".ls"))
     {
@@ -3200,6 +3230,7 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     mWSpaceBefore = 0 ;
     mWSpaceAfter = 0 ;
     mWLineSpaceMult = 0.0 ;
+    mWLineHeight = 0.0 ;
     mWAlign = JUST_LEFT ;
 
     mWBold = false ;

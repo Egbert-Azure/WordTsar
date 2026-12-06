@@ -356,3 +356,30 @@ TEST_CASE("DOCX writer - ^OC line is a centred paragraph without a tab")
     CHECK(std::string(para.child("w:pPr").child("w:jc").attribute("w:val").value()) == "center") ;
     CHECK(xml.find("w:tab") == std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX writer - .lh sets an exact line height")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".lh 16pt\rFixed line\r.lh a\rAutomatic line\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_lineheight.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+    std::string xml = ExtractDocumentXml(path) ;
+
+    pugi::xml_document parsed ;
+    REQUIRE(parsed.load_string(xml.c_str())) ;
+    pugi::xml_node fixed = parsed.select_node("//w:p[w:r/w:t='Fixed line']").node() ;
+    REQUIRE(fixed) ;
+    pugi::xml_node spacing = fixed.child("w:pPr").child("w:spacing") ;
+    CHECK(std::string(spacing.attribute("w:line").value()) == "320") ;
+    CHECK(std::string(spacing.attribute("w:lineRule").value()) == "exact") ;
+
+    pugi::xml_node automatic = parsed.select_node("//w:p[w:r/w:t='Automatic line']").node() ;
+    REQUIRE(automatic) ;
+    CHECK(std::string(automatic.child("w:pPr").child("w:spacing").attribute("w:lineRule").value()) != "exact") ;
+}
