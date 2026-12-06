@@ -2794,12 +2794,13 @@ void cDOCXFile::SaveNote(pugi::xml_node &paragraph)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  sectPr [in] the w:sectPr node, still without children
+/// @param  sectPr [in] the w:sectPr node
 ///
 /// @return nothing
 ///
 /// @brief
-/// Writes w:footnotePr and w:endnotePr when the document has notes: number
+/// Writes w:footnotePr and w:endnotePr after the header and footer
+/// references of sectPr when the document has notes: number
 /// format and start from the first .f# and .e# lines, footnotes restarting
 /// on each page (the default) or continuous (.f# d), endnotes continuous.
 ///
@@ -2817,7 +2818,17 @@ void cDOCXFile::SaveNoteProperties(pugi::xml_node &sectPr)
     cDotCommandParser::FirstNoteNumbering(mDocument, footnoteMode, footnoteStart, endnoteStart) ;
 
     // number format and start: a letter starts at its place in the alphabet
-    auto properties = [&sectPr](const char *name, const std::string &start, const char *restart)
+    pugi::xml_node after ;
+    for (pugi::xml_node child : sectPr.children())
+    {
+        std::string name = child.name() ;
+        if (name == "w:headerReference" || name == "w:footerReference")
+        {
+            after = child ;
+        }
+    }
+
+    auto properties = [&sectPr, &after](const char *name, const std::string &start, const char *restart)
     {
         std::string format = "decimal" ;
         long number = 1 ;
@@ -2834,7 +2845,8 @@ void cDOCXFile::SaveNoteProperties(pugi::xml_node &sectPr)
                 number = std::stol(start) ;
             }
         }
-        pugi::xml_node pr = sectPr.append_child(name) ;
+        pugi::xml_node pr = after ? sectPr.insert_child_after(name, after) : sectPr.prepend_child(name) ;
+        after = pr ;
         pr.append_child("w:numFmt").append_attribute("w:val") = format.c_str() ;
         pr.append_child("w:numStart").append_attribute("w:val") = number ;
         pr.append_child("w:numRestart").append_attribute("w:val") = restart ;
@@ -3003,19 +3015,55 @@ std::string cDOCXFile::AddHeaderFooterPart(bool isHeader, const std::vector<pugi
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  sectPr [in] the w:sectPr node, still without children
+/// @return nothing
+///
+/// @brief
+/// A header, footer or page number change at the top of a page applies to
+/// that page: the .pa before it becomes a section break holding the
+/// properties of the section it ends, and the section being written takes
+/// the new definitions. A change below the top of a page waits for the
+/// next .pa.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::SaveSectionChange(void)
+{
+    if (!mWAtPageTop || ((mWSlots == mWSectionSlots) && (mWPageNumbers == mWSectionPageNumbers)))
+    {
+        return ;
+    }
+    if (mWLastBreak && !mWLastBreakIsSection)
+    {
+        while (mWLastBreak.first_child())
+        {
+            mWLastBreak.remove_child(mWLastBreak.first_child()) ;
+        }
+        SaveSectionProperties(mWLastBreak.append_child("w:pPr").append_child("w:sectPr"), true) ;
+        mWLastBreakIsSection = true ;
+    }
+    mWSectionSlots = mWSlots ;
+    mWSectionPageNumbers = mWPageNumbers ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  sectPr       [in] the w:sectPr node, still without children
+/// @param  sectionBreak [in] the section ends at a .pa
 ///
 /// @return nothing
 ///
 /// @brief
-/// Writes the section properties: header and footer references for the
-/// definitions in mWSlots (headers from slot 1 down, footers from slot 1
-/// up, the automatic page number when there is no footer and .op is not
-/// in effect), note properties, page size and margins, with the header
-/// and footer distances .mt - .hm and .mb - .fm.
+/// Writes the properties of the section being written: header and footer
+/// references for the definitions in mWSectionSlots (headers from slot 1
+/// down, footers from slot 1 up, the automatic page number when there is
+/// no footer and .op is not in effect; an empty part when there is none
+/// but an earlier section has one), the next page section type for a
+/// section break, page size and margins, with the header and footer
+/// distances .mt - .hm and .mb - .fm. Note properties are added by
+/// BuildDocumentXml() once all notes are written.
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cDOCXFile::SaveSectionProperties(pugi::xml_node sectPr)
+void cDOCXFile::SaveSectionProperties(pugi::xml_node sectPr, bool sectionBreak)
 {
     pugi::xml_node root = mWHeaderFooterLines.child("lines") ;
     auto line = [&root](POSITION_T start)
@@ -3027,33 +3075,39 @@ void cDOCXFile::SaveSectionProperties(pugi::xml_node sectPr)
     std::vector<pugi::xml_node> footerLines ;
     for (int slot = 0 ; slot < HF_SLOTS / 2 ; slot++)
     {
-        if (mWSlots[static_cast<size_t>(slot)] >= 0)
+        if (mWSectionSlots[static_cast<size_t>(slot)] >= 0)
         {
-            headerLines.push_back(line(mWSlots[static_cast<size_t>(slot)])) ;
+            headerLines.push_back(line(mWSectionSlots[static_cast<size_t>(slot)])) ;
         }
     }
     for (int slot = HF_SLOTS - 1 ; slot >= HF_SLOTS / 2 ; slot--)
     {
-        if (mWSlots[static_cast<size_t>(slot)] >= 0)
+        if (mWSectionSlots[static_cast<size_t>(slot)] >= 0)
         {
-            footerLines.push_back(line(mWSlots[static_cast<size_t>(slot)])) ;
+            footerLines.push_back(line(mWSectionSlots[static_cast<size_t>(slot)])) ;
         }
     }
 
-    if (!headerLines.empty())
+    if (!headerLines.empty() || mWHeaderWritten)
     {
         pugi::xml_node reference = sectPr.append_child("w:headerReference") ;
         reference.append_attribute("w:type") = "default" ;
         reference.append_attribute("r:id") = AddHeaderFooterPart(true, headerLines, false).c_str() ;
+        mWHeaderWritten = true ;
     }
-    if (!footerLines.empty() || mWPageNumbers)
+    bool pageNumber = footerLines.empty() && mWSectionPageNumbers ;
+    if (!footerLines.empty() || pageNumber || mWFooterWritten)
     {
         pugi::xml_node reference = sectPr.append_child("w:footerReference") ;
         reference.append_attribute("w:type") = "default" ;
-        reference.append_attribute("r:id") = AddHeaderFooterPart(false, footerLines, footerLines.empty()).c_str() ;
+        reference.append_attribute("r:id") = AddHeaderFooterPart(false, footerLines, pageNumber).c_str() ;
+        mWFooterWritten = true ;
     }
 
-    SaveNoteProperties(sectPr) ;
+    if (sectionBreak)
+    {
+        sectPr.append_child("w:type").append_attribute("w:val") = "nextPage" ;
+    }
 
     pugi::xml_node pgSz = sectPr.append_child("w:pgSz") ;
     pgSz.append_attribute("w:w") = mWPaperWidth ;
@@ -3089,8 +3143,10 @@ void cDOCXFile::SaveSectionProperties(pugi::xml_node sectPr)
 /// supports: margins (.po/.lm/.rm/.pm/.mt/.mb), justification (.oj/.oc),
 /// spacing (.psb/.psa/.ls/.lh), page breaks (.pa, emitted immediately since
 /// unlike the other commands it isn't paragraph state), header and footer
-/// lines (.he/.h1-.h5/.fo/.f1-.f5, the first definition of each), their
-/// margins (.hm/.fm) and automatic page numbers (.op/.pg). Comment lines
+/// lines (.he/.h1-.h5/.fo/.f1-.f5), their margins (.hm/.fm) and automatic
+/// page numbers (.op/.pg). A header, footer or page number change makes
+/// the next .pa a section break, or the last one when it is at the top of
+/// a page. Comment lines
 /// (../.ig) produce nothing. Anything else is silently ignored -- see the
 /// file-level comment above for what's left out.
 ///
@@ -3112,9 +3168,21 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
 
     if (startsWith(".pa"))
     {
+        // a header, footer or page number change since the section began ends it here
         pugi::xml_node para = body.append_child("w:p") ;
-        pugi::xml_node run = para.append_child("w:r") ;
-        run.append_child("w:br").append_attribute("w:type") = "page" ;
+        mWLastBreakIsSection = (mWSlots != mWSectionSlots) || (mWPageNumbers != mWSectionPageNumbers) ;
+        if (mWLastBreakIsSection)
+        {
+            SaveSectionProperties(para.append_child("w:pPr").append_child("w:sectPr"), true) ;
+            mWSectionSlots = mWSlots ;
+            mWSectionPageNumbers = mWPageNumbers ;
+        }
+        else
+        {
+            para.append_child("w:r").append_child("w:br").append_attribute("w:type") = "page" ;
+        }
+        mWLastBreak = para ;
+        mWAtPageTop = true ;
     }
     else if (lowtext.size() >= 3 && (lowtext[1] == 'h' || lowtext[1] == 'f') &&
              (lowtext[2] == (lowtext[1] == 'h' ? 'e' : 'o') || (lowtext[2] >= '1' && lowtext[2] <= '5')))
@@ -3123,9 +3191,10 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
         bool sided = lowtext.size() > 3 && (lowtext[3] == 'o' || lowtext[3] == 'e') ;
         int number = (lowtext[2] >= '1' && lowtext[2] <= '5') ? lowtext[2] - '1' : 0 ;
         int slot = number + ((lowtext[1] == 'f') ? HF_SLOTS / 2 : 0) ;
-        if (!sided && mWSlots[static_cast<size_t>(slot)] < 0)
+        if (!sided)
         {
             SaveHeaderFooterLine(text, slot) ;
+            SaveSectionChange() ;
         }
     }
     else if (startsWith(".hm") || startsWith(".fm"))
@@ -3142,10 +3211,12 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
     else if (startsWith(".op"))
     {
         mWPageNumbers = false ;
+        SaveSectionChange() ;
     }
     else if (startsWith(".pg"))
     {
         mWPageNumbers = true ;
+        SaveSectionChange() ;
     }
     else if (startsWith(".oj"))
     {
@@ -3317,10 +3388,16 @@ std::string cDOCXFile::BuildDocumentXml(void)
         else
         {
             SaveParagraph(body, text) ;
+            mWAtPageTop = false ;
         }
     }
 
-    SaveSectionProperties(body.append_child("w:sectPr")) ;
+    SaveSectionProperties(body.append_child("w:sectPr"), false) ;
+    for (pugi::xpath_node section : body.select_nodes("//w:sectPr"))
+    {
+        pugi::xml_node sectPr = section.node() ;
+        SaveNoteProperties(sectPr) ;
+    }
 
     std::ostringstream oss ;
     doc.save(oss) ;
@@ -3548,6 +3625,13 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     mWFooterMargin = 475 ;
     mWPageNumbers = true ;
     mWSlots.fill(-1) ;
+    mWSectionSlots.fill(-1) ;
+    mWSectionPageNumbers = true ;
+    mWAtPageTop = true ;
+    mWLastBreak = pugi::xml_node() ;
+    mWLastBreakIsSection = false ;
+    mWHeaderWritten = false ;
+    mWFooterWritten = false ;
     mWHeaderFooterLines.reset() ;
     mWHeaderFooterText = false ;
     mWHeaderFooterParts.clear() ;

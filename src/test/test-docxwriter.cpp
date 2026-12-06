@@ -435,3 +435,55 @@ TEST_CASE("DOCX writer - .f1 line becomes a footer part with a PAGE field")
     CHECK(std::string(relationship.attribute("Target").value()) == "footer1.xml") ;
     CHECK(ExtractPart(path, "[Content_Types].xml").find("/word/footer1.xml") != std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX writer - a footer change at the top of a page starts a new section")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".op\r.f1 Footer text\rPage one\r.pa\r.f1\rPage two\r.pa\rPage three\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_sections.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+
+    pugi::xml_document document ;
+    REQUIRE(document.load_string(ExtractDocumentXml(path).c_str())) ;
+    pugi::xml_document rels ;
+    REQUIRE(rels.load_string(ExtractPart(path, "word/_rels/document.xml.rels").c_str())) ;
+
+    // footer text of a section, "-" without a footer reference
+    auto footerText = [&](pugi::xml_node sectPr)
+    {
+        pugi::xml_node reference = sectPr.child("w:footerReference") ;
+        if (!reference)
+        {
+            return std::string("-") ;
+        }
+        std::string id = reference.attribute("r:id").value() ;
+        pugi::xml_node relationship = rels.select_node(("//Relationship[@Id='" + id + "']").c_str()).node() ;
+        pugi::xml_document footer ;
+        std::string part = "word/" + std::string(relationship.attribute("Target").value()) ;
+        REQUIRE(footer.load_string(ExtractPart(path, part.c_str()).c_str())) ;
+        std::string text ;
+        for (pugi::xpath_node t : footer.select_nodes("//w:t"))
+        {
+            text += t.node().text().get() ;
+        }
+        return text ;
+    } ;
+
+    pugi::xpath_node_set sections = document.select_nodes("//w:sectPr") ;
+    REQUIRE(sections.size() == 2) ;
+    pugi::xml_node first = sections[0].node() ;
+    pugi::xml_node last = sections[1].node() ;
+    CHECK(std::string(first.parent().name()) == "w:pPr") ;
+    CHECK(std::string(first.child("w:type").attribute("w:val").value()) == "nextPage") ;
+    CHECK(footerText(first) == "Footer text") ;
+    CHECK(footerText(last) == "") ;
+
+    // the page break before page two is the section break, the one before page three stays
+    CHECK(document.select_nodes("//w:br[@w:type='page']").size() == 1) ;
+}

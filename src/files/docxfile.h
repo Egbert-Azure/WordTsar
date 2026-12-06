@@ -242,7 +242,8 @@ private :
     void SaveNote(pugi::xml_node &paragraph) ;
     void SaveNoteProperties(pugi::xml_node &sectPr) ;
     void SaveHeaderFooterLine(std::string &text, int slot) ;
-    void SaveSectionProperties(pugi::xml_node sectPr) ;
+    void SaveSectionProperties(pugi::xml_node sectPr, bool sectionBreak) ;
+    void SaveSectionChange(void) ;
     std::string AddHeaderFooterPart(bool isHeader, const std::vector<pugi::xml_node> &lines, bool pageNumber) ;
     static void FillNoteRun(pugi::xml_node run, const char *element, int id) ;
     static std::string ColorToHex(sSeqRGBColor &color) ;
@@ -332,7 +333,14 @@ private :
     int mWHeaderMargin ;                        // .hm (twips)
     int mWFooterMargin ;                        // .fm (twips)
     bool mWPageNumbers ;                        // automatic page numbers: .pg on, .op off
-    std::array<POSITION_T, HF_SLOTS> mWSlots ;  // start of the definition in effect per slot, -1 for none
+    std::array<POSITION_T, HF_SLOTS> mWSlots ;  // start of the latest definition per slot, -1 for none
+    std::array<POSITION_T, HF_SLOTS> mWSectionSlots ;   // mWSlots of the section being written
+    bool mWSectionPageNumbers ;                 // mWPageNumbers of the section being written
+    bool mWAtPageTop ;                          // no text line since the start or the last .pa
+    pugi::xml_node mWLastBreak ;                // w:p of the last .pa, null before the first
+    bool mWLastBreakIsSection ;                 // mWLastBreak is a section break
+    bool mWHeaderWritten ;                      // an earlier section has a header reference
+    bool mWFooterWritten ;                      // an earlier section has a footer reference
     pugi::xml_document mWHeaderFooterLines ;    // the w:p of each definition, in a <line pos="start"> element
     bool mWHeaderFooterText = false ;           // SaveParagraph() writes a header / footer line: '#' is the page number
     std::vector<std::pair<std::string, std::string>> mWHeaderFooterParts ;   // word/headerN.xml, word/footerN.xml and content
