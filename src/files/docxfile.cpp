@@ -2432,6 +2432,9 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
             break ;
     }
 
+    // a ^OC or ^O] marker aligns the whole line
+    bool centerLine = false ;
+    bool rightLine = false ;
     std::string buffer ;
     size_t pos = 0 ;
     while (pos < text.size())
@@ -2491,9 +2494,21 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
 
                 case STYLE_TAB :
                 {
-                    FlushRun(para, buffer) ;
-                    pugi::xml_node tabRun = para.append_child("w:r") ;
-                    tabRun.append_child("w:tab") ;
+                    sWSTab tab = mDocument->GetTab(mWCurrentPosition) ;
+                    if (tab.type == TAB_CENTER)
+                    {
+                        centerLine = true ;
+                    }
+                    else if ((tab.type == TAB_RIGHT) || (tab.type == TAB_RIGHT1))
+                    {
+                        rightLine = true ;
+                    }
+                    else
+                    {
+                        FlushRun(para, buffer) ;
+                        pugi::xml_node tabRun = para.append_child("w:r") ;
+                        tabRun.append_child("w:tab") ;
+                    }
                     break ;
                 }
 
@@ -2538,6 +2553,15 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
     }
 
     FlushRun(para, buffer) ;
+
+    if (rightLine)
+    {
+        jc.attribute("w:val") = "right" ;
+    }
+    else if (centerLine)
+    {
+        jc.attribute("w:val") = "center" ;
+    }
 }
 
 

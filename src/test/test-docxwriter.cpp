@@ -353,3 +353,28 @@ TEST_CASE("DOCX writer - paragraph and run properties follow schema order")
     CHECK(pOrder == "w:spacing w:ind w:jc ") ;
     CHECK(rOrder == "w:rFonts w:b w:sz ") ;
 }
+
+
+TEST_CASE("DOCX writer - ^OC line is a centred paragraph without a tab")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    sWSTab tab ;
+    tab.type = TAB_CENTER ;
+    doc->InsertTab(tab) ;
+    doc->Insert("Centred line\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_centretab.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+    std::string xml = ExtractDocumentXml(path) ;
+
+    pugi::xml_document parsed ;
+    REQUIRE(parsed.load_string(xml.c_str())) ;
+    pugi::xml_node para = parsed.select_node("//w:p[w:r/w:t='Centred line']").node() ;
+    REQUIRE(para) ;
+    CHECK(std::string(para.child("w:pPr").child("w:jc").attribute("w:val").value()) == "center") ;
+    CHECK(xml.find("w:tab") == std::string::npos) ;
+}
