@@ -58,19 +58,24 @@ void ensureQApplication()
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// Helper: pull word/document.xml back out of a saved .docx as a raw string,
-/// for checks that need to see the actual markup (e.g. w:jc) rather than
-/// what LoadFile() reconstructs into paragraph text.
+/// Helper: pull one part (e.g. word/document.xml) back out of a saved .docx
+/// as a raw string, empty if the part is missing, for checks that need to
+/// see the actual markup (e.g. w:jc) rather than what LoadFile()
+/// reconstructs into paragraph text.
 ///
 /////////////////////////////////////////////////////////////////////////////
-static std::string ExtractDocumentXml(const std::string &path)
+static std::string ExtractPart(const std::string &path, const char *part)
 {
     zip_t *zip = zip_open(path.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'r') ;
     REQUIRE(zip != nullptr) ;
 
     void *docbuf = nullptr ;
     size_t bufsize = 0 ;
-    REQUIRE(zip_entry_open(zip, "word/document.xml") == 0) ;
+    if (zip_entry_open(zip, part) != 0)
+    {
+        zip_close(zip) ;
+        return "" ;
+    }
     ssize_t bytesRead = zip_entry_read(zip, &docbuf, &bufsize) ;
     zip_entry_close(zip) ;
     zip_close(zip) ;
@@ -80,6 +85,14 @@ static std::string ExtractDocumentXml(const std::string &path)
 
     std::string xml(static_cast<char *>(docbuf), bufsize) ;
     free(docbuf) ;
+    return xml ;
+}
+
+
+static std::string ExtractDocumentXml(const std::string &path)
+{
+    std::string xml = ExtractPart(path, "word/document.xml") ;
+    REQUIRE(!xml.empty()) ;
     return xml ;
 }
 
@@ -382,4 +395,43 @@ TEST_CASE("DOCX writer - .lh sets an exact line height")
     pugi::xml_node automatic = parsed.select_node("//w:p[w:r/w:t='Automatic line']").node() ;
     REQUIRE(automatic) ;
     CHECK(std::string(automatic.child("w:pPr").child("w:spacing").attribute("w:lineRule").value()) != "exact") ;
+}
+
+
+TEST_CASE("DOCX writer - .f1 line becomes a footer part with a PAGE field")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".f1 ") ;
+    sWSTab tab ;
+    tab.type = TAB_CENTER ;
+    doc->InsertTab(tab) ;
+    doc->Insert("Page #\rBody text\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_footer.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+
+    pugi::xml_document footer ;
+    REQUIRE(footer.load_string(ExtractPart(path, "word/footer1.xml").c_str())) ;
+    pugi::xml_node para = footer.select_node("//w:p[w:r/w:t='Page ']").node() ;
+    REQUIRE(para) ;
+    CHECK(std::string(para.child("w:pPr").child("w:jc").attribute("w:val").value()) == "center") ;
+    CHECK(std::string(para.child("w:fldSimple").attribute("w:instr").value()).find("PAGE") != std::string::npos) ;
+
+    pugi::xml_document document ;
+    REQUIRE(document.load_string(ExtractDocumentXml(path).c_str())) ;
+    pugi::xml_node sectPr = document.select_node("//w:body/w:sectPr").node() ;
+    REQUIRE(sectPr) ;
+    pugi::xml_node reference = sectPr.first_child() ;
+    CHECK(std::string(reference.name()) == "w:footerReference") ;
+    std::string id = reference.attribute("r:id").value() ;
+
+    pugi::xml_document rels ;
+    REQUIRE(rels.load_string(ExtractPart(path, "word/_rels/document.xml.rels").c_str())) ;
+    pugi::xml_node relationship = rels.select_node(("//Relationship[@Id='" + id + "']").c_str()).node() ;
+    CHECK(std::string(relationship.attribute("Target").value()) == "footer1.xml") ;
+    CHECK(ExtractPart(path, "[Content_Types].xml").find("/word/footer1.xml") != std::string::npos) ;
 }

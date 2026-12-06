@@ -22,6 +22,7 @@
 //
 //////////////////////////////////////////////////////////////////////////////
 
+#include <array>
 #include <map>
 #include <string>
 #include <utility>
@@ -226,9 +227,11 @@ private :
     static bool DocxHasParts(const std::string &filename,
                              const std::vector<std::pair<const char *, std::string>> &parts) ;   // written file holds exactly these parts
     std::string BuildDocumentXml(void) ;
-    static std::string BuildContentTypesXml(bool footnotes, bool endnotes) ;
+    static std::string BuildContentTypesXml(bool footnotes, bool endnotes,
+                                            const std::vector<std::pair<std::string, std::string>> &headerFooterParts) ;
     static std::string BuildRelsXml(void) ;
-    static std::string BuildDocumentRelsXml(bool footnotes, bool endnotes) ;
+    static std::string BuildDocumentRelsXml(bool footnotes, bool endnotes,
+                                            const std::vector<std::pair<std::string, std::string>> &headerFooterParts) ;
     static std::string BuildStylesXml(void) ;
     static std::string BuildCoreXml(void) ;
     static std::string BuildAppXml(void) ;
@@ -238,6 +241,9 @@ private :
     void FlushRun(pugi::xml_node &paragraph, std::string &buffer) ;
     void SaveNote(pugi::xml_node &paragraph) ;
     void SaveNoteProperties(pugi::xml_node &sectPr) ;
+    void SaveHeaderFooterLine(std::string &text, int slot) ;
+    void SaveSectionProperties(pugi::xml_node sectPr) ;
+    std::string AddHeaderFooterPart(bool isHeader, const std::vector<pugi::xml_node> &lines, bool pageNumber) ;
     static void FillNoteRun(pugi::xml_node run, const char *element, int id) ;
     static std::string ColorToHex(sSeqRGBColor &color) ;
 
@@ -321,6 +327,15 @@ private :
     int mWEndnoteCount = 0 ;
     POSITION_T mWNoteNumberPos = -1 ;        // number sequence of the note being written, -1 if none
     bool mWNoteIsEndnote = false ;              // the note being written is an endnote
+
+    static constexpr int HF_SLOTS = 10 ;        // headers 1-5 in slots 0-4, footers 1-5 in slots 5-9
+    int mWHeaderMargin ;                        // .hm (twips)
+    int mWFooterMargin ;                        // .fm (twips)
+    bool mWPageNumbers ;                        // automatic page numbers: .pg on, .op off
+    std::array<POSITION_T, HF_SLOTS> mWSlots ;  // start of the definition in effect per slot, -1 for none
+    pugi::xml_document mWHeaderFooterLines ;    // the w:p of each definition, in a <line pos="start"> element
+    bool mWHeaderFooterText = false ;           // SaveParagraph() writes a header / footer line: '#' is the page number
+    std::vector<std::pair<std::string, std::string>> mWHeaderFooterParts ;   // word/headerN.xml, word/footerN.xml and content
 };
 
 

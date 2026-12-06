@@ -2446,6 +2446,26 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
     {
         unsigned char byte = static_cast<unsigned char>(text[pos]) ;
 
+        // in a header or footer '#' is the page number, '\#' a literal '#'
+        if (mWHeaderFooterText && byte == '\\' && pos + 1 < text.size() && text[pos + 1] == '#')
+        {
+            buffer += '#' ;
+            pos += 2 ;
+            mWCurrentPosition += 2 ;
+            continue ;
+        }
+        if (mWHeaderFooterText && byte == '#')
+        {
+            FlushRun(para, buffer) ;
+            pugi::xml_node field = para.append_child("w:fldSimple") ;
+            field.append_attribute("w:instr") = " PAGE " ;
+            std::string number = "1" ;
+            FlushRun(field, number) ;
+            pos++ ;
+            mWCurrentPosition++ ;
+            continue ;
+        }
+
         if (byte == static_cast<unsigned char>(MARKER_CHAR))
         {
             unsigned char ch = static_cast<unsigned char>(mDocument->GetControlChar(mWCurrentPosition)) ;
@@ -2827,6 +2847,237 @@ void cDOCXFile::SaveNoteProperties(pugi::xml_node &sectPr)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text [in] the header / footer dot command paragraph text
+/// @param  slot [in] 0-4 for .h1-.h5, 5-9 for .f1-.f5
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the line of a header / footer definition at mWCurrentPosition as
+/// a w:p in mWHeaderFooterLines and makes it the definition of slot. The
+/// line starts plain in the default font, left aligned without indents, at
+/// the .lh in effect; '#' becomes a PAGE field. A definition without text
+/// leaves the slot empty.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::SaveHeaderFooterLine(std::string &text, int slot)
+{
+    size_t textStart = 3 ;
+    while (textStart < text.size() && (text[textStart] == ' ' || text[textStart] == '\t'))
+    {
+        textStart++ ;
+    }
+    std::string line = text.substr(std::min(textStart, text.size())) ;
+    if (line.find_first_not_of(" \t\r\n") == std::string::npos)
+    {
+        mWSlots[static_cast<size_t>(slot)] = -1 ;
+        return ;
+    }
+
+    POSITION_T start = mWCurrentPosition ;
+    pugi::xml_node root = mWHeaderFooterLines.child("lines") ;
+    if (!root)
+    {
+        root = mWHeaderFooterLines.append_child("lines") ;
+    }
+    pugi::xml_node holder = root.append_child("line") ;
+    holder.append_attribute("pos") = static_cast<long long>(start) ;
+
+    int savedLeftMargin = mWLeftMargin ;
+    int savedFirstLine = mWFirstLine ;
+    int savedSpaceBefore = mWSpaceBefore ;
+    int savedSpaceAfter = mWSpaceAfter ;
+    double savedLineSpaceMult = mWLineSpaceMult ;
+    eJustification savedAlign = mWAlign ;
+    bool savedBold = mWBold ;
+    bool savedItalics = mWItalics ;
+    bool savedUnderline = mWUnderline ;
+    bool savedStrikethrough = mWStrikethrough ;
+    bool savedSuperscript = mWSuperscript ;
+    bool savedSubscript = mWSubscript ;
+    std::string savedFontName = mWFontName ;
+    double savedFontSize = mWFontSize ;
+    sSeqRGBColor savedColor = mWColor ;
+
+    mWLeftMargin = 0 ;
+    mWFirstLine = 0 ;
+    mWSpaceBefore = 0 ;
+    mWSpaceAfter = 0 ;
+    mWLineSpaceMult = 0.0 ;
+    mWAlign = JUST_LEFT ;
+    mWBold = false ;
+    mWItalics = false ;
+    mWUnderline = false ;
+    mWStrikethrough = false ;
+    mWSuperscript = false ;
+    mWSubscript = false ;
+    mWFontName.clear() ;
+    mWFontSize = 0.0 ;
+    mWColor.red = -1 ;
+    mWColor.green = -1 ;
+    mWColor.blue = -1 ;
+    mWColor.alpha = -1 ;
+
+    mWHeaderFooterText = true ;
+    mWCurrentPosition = start + static_cast<POSITION_T>(textStart) ;
+    SaveParagraph(holder, line) ;
+    mWHeaderFooterText = false ;
+
+    mWCurrentPosition = start ;
+    mWLeftMargin = savedLeftMargin ;
+    mWFirstLine = savedFirstLine ;
+    mWSpaceBefore = savedSpaceBefore ;
+    mWSpaceAfter = savedSpaceAfter ;
+    mWLineSpaceMult = savedLineSpaceMult ;
+    mWAlign = savedAlign ;
+    mWBold = savedBold ;
+    mWItalics = savedItalics ;
+    mWUnderline = savedUnderline ;
+    mWStrikethrough = savedStrikethrough ;
+    mWSuperscript = savedSuperscript ;
+    mWSubscript = savedSubscript ;
+    mWFontName = savedFontName ;
+    mWFontSize = savedFontSize ;
+    mWColor = savedColor ;
+
+    mWSlots[static_cast<size_t>(slot)] = start ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  isHeader   [in] true for word/headerN.xml, false for word/footerN.xml
+/// @param  lines      [in] the w:p of each line, top first
+/// @param  pageNumber [in] add a centred PAGE field line
+///
+/// @return the relationship id of the new part
+///
+/// @brief
+/// Adds a header or footer part holding copies of lines to
+/// mWHeaderFooterParts. A part without lines holds one empty paragraph.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cDOCXFile::AddHeaderFooterPart(bool isHeader, const std::vector<pugi::xml_node> &lines, bool pageNumber)
+{
+    pugi::xml_document part ;
+    pugi::xml_node decl = part.append_child(pugi::node_declaration) ;
+    decl.append_attribute("version") = "1.0" ;
+    decl.append_attribute("encoding") = "UTF-8" ;
+    decl.append_attribute("standalone") = "yes" ;
+    pugi::xml_node root = part.append_child(isHeader ? "w:hdr" : "w:ftr") ;
+    root.append_attribute("xmlns:w") = "http://schemas.openxmlformats.org/wordprocessingml/2006/main" ;
+    root.append_attribute("xmlns:r") = "http://schemas.openxmlformats.org/officeDocument/2006/relationships" ;
+
+    for (const pugi::xml_node &line : lines)
+    {
+        root.append_copy(line) ;
+    }
+    if (pageNumber)
+    {
+        pugi::xml_node para = root.append_child("w:p") ;
+        para.append_child("w:pPr").append_child("w:jc").append_attribute("w:val") = "center" ;
+        pugi::xml_node field = para.append_child("w:fldSimple") ;
+        field.append_attribute("w:instr") = " PAGE " ;
+        field.append_child("w:r").append_child("w:t").text().set("1") ;
+    }
+    if (!root.child("w:p"))
+    {
+        root.append_child("w:p") ;
+    }
+
+    int count = 1 ;
+    for (const auto &existing : mWHeaderFooterParts)
+    {
+        if (existing.first.rfind(isHeader ? "word/header" : "word/footer", 0) == 0)
+        {
+            count++ ;
+        }
+    }
+    std::ostringstream oss ;
+    part.save(oss) ;
+    mWHeaderFooterParts.emplace_back(std::string(isHeader ? "word/header" : "word/footer") + std::to_string(count) + ".xml",
+                                     oss.str()) ;
+    return "rId" + std::to_string(3 + mWHeaderFooterParts.size()) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  sectPr [in] the w:sectPr node, still without children
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the section properties: header and footer references for the
+/// definitions in mWSlots (headers from slot 1 down, footers from slot 1
+/// up, the automatic page number when there is no footer and .op is not
+/// in effect), note properties, page size and margins, with the header
+/// and footer distances .mt - .hm and .mb - .fm.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::SaveSectionProperties(pugi::xml_node sectPr)
+{
+    pugi::xml_node root = mWHeaderFooterLines.child("lines") ;
+    auto line = [&root](POSITION_T start)
+    {
+        return root.find_child_by_attribute("line", "pos", std::to_string(start).c_str()).child("w:p") ;
+    } ;
+
+    std::vector<pugi::xml_node> headerLines ;
+    std::vector<pugi::xml_node> footerLines ;
+    for (int slot = 0 ; slot < HF_SLOTS / 2 ; slot++)
+    {
+        if (mWSlots[static_cast<size_t>(slot)] >= 0)
+        {
+            headerLines.push_back(line(mWSlots[static_cast<size_t>(slot)])) ;
+        }
+    }
+    for (int slot = HF_SLOTS - 1 ; slot >= HF_SLOTS / 2 ; slot--)
+    {
+        if (mWSlots[static_cast<size_t>(slot)] >= 0)
+        {
+            footerLines.push_back(line(mWSlots[static_cast<size_t>(slot)])) ;
+        }
+    }
+
+    if (!headerLines.empty())
+    {
+        pugi::xml_node reference = sectPr.append_child("w:headerReference") ;
+        reference.append_attribute("w:type") = "default" ;
+        reference.append_attribute("r:id") = AddHeaderFooterPart(true, headerLines, false).c_str() ;
+    }
+    if (!footerLines.empty() || mWPageNumbers)
+    {
+        pugi::xml_node reference = sectPr.append_child("w:footerReference") ;
+        reference.append_attribute("w:type") = "default" ;
+        reference.append_attribute("r:id") = AddHeaderFooterPart(false, footerLines, footerLines.empty()).c_str() ;
+    }
+
+    SaveNoteProperties(sectPr) ;
+
+    pugi::xml_node pgSz = sectPr.append_child("w:pgSz") ;
+    pgSz.append_attribute("w:w") = mWPaperWidth ;
+    pgSz.append_attribute("w:h") = mWPaperHeight ;
+
+    int marginRight = mWPaperWidth - mWPageOffset - mWRightMarginPos ;
+    if (marginRight < 0)
+    {
+        marginRight = 0 ;
+    }
+
+    pugi::xml_node pgMar = sectPr.append_child("w:pgMar") ;
+    pgMar.append_attribute("w:top") = mWTopMargin ;
+    pgMar.append_attribute("w:right") = marginRight ;
+    pgMar.append_attribute("w:bottom") = mWBottomMargin ;
+    pgMar.append_attribute("w:left") = mWPageOffset ;
+    pgMar.append_attribute("w:header") = std::max(mWTopMargin - mWHeaderMargin, 0) ;
+    pgMar.append_attribute("w:footer") = std::max(mWBottomMargin - mWFooterMargin, 0) ;
+    pgMar.append_attribute("w:gutter") = 0 ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  body [in] the w:body node (a page break is appended here directly)
 /// @param  text [in] the dot command paragraph text
 ///
@@ -2837,7 +3088,9 @@ void cDOCXFile::SaveNoteProperties(pugi::xml_node &sectPr)
 /// command, mirroring the subset of cRTFWriter::CreateDot() this first cut
 /// supports: margins (.po/.lm/.rm/.pm/.mt/.mb), justification (.oj/.oc),
 /// spacing (.psb/.psa/.ls/.lh), page breaks (.pa, emitted immediately since
-/// unlike the other commands it isn't paragraph state). Comment lines
+/// unlike the other commands it isn't paragraph state), header and footer
+/// lines (.he/.h1-.h5/.fo/.f1-.f5, the first definition of each), their
+/// margins (.hm/.fm) and automatic page numbers (.op/.pg). Comment lines
 /// (../.ig) produce nothing. Anything else is silently ignored -- see the
 /// file-level comment above for what's left out.
 ///
@@ -2862,6 +3115,37 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
         pugi::xml_node para = body.append_child("w:p") ;
         pugi::xml_node run = para.append_child("w:r") ;
         run.append_child("w:br").append_attribute("w:type") = "page" ;
+    }
+    else if (lowtext.size() >= 3 && (lowtext[1] == 'h' || lowtext[1] == 'f') &&
+             (lowtext[2] == (lowtext[1] == 'h' ? 'e' : 'o') || (lowtext[2] >= '1' && lowtext[2] <= '5')))
+    {
+        // .he/.h1-.h5, .fo/.f1-.f5; the odd and even page variants are not written
+        bool sided = lowtext.size() > 3 && (lowtext[3] == 'o' || lowtext[3] == 'e') ;
+        int number = (lowtext[2] >= '1' && lowtext[2] <= '5') ? lowtext[2] - '1' : 0 ;
+        int slot = number + ((lowtext[1] == 'f') ? HF_SLOTS / 2 : 0) ;
+        if (!sided && mWSlots[static_cast<size_t>(slot)] < 0)
+        {
+            SaveHeaderFooterLine(text, slot) ;
+        }
+    }
+    else if (startsWith(".hm") || startsWith(".fm"))
+    {
+        // bare number is lines of the line height
+        double lineHeight = (mWLineHeight > 0.0) ? mWLineHeight : TWIPSPERINCH / 6.0 ;
+        double twips = 0.0 ;
+        int &margin = startsWith(".hm") ? mWHeaderMargin : mWFooterMargin ;
+        if (mDocument->EvaluateMeasurement(text.substr(3), lineHeight, twips, incdec))
+        {
+            margin = std::max(static_cast<int>(incdec ? margin + twips : twips), 0) ;
+        }
+    }
+    else if (startsWith(".op"))
+    {
+        mWPageNumbers = false ;
+    }
+    else if (startsWith(".pg"))
+    {
+        mWPageNumbers = true ;
     }
     else if (startsWith(".oj"))
     {
@@ -2982,7 +3266,7 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
             mWLineSpaceMult = 0.0 ;
         }
     }
-    // Anything else (headers/footers, columns, tabs, indexing, page numbering,
+    // Anything else (odd/even headers/footers, columns, tabs, indexing, page numbering,
     // printer options, kerning, line numbering, ...) is intentionally not
     // translated in this first cut. Left out rather than guessed at.
 }
@@ -3009,6 +3293,7 @@ std::string cDOCXFile::BuildDocumentXml(void)
 
     pugi::xml_node root = doc.append_child("w:document") ;
     root.append_attribute("xmlns:w") = "http://schemas.openxmlformats.org/wordprocessingml/2006/main" ;
+    root.append_attribute("xmlns:r") = "http://schemas.openxmlformats.org/officeDocument/2006/relationships" ;
 
     pugi::xml_node body = root.append_child("w:body") ;
 
@@ -3035,27 +3320,7 @@ std::string cDOCXFile::BuildDocumentXml(void)
         }
     }
 
-    pugi::xml_node sectPr = body.append_child("w:sectPr") ;
-    SaveNoteProperties(sectPr) ;
-
-    pugi::xml_node pgSz = sectPr.append_child("w:pgSz") ;
-    pgSz.append_attribute("w:w") = mWPaperWidth ;
-    pgSz.append_attribute("w:h") = mWPaperHeight ;
-
-    int marginRight = mWPaperWidth - mWPageOffset - mWRightMarginPos ;
-    if (marginRight < 0)
-    {
-        marginRight = 0 ;
-    }
-
-    pugi::xml_node pgMar = sectPr.append_child("w:pgMar") ;
-    pgMar.append_attribute("w:top") = mWTopMargin ;
-    pgMar.append_attribute("w:right") = marginRight ;
-    pgMar.append_attribute("w:bottom") = mWBottomMargin ;
-    pgMar.append_attribute("w:left") = mWPageOffset ;
-    pgMar.append_attribute("w:header") = 720 ;
-    pgMar.append_attribute("w:footer") = 720 ;
-    pgMar.append_attribute("w:gutter") = 0 ;
+    SaveSectionProperties(body.append_child("w:sectPr")) ;
 
     std::ostringstream oss ;
     doc.save(oss) ;
@@ -3071,7 +3336,8 @@ std::string cDOCXFile::BuildDocumentXml(void)
 /// Package part declaring the content type of every part in the archive.
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::string cDOCXFile::BuildContentTypesXml(bool footnotes, bool endnotes)
+std::string cDOCXFile::BuildContentTypesXml(bool footnotes, bool endnotes,
+                                            const std::vector<std::pair<std::string, std::string>> &headerFooterParts)
 {
     std::string notes ;
     if (footnotes)
@@ -3081,6 +3347,12 @@ std::string cDOCXFile::BuildContentTypesXml(bool footnotes, bool endnotes)
     if (endnotes)
     {
         notes += "<Override PartName=\"/word/endnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml\"/>" ;
+    }
+    for (const auto &part : headerFooterParts)
+    {
+        bool header = part.first.rfind("word/header", 0) == 0 ;
+        notes += "<Override PartName=\"/" + part.first + "\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml." +
+                 (header ? "header" : "footer") + "+xml\"/>" ;
     }
     return
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
@@ -3122,10 +3394,12 @@ std::string cDOCXFile::BuildRelsXml(void)
 /// @return the serialized word/_rels/document.xml.rels content
 ///
 /// @brief
-/// Relationships local to the main document part: points at the styles part.
+/// Relationships local to the main document part: points at the styles,
+/// note, header and footer parts.
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::string cDOCXFile::BuildDocumentRelsXml(bool footnotes, bool endnotes)
+std::string cDOCXFile::BuildDocumentRelsXml(bool footnotes, bool endnotes,
+                                            const std::vector<std::pair<std::string, std::string>> &headerFooterParts)
 {
     std::string notes ;
     if (footnotes)
@@ -3135,6 +3409,15 @@ std::string cDOCXFile::BuildDocumentRelsXml(bool footnotes, bool endnotes)
     if (endnotes)
     {
         notes += "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes\" Target=\"endnotes.xml\"/>" ;
+    }
+    // header and footer parts are rId4 and up, in the order they were added
+    int id = 4 ;
+    for (const auto &part : headerFooterParts)
+    {
+        bool header = part.first.rfind("word/header", 0) == 0 ;
+        notes += "<Relationship Id=\"rId" + std::to_string(id++) +
+                 "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/" +
+                 (header ? "header" : "footer") + "\" Target=\"" + part.first.substr(5) + "\"/>" ;
     }
     return
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
@@ -3261,15 +3544,23 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     mWNoteNumberPos = -1 ;
     mWNoteIsEndnote = false ;
 
+    mWHeaderMargin = 475 ;
+    mWFooterMargin = 475 ;
+    mWPageNumbers = true ;
+    mWSlots.fill(-1) ;
+    mWHeaderFooterLines.reset() ;
+    mWHeaderFooterText = false ;
+    mWHeaderFooterParts.clear() ;
+
     std::string documentXml = BuildDocumentXml() ;
     bool footnotes = mWFootnoteCount > 0 ;
     bool endnotes = mWEndnoteCount > 0 ;
 
     std::vector<std::pair<const char *, std::string>> parts ;
-    parts.emplace_back("[Content_Types].xml", BuildContentTypesXml(footnotes, endnotes)) ;
+    parts.emplace_back("[Content_Types].xml", BuildContentTypesXml(footnotes, endnotes, mWHeaderFooterParts)) ;
     parts.emplace_back("_rels/.rels", BuildRelsXml()) ;
     parts.emplace_back("word/document.xml", documentXml) ;
-    parts.emplace_back("word/_rels/document.xml.rels", BuildDocumentRelsXml(footnotes, endnotes)) ;
+    parts.emplace_back("word/_rels/document.xml.rels", BuildDocumentRelsXml(footnotes, endnotes, mWHeaderFooterParts)) ;
     if (footnotes)
     {
         std::ostringstream oss ;
@@ -3281,6 +3572,10 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
         std::ostringstream oss ;
         mWEndnotes.save(oss) ;
         parts.emplace_back("word/endnotes.xml", oss.str()) ;
+    }
+    for (const auto &part : mWHeaderFooterParts)
+    {
+        parts.emplace_back(part.first.c_str(), part.second) ;
     }
     parts.emplace_back("word/styles.xml", BuildStylesXml()) ;
     parts.emplace_back("docProps/core.xml", BuildCoreXml()) ;
