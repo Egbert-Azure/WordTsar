@@ -487,3 +487,22 @@ TEST_CASE("DOCX writer - a footer change at the top of a page starts a new secti
     // the page break before page two is the section break, the one before page three stays
     CHECK(document.select_nodes("//w:br[@w:type='page']").size() == 1) ;
 }
+
+
+TEST_CASE("DOCX writer - the same header on every page stays one section")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".h1 Chapter\rPage one\r.pa\r.h1 Chapter\rPage two\r.pa\r.h1 Chapter\rPage three\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_sameheader.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+
+    pugi::xml_document document ;
+    REQUIRE(document.load_string(ExtractDocumentXml(path).c_str())) ;
+    CHECK(document.select_nodes("//w:sectPr").size() == 1) ;
+    CHECK(ExtractPart(path, "[Content_Types].xml").find("/word/header2.xml") == std::string::npos) ;
+}

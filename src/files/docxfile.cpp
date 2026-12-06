@@ -3015,6 +3015,36 @@ std::string cDOCXFile::AddHeaderFooterPart(bool isHeader, const std::vector<pugi
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return the content of the header and footer definitions in mWSlots, the
+///         automatic page number state and the page margins, header and
+///         footer distances
+///
+/// @brief
+/// Two states with the same key give the same header and footer parts and
+/// the same w:pgMar. The latest definition of a header or footer applies,
+/// so a definition repeated with the same text gives the same key.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cDOCXFile::SectionKey(void)
+{
+    pugi::xml_node root = mWHeaderFooterLines.child("lines") ;
+    std::ostringstream key ;
+    for (POSITION_T start : mWSlots)
+    {
+        if (start >= 0)
+        {
+            root.find_child_by_attribute("line", "pos", std::to_string(start).c_str()).child("w:p").print(key, "", pugi::format_raw) ;
+        }
+        key << '\n' ;
+    }
+    key << mWPageNumbers << ' ' << mWTopMargin << ' ' << mWBottomMargin << ' ' << mWPageOffset << ' '
+        << mWRightMarginPos << ' ' << mWHeaderMargin << ' ' << mWFooterMargin ;
+    return key.str() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return nothing
 ///
 /// @brief
@@ -3022,12 +3052,13 @@ std::string cDOCXFile::AddHeaderFooterPart(bool isHeader, const std::vector<pugi
 /// that page: the .pa before it becomes a section break holding the
 /// properties of the section it ends, and the section being written takes
 /// the new definitions. A change below the top of a page waits for the
-/// next .pa.
+/// next .pa. A definition that gives the same SectionKey() is no change.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDOCXFile::SaveSectionChange(void)
 {
-    if (!mWAtPageTop || ((mWSlots == mWSectionSlots) && (mWPageNumbers == mWSectionPageNumbers)))
+    std::string key = SectionKey() ;
+    if (!mWAtPageTop || (key == mWSectionKey))
     {
         return ;
     }
@@ -3042,6 +3073,7 @@ void cDOCXFile::SaveSectionChange(void)
     }
     mWSectionSlots = mWSlots ;
     mWSectionPageNumbers = mWPageNumbers ;
+    mWSectionKey = key ;
 }
 
 
@@ -3170,12 +3202,14 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
     {
         // a header, footer or page number change since the section began ends it here
         pugi::xml_node para = body.append_child("w:p") ;
-        mWLastBreakIsSection = (mWSlots != mWSectionSlots) || (mWPageNumbers != mWSectionPageNumbers) ;
+        std::string key = SectionKey() ;
+        mWLastBreakIsSection = (key != mWSectionKey) ;
         if (mWLastBreakIsSection)
         {
             SaveSectionProperties(para.append_child("w:pPr").append_child("w:sectPr"), true) ;
             mWSectionSlots = mWSlots ;
             mWSectionPageNumbers = mWPageNumbers ;
+            mWSectionKey = key ;
         }
         else
         {
@@ -3387,6 +3421,13 @@ std::string cDOCXFile::BuildDocumentXml(void)
         }
         else
         {
+            if (!mWLastBreak && mWAtPageTop)
+            {
+                // the first section starts with the state in effect at its first line
+                mWSectionSlots = mWSlots ;
+                mWSectionPageNumbers = mWPageNumbers ;
+                mWSectionKey = SectionKey() ;
+            }
             SaveParagraph(body, text) ;
             mWAtPageTop = false ;
         }
@@ -3627,6 +3668,7 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     mWSlots.fill(-1) ;
     mWSectionSlots.fill(-1) ;
     mWSectionPageNumbers = true ;
+    mWSectionKey = SectionKey() ;
     mWAtPageTop = true ;
     mWLastBreak = pugi::xml_node() ;
     mWLastBreakIsSection = false ;

@@ -244,6 +244,7 @@ private :
     void SaveHeaderFooterLine(std::string &text, int slot) ;
     void SaveSectionProperties(pugi::xml_node sectPr, bool sectionBreak) ;
     void SaveSectionChange(void) ;
+    std::string SectionKey(void) ;
     std::string AddHeaderFooterPart(bool isHeader, const std::vector<pugi::xml_node> &lines, bool pageNumber) ;
     static void FillNoteRun(pugi::xml_node run, const char *element, int id) ;
     static std::string ColorToHex(sSeqRGBColor &color) ;
@@ -336,6 +337,7 @@ private :
     std::array<POSITION_T, HF_SLOTS> mWSlots ;  // start of the latest definition per slot, -1 for none
     std::array<POSITION_T, HF_SLOTS> mWSectionSlots ;   // mWSlots of the section being written
     bool mWSectionPageNumbers ;                 // mWPageNumbers of the section being written
+    std::string mWSectionKey ;                  // SectionKey() of the section being written
     bool mWAtPageTop ;                          // no text line since the start or the last .pa
     pugi::xml_node mWLastBreak ;                // w:p of the last .pa, null before the first
     bool mWLastBreakIsSection ;                 // mWLastBreak is a section break
