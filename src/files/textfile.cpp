@@ -85,6 +85,7 @@
 #include "src/core/codepage/cp850.h"
 #include "src/core/codepage/cp1252.h"
 #include "src/core/editor/editorbase.h"
+#include "src/core/utils/safefile.h"
 #include "third-party/cpp-unicodelib/unicodelib_encodings.h"
 
 /// @ingroup Editor
@@ -1142,30 +1143,20 @@ bool cTextFile::LoadFile(std::string filename)
 /// @param  filename [in] file to save
 /// @param  length [in] document length in graphemes
 ///
-/// @return true if file saved successfully, false if it could not be opened
-///         or a write or flush failed
+/// @return true if file saved successfully, false otherwise
 ///
 /// @brief
 /// Save document as UTF-8 plain text with the document's line ending.
 /// Uses cDocument::GetPlainText(): a tab marker is written as a tab, other
 /// markers and the end-of-file marker are not written. The document's text
-/// tail (cDocument::GetTextTail) is written after the text.
+/// tail (cDocument::GetTextTail) is written after the text. Writes
+/// through safefile::Write().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cTextFile::SaveFile(std::string filename, POSITION_T length)
 {
-    std::ofstream file(filename, std::ios::binary);
-    if (!file.is_open())
-    {
-        return false;
-    }
-
-    file << mDocument->GetPlainText(0, length, mDocument->GetLineEnding());
-    file << mDocument->GetTextTail();
-
-    // close() flushes; a failed write or flush sets failbit or badbit
-    file.close();
-    return file.good();
+    return safefile::Write(filename,
+                           mDocument->GetPlainText(0, length, mDocument->GetLineEnding()) + mDocument->GetTextTail());
 }
 
 /////////////////////////////////////////////////////////////////////////////
