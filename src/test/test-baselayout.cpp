@@ -14834,6 +14834,65 @@ TEST_CASE("Print layout: .sb on suppresses a blank line at the top of a page")
 }
 
 
+TEST_CASE("Print layout: .sb on keeps a page-top line holding only a variable")
+{
+    ensureQApplication();
+
+    auto layoutDoc = [](cDocument& doc, cLayout& layout)
+    {
+        layout.SetShowControl(SHOW_NONE);
+        layout.SetMarkersVisible(false);
+        layout.SetPrintLayout(true);
+        layout.LayoutDocument(&doc);
+    };
+
+    // lines that fit on page 1
+    cDocument probe;
+    probe.Insert(".sb on\r");
+    for (int i = 0; i < 200; i++)
+    {
+        probe.Insert("Filler line.\r");
+    }
+    cLayout probeLayout;
+    layoutDoc(probe, probeLayout);
+    int capacity = 0;
+    for (PARAGRAPH_T para = 1; para < probeLayout.GetNumberOfParagraphs(); para++)
+    {
+        for (const sLineLayout& line : probeLayout.GetParagraphLayout(para)->lines)
+        {
+            if (line.pagenumber == 1)
+            {
+                capacity++;
+            }
+        }
+    }
+    REQUIRE(capacity > 5);
+
+    // page 1 full, the &%& line falls at the top of page 2
+    cDocument doc;
+    doc.Insert(".sb on\r");
+    for (int i = 0; i < capacity; i++)
+    {
+        doc.Insert("Filler line.\r");
+    }
+    doc.InsertVariable(VAR_PAGE_NUMBER);
+    doc.Insert("\rTarget\r");
+    cLayout layout;
+    layoutDoc(doc, layout);
+
+    const sParagraphLayout* variable = layout.GetParagraphLayout(capacity + 1);
+    const sParagraphLayout* target = layout.GetParagraphLayout(capacity + 2);
+    REQUIRE(variable != nullptr);
+    REQUIRE(target != nullptr);
+    REQUIRE(variable->lines.empty() == false);
+    REQUIRE(target->lines.empty() == false);
+    REQUIRE(variable->lines.front().pagenumber == 2);
+    CHECK(variable->lines.front().lineheight > 0);
+    CHECK(target->lines.front().pagenumber == 2);
+    CHECK(target->lines.front().pagey > layout.GetPageInfo(2).topmargin);
+}
+
+
 TEST_CASE("Print layout: a footnote starts on the page of its reference")
 {
     ensureQApplication();

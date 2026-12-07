@@ -2632,7 +2632,7 @@ bool cLayoutBase::IsAtPageTop(void)
 ///
 /// @param  line [in] line about to be saved on the current page
 ///
-/// @return true if the line has no printable character and no line takes
+/// @return true if print draws nothing on the line and no line takes
 ///         height above it on the current page
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -2643,16 +2643,29 @@ bool cLayoutBase::IsBlankLineAtPageTop(const sLineLayout& line)
         return false;
     }
 
+    POSITION_T paraStart = line.documentPosition - line.linestart;
     for (const sSegmentLayout& segment : line.segments)
     {
         std::vector<std::string> graphemes;
         segment.GetGraphemes(mDocument, graphemes);
-        for (const std::string& grapheme : graphemes)
+        for (size_t i = 0; i < graphemes.size(); i++)
         {
+            const std::string& grapheme = graphemes[i];
             unsigned char ch = grapheme.empty() ? 0 : static_cast<unsigned char>(grapheme[0]);
-            if (ch > 0x20 && ch != 0x7F)
+            if (ch > 0x20 && ch != MARKER_CHAR)
             {
                 return false;
+            }
+
+            // variables and note markers print
+            if (ch == MARKER_CHAR && mDocument)
+            {
+                POSITION_T pos = paraStart + segment.startPosition + static_cast<POSITION_T>(i);
+                std::string label;
+                if (mDocument->GetControlChar(pos) == STYLE_VARIABLE || GetNoteMarkerText(pos, label, nullptr))
+                {
+                    return false;
+                }
             }
         }
     }
