@@ -4264,38 +4264,13 @@ void cWSWordTsar::ShowOpeningHelp(void)
 /// @return nothing
 ///
 /// @brief
-/// Real WS7's own Opening Menu "T" (table of contents). mFilename (set by
-/// the caller from the file browser selection) is loaded and laid out,
-/// every .tc/.tc1-.tc9 entry in it is collected and resolved to a real
-/// page number, and each non-empty table is written to its own file. The
-/// first file written is then opened for editing.
+/// Real WS7's own Opening Menu "T" (table of contents): GenerateFromFile()
+/// for the table of contents.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::GenerateTOCFromFile(void)
 {
-    std::vector<std::string> outputFiles;
-    bool ok = cTOCIndexGenerator::GenerateTOC(mEditor, mFilename, outputFiles);
-
-    if (ok == false)
-    {
-        // GenerateTOC() never touches mEditor's document unless it actually
-        // has entries to write -- it's already sitting there exactly as the
-        // browser-selection flow loaded it, so there's nothing to reload.
-        wsdialogs::MessageBox(this, "Table of Contents",
-            "No .tc entries were found in\n" + mFilename);
-        return;
-    }
-
-    std::string text = "Wrote:\n";
-    for (const std::string& path : outputFiles)
-    {
-        text += path + "\n";
-    }
-    wsdialogs::MessageBox(this, "Table of Contents", text);
-
-    mFilename = outputFiles.front();
-    mEditor->LoadFile(mFilename);
-    mEditor->RelayoutAndRedraw();
+    GenerateFromFile(false);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -4303,30 +4278,107 @@ void cWSWordTsar::GenerateTOCFromFile(void)
 /// @return nothing
 ///
 /// @brief
-/// Real WS7's own Opening Menu "I" (index a document). mFilename is loaded
-/// and laid out, every .ix entry is collected, resolved, alphabetized and
-/// merged, and the result is written to a real .IDX file and opened for
-/// editing.
+/// Real WS7's own Opening Menu "I" (index a document): GenerateFromFile()
+/// for the index.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::GenerateIndexFromFile(void)
 {
-    std::string outputFile;
-    bool ok = cTOCIndexGenerator::GenerateIndex(mEditor, mFilename, outputFile);
+    GenerateFromFile(true);
+}
 
-    if (ok == false)
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  index [in] true for the index, false for the table of contents
+///
+/// @return nothing
+///
+/// @brief
+/// mFilename is loaded into a hidden editor with mEditor's code page,
+/// paper size, language and note fonts, and the generator runs on it;
+/// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
+/// its table's file, or the .ix entries and index marks to NAME.IDX. When
+/// a file cannot be written, the message names its folder. When all were
+/// written, the first one is opened for editing.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSWordTsar::GenerateFromFile(bool index)
+{
+    const std::string title = index ? "Index" : "Table of Contents";
+
+    std::vector<std::string> written;
+    std::vector<std::string> failed;
+    bool readable = false;
     {
-        // GenerateIndex() never touches mEditor's document unless it actually
-        // has entries to write -- it's already sitting there exactly as the
-        // browser-selection flow loaded it, so there's nothing to reload.
-        wsdialogs::MessageBox(this, "Index",
-            "No .ix entries were found in\n" + mFilename);
+        cWSEditorCtrl generator;
+        generator.SetCodePage(mEditor->GetCodePage());
+        generator.mSpellCheckLanguage = mEditor->mSpellCheckLanguage;
+        cLayoutBase* layout = mEditor->GetLayout();
+        if ((layout != nullptr) && (generator.GetLayout() != nullptr))
+        {
+            generator.GetLayout()->SetHyphenationLanguage(mEditor->mSpellCheckLanguage);
+            generator.SetPaperSize(layout->GetStartPaperWidth(), layout->GetStartPaperHeight());
+            generator.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, layout->GetNoteFont(NOTE_KIND_FOOTNOTE));
+            generator.GetLayout()->SetNoteFont(NOTE_KIND_ENDNOTE, layout->GetNoteFont(NOTE_KIND_ENDNOTE));
+        }
+
+        readable = generator.LoadFile(mFilename);
+        if (readable && index)
+        {
+            std::string outputFile;
+            std::string failedFile;
+            if (cTOCIndexGenerator::GenerateIndex(&generator, mFilename, outputFile, &failedFile))
+            {
+                written.push_back(outputFile);
+            }
+            if (failedFile.empty() == false)
+            {
+                failed.push_back(failedFile);
+            }
+        }
+        else if (readable)
+        {
+            cTOCIndexGenerator::GenerateTOC(&generator, mFilename, written, &failed);
+        }
+    }
+
+    if (readable == false)
+    {
+        wsdialogs::MessageBox(this, title, "Cannot read\n" + mFilename);
         return;
     }
 
-    wsdialogs::MessageBox(this, "Index", "Wrote:\n" + outputFile);
+    if (failed.empty() == false)
+    {
+        std::string folder = std::filesystem::path(failed.front()).parent_path().string();
+        std::string text = "Cannot write in\n" + folder;
+        if (written.empty() == false)
+        {
+            text += "\n\nWrote:";
+            for (const std::string& path : written)
+            {
+                text += "\n" + path;
+            }
+        }
+        wsdialogs::MessageBox(this, title, text);
+        return;
+    }
 
-    mFilename = outputFile;
+    if (written.empty() == true)
+    {
+        wsdialogs::MessageBox(this, title,
+            std::string("No .") + (index ? "ix" : "tc") + " entries were found in\n" + mFilename);
+        return;
+    }
+
+    std::string text = "Wrote:\n";
+    for (const std::string& path : written)
+    {
+        text += path + "\n";
+    }
+    wsdialogs::MessageBox(this, title, text);
+
+    mFilename = written.front();
     mEditor->LoadFile(mFilename);
     mEditor->RelayoutAndRedraw();
 }

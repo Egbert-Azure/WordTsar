@@ -255,6 +255,7 @@ private:
     std::string AboutMessage(void) const;
     void GenerateTOCFromFile(void);
     void GenerateIndexFromFile(void);
+    void GenerateFromFile(bool index);       // generate in a hidden editor from mFilename
     void InsertTOCEntry(void);
 
     void DrawEditor(wordstartui::cScreen& screen, const wordstartui::cTheme& theme);

@@ -30,6 +30,8 @@
 #include "src/tui/dialogs/filebrowser.h"
 #include "src/tui/dialogs/dialogs.h"
 #include "src/core/utils/config.h"
+#include "src/core/document/document.h"
+#include "src/files/wordstar/wordstarfile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -40,6 +42,7 @@
 #include <fstream>
 #include <string>
 
+#include <sys/stat.h>
 #include <unistd.h>
 
 
@@ -238,6 +241,52 @@ TEST_CASE("TUI Opening screen - Escape and D clear pending file-list requests")
     CHECK(app.TestOpeningWantPrint() == false);
     CHECK(app.TestOpeningWantTOC() == false);
     CHECK(app.TestOpeningWantIndex() == false);
+}
+
+
+TEST_CASE("TUI Opening screen - T on a document in a read-only folder leaves the document as it was")
+{
+    std::string pattern = (std::filesystem::temp_directory_path() / "wt-readonly-toc-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = pattern;
+    std::string book = (dir / "book.ws").string();
+    std::string expected;
+    {
+        cWSEditorCtrl writer;
+        writer.GetDocument()->Insert(".tc Chapter One #\rFirst chapter text\r");
+        cWordstarFile file(&writer);
+        REQUIRE(file.SaveFile(book, writer.GetDocument()->GetTextSize()) == true);
+
+        cWSEditorCtrl reader;
+        REQUIRE(reader.LoadFile(book) == true);
+        expected = reader.GetDocument()->GetPlainText(0, reader.GetDocument()->GetTextSize(), "\n");
+    }
+    REQUIRE(chmod(dir.c_str(), 0555) == 0);
+
+    {
+        cWSWordTsar app;
+        app.TestCountModals();
+        app.TestGetEditor()->mHelpLevel = 3;
+        app.TestSetOpeningDirectory(dir.string());
+        app.TestEnterOpening();
+        wordstartui::cScreen screen;
+        screen.Resize(25, 80);
+        app.TestDrawOpening(screen);
+
+        app.TestHandleEvent(OpeningText("t"));
+        REQUIRE(app.TestOpeningWantTOC() == true);
+        app.TestHandleEvent(OpeningSpecial(wordstartui::SPECIAL_KEY_ARROW_RIGHT));
+        REQUIRE(app.TestOpeningSelectedName() == "book.ws");
+        app.TestHandleEvent(OpeningSpecial(wordstartui::SPECIAL_KEY_ENTER));
+
+        cDocument* doc = app.TestGetEditor()->GetDocument();
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == expected);
+        CHECK(doc->IsModified() == false);
+    }
+
+    chmod(dir.c_str(), 0755);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
 }
 
 
