@@ -8196,7 +8196,8 @@ void cEditorCtrl::GenerateIndexFromFile(void)
 ///
 /// @brief
 /// Asks for the source file, starting at this document's file or, for an
-/// untitled document, at its directory. A modified source that is this
+/// untitled document, at its directory. A source with a generated file's
+/// name (cTOCIndexGenerator::IsOutputName) is refused. A modified source that is this
 /// document is saved first or not, as the user answers. The source is
 /// loaded into a hidden editor, without the newer-backup check, that the
 /// generator runs on and that is destroyed before the result is shown;
@@ -8217,6 +8218,11 @@ void cEditorCtrl::GenerateFromFile(bool index)
     std::string source = PromptForGenerateSource(chooserTitle, mFileSet ? current : mFileDir);
     if (source.empty())
     {
+        return;
+    }
+    if (cTOCIndexGenerator::IsOutputName(source))
+    {
+        ShowError(messageTitle, cTOCIndexGenerator::OutputNameMessage(source));
         return;
     }
 

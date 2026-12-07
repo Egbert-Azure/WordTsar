@@ -861,3 +861,22 @@ bool cTOCIndexGenerator::GenerateIndex(cEditorBase *editor, const std::string &s
     }
     return written ;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+bool cTOCIndexGenerator::IsOutputName(const std::string &path)
+{
+    std::string ext = ToLowerCopy(std::filesystem::path(path).extension().string()) ;
+    if ((ext == ".toc") || (ext == ".idx"))
+    {
+        return true ;
+    }
+    return (ext.size() == 4) && (ext.compare(0, 3, ".to") == 0) && (ext[3] >= '1') && (ext[3] <= '9') ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+std::string cTOCIndexGenerator::OutputNameMessage(const std::string &path)
+{
+    return "Cannot generate from a contents or index file:\n" + path ;
+}

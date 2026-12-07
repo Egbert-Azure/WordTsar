@@ -4294,7 +4294,8 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 /// @return nothing
 ///
 /// @brief
-/// mFilename is loaded into a hidden editor with mEditor's code page,
+/// A source with a generated file's name (cTOCIndexGenerator::IsOutputName)
+/// is refused. mFilename is loaded into a hidden editor with mEditor's code page,
 /// paper size, language and note fonts and without the newer-backup
 /// check, and the generator runs on it;
 /// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
@@ -4306,6 +4307,12 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 void cWSWordTsar::GenerateFromFile(bool index)
 {
     const std::string title = index ? "Index" : "Table of Contents";
+
+    if (cTOCIndexGenerator::IsOutputName(mFilename) == true)
+    {
+        wsdialogs::MessageBox(this, title, cTOCIndexGenerator::OutputNameMessage(mFilename));
+        return;
+    }
 
     std::vector<std::string> written;
     std::vector<std::string> failed;

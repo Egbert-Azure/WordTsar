@@ -113,6 +113,26 @@ public:
     /////////////////////////////////////////////////////////////////////////
     static bool GenerateIndex(cEditorBase *editor, const std::string &sourcePath, std::string &outputFile,
                               std::string *failedFile = nullptr) ;
+
+    /////////////////////////////////////////////////////////////////////////
+    ///
+    /// @param  path [in] a file name or path
+    ///
+    /// @return true if its extension, in any case, is .TOC, .TO1 to .TO9
+    ///         or .IDX: the name of a generated file, which is not used as
+    ///         a source
+    ///
+    /////////////////////////////////////////////////////////////////////////
+    static bool IsOutputName(const std::string &path) ;
+
+    /////////////////////////////////////////////////////////////////////////
+    ///
+    /// @param  path [in] the refused source
+    ///
+    /// @return the message when IsOutputName(path) refuses a source
+    ///
+    /////////////////////////////////////////////////////////////////////////
+    static std::string OutputNameMessage(const std::string &path) ;
 };
 
 /// @}
