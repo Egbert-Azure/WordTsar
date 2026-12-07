@@ -69,6 +69,7 @@
 
 #include "config.h"
 #include "SimpleIni.h"
+#include "src/core/utils/safefile.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -1052,12 +1053,35 @@ bool cConfig::Load(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  ini  [in] CSimpleIniA to write
+/// @param  path [in] file to write
+///
+/// @return true if the file was written
+///
+/// @brief
+/// Writes the INI text, with the UTF-8 signature SaveFile() writes, through
+/// safefile::Write().
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cConfig::SaveIni(void* ini, const std::string& path)
+{
+    std::string text;
+    if (static_cast<CSimpleIniA*>(ini)->Save(text, true) < 0)
+    {
+        return false;
+    }
+    return safefile::Write(path, text);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return true on success
 ///
 /// @brief
-/// Save all settings to the config file. If the file doesn't exist yet,
-/// a commented template is written first to help users who hand-edit
-/// the INI file. Then all values are written via SimpleIni.
+/// Save all settings to the config file. A new file starts from
+/// CommentedTemplate(). All values are set via SimpleIni and the file is
+/// written through SaveIni().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cConfig::Save(void)
@@ -1070,16 +1094,19 @@ bool cConfig::Save(void)
     // Check if this is a first-time creation
     bool isNewFile = !std::filesystem::exists(mConfigPath);
 
-    // If brand new, write the commented template first
-    if (isNewFile)
-    {
-        WriteCommentedTemplate(mConfigPath);
-    }
-
-    // Load existing file (preserves user comments from template or hand edits)
+    // A new file starts from the commented template; an existing one keeps
+    // its comments and hand edits
     CSimpleIniA ini;
     ini.SetUnicode();
-    ini.LoadFile(mConfigPath.c_str());
+    if (isNewFile)
+    {
+        std::string text = CommentedTemplate();
+        ini.LoadData(text.data(), text.size());
+    }
+    else
+    {
+        ini.LoadFile(mConfigPath.c_str());
+    }
 
     // --- [editor] ---
     ini.SetLongValue("editor", "inputMode", mInputMode);
@@ -1238,8 +1265,7 @@ bool cConfig::Save(void)
         ini.SetValue("recentFiles", key.c_str(), mRecentFiles[i].c_str());
     }
 
-    // Write to disk
-    return ini.SaveFile(mConfigPath.c_str()) >= 0;
+    return SaveIni(&ini, mConfigPath);
 }
 
 
@@ -1373,22 +1399,13 @@ std::optional<std::string> cConfig::GetEndnoteFontDescriptor(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  path [in] full path to config file
-///
-/// @return nothing
-///
-/// @brief
-/// Write a commented INI template to help users who hand-edit the file.
-/// Called only on first creation (file doesn't exist yet).
+/// @return the commented INI template that helps users who hand-edit the
+///         file; a new config file starts from it
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cConfig::WriteCommentedTemplate(const std::string& path)
+std::string cConfig::CommentedTemplate(void)
 {
-    std::ofstream file(path);
-    if (!file.is_open())
-    {
-        return;
-    }
+    std::ostringstream file;
 
     file << "; WordTsar Configuration File\n";
     file << "; Edit values below to customize WordTsar. Lines starting with ; are comments.\n";
@@ -1456,7 +1473,7 @@ void cConfig::WriteCommentedTemplate(const std::string& path)
     file << "[mRecentFiles]\n";
     file << "\n";
 
-    file.close();
+    return file.str();
 }
 
 
@@ -2198,7 +2215,7 @@ bool cConfig::SaveCustomGUIPalette(const sGUIPalette& palette)
     writeRGB("rulerForeground",               palette.rulerForeground);
     writeRGB("rulerBackground",               palette.rulerBackground);
 
-    return ini.SaveFile(path.c_str()) >= 0;
+    return SaveIni(&ini, path);
 }
 
 
@@ -2288,7 +2305,7 @@ bool cConfig::SaveCustomTUIPalette(const sTUIPalette& palette)
     writeRGB("scrollbarForeground",           palette.scrollbarForeground);
     writeRGB("scrollbarBackground",           palette.scrollbarBackground);
 
-    return ini.SaveFile(path.c_str()) >= 0;
+    return SaveIni(&ini, path);
 }
 
 

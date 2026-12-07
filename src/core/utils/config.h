@@ -183,7 +183,8 @@ private:
     void WriteRGB(void* ini, const char* section, const char* key, const sRGB& color);
     COORD_T ReadMeasurement(void* ini, const char* section, const char* key, const char* defaultVal);
     void WriteMeasurement(void* ini, const char* section, const char* key, COORD_T twips, char unit);
-    void WriteCommentedTemplate(const std::string& path);
+    static std::string CommentedTemplate(void);
+    static bool SaveIni(void* ini, const std::string& path);   // write a CSimpleIniA through safefile::Write
 
     // =================================================================
     // MEMBER VARIABLES
