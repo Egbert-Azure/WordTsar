@@ -4300,7 +4300,7 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 /// check, and the generator runs on it;
 /// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
 /// its table's file, or the .ix entries and index marks to NAME.IDX. When
-/// a file cannot be written, the message names its folder. When all were
+/// files cannot be written, the message names them. When all were
 /// written, the first one is opened for editing.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -4359,8 +4359,11 @@ void cWSWordTsar::GenerateFromFile(bool index)
 
     if (failed.empty() == false)
     {
-        std::string folder = std::filesystem::path(failed.front()).parent_path().string();
-        std::string text = "Cannot write in\n" + folder;
+        std::string text = "Cannot write";
+        for (const std::string& path : failed)
+        {
+            text += "\n" + path;
+        }
         if (written.empty() == false)
         {
             text += "\n\nWrote:";
