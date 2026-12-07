@@ -14551,7 +14551,15 @@ public:
         UNUSED_ARGUMENT(message);
     }
 
+    void ShowError(const std::string& title, const std::string& message) override
+    {
+        UNUSED_ARGUMENT(title);
+        UNUSED_ARGUMENT(message);
+        mErrors++;
+    }
+
     std::string mSaveAsName;
+    int mErrors = 0;
 };
 
 }
@@ -14580,6 +14588,15 @@ TEST_CASE("GUI editor - Save As to .docx exports a copy and keeps the WordStar d
     editor.mSaveAsName = exported.string();
     CHECK(editor.SaveAs());
     CHECK(std::filesystem::exists(exported));
+    CHECK(editor.mFileName == "NAME.ws");
+    CHECK(doc->IsModified());
+
+    // Modern Ctrl+Shift+S: the same export, no error
+    std::filesystem::remove(exported);
+    editor.SetInputMode(INPUT_MODERN);
+    editor.mInput->HandleKey(CTRL_S, true);
+    CHECK(std::filesystem::exists(exported));
+    CHECK(editor.mErrors == 0);
     CHECK(editor.mFileName == "NAME.ws");
     CHECK(doc->IsModified());
 
