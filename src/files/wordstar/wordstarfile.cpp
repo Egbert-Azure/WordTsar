@@ -81,11 +81,6 @@
 #include <iterator>
 #include <vector>
 
-#include <copyfile.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include "wordstarfile.h"
 #include "fontclassifier.h"
 #include "wsfontclassifier.h"
@@ -1955,45 +1950,18 @@ std::string cWordstarFile::LineEndBeforeAppend(const std::string &text, const st
 /// @return true if the file now holds data, false otherwise
 ///
 /// @brief
-/// Writes data to a temporary file in the folder of the file, with the
-/// permission bits, ACL and extended attributes of the file, and renames
-/// it over the file. A symbolic link is followed. On failure, including a
-/// temporary file that cannot be created, the file is not changed.
+/// Writes data through safefile::Write(). A file that does not exist
+/// fails. On failure the file is not changed.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWordstarFile::ReplaceFileContent(const std::string &filename, const std::string &data)
 {
     std::error_code ec ;
-    std::filesystem::path target = std::filesystem::canonical(filename, ec) ;
-    struct stat info ;
-    if (ec || stat(target.c_str(), &info) != 0)
+    if (std::filesystem::exists(filename, ec) == false)
     {
         return false ;
     }
-
-    std::string temp = (target.parent_path() / ("." + target.filename().string() + ".XXXXXX")).string() ;
-    int fd = mkstemp(&temp[0]) ;
-    if (fd < 0)
-    {
-        return false ;
-    }
-
-    bool ok = (fchmod(fd, info.st_mode & 07777) == 0) ;
-    size_t written = 0 ;
-    while (ok && written < data.size())
-    {
-        ssize_t count = write(fd, data.data() + written, data.size() - written) ;
-        ok = (count > 0) ;
-        written += ok ? static_cast<size_t>(count) : 0 ;
-    }
-    ok = (close(fd) == 0) && ok ;
-    ok = ok && (copyfile(target.c_str(), temp.c_str(), nullptr, COPYFILE_ACL | COPYFILE_XATTR) == 0) ;
-    ok = ok && (rename(temp.c_str(), target.c_str()) == 0) ;
-    if (ok == false)
-    {
-        unlink(temp.c_str()) ;
-    }
-    return ok ;
+    return safefile::Write(filename, data) ;
 }
 
 

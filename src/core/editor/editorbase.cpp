@@ -87,6 +87,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include "src/core/utils/config.h"
+#include "src/core/utils/safefile.h"
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -5788,7 +5789,7 @@ std::string cEditorBase::GetAsciiBlockText(POSITION_T start, POSITION_T end)
 /// ^KW write of a range. A text document always writes its text as it is
 /// (cDocument::GetPlainText). A WordStar document writes a WordStar 7 file
 /// (cWordstarFile::SaveRange) unless asciiFormat is set; then it writes
-/// GetAsciiBlockText(). New files use LF. A missing or empty file is
+/// GetAsciiBlockText() through safefile::Write(). New files use LF. A missing or empty file is
 /// written as new; with Append, a file whose status cannot be read fails.
 /// Append to a WordStar file (by content) inserts the block
 /// at its text end (cWordstarFile::InsertAtTextEnd). Into a file with a
@@ -5856,14 +5857,7 @@ cEditorBase::eWriteBlockResult cEditorBase::WriteBlock(POSITION_T start, POSITIO
             return result(writer.SaveRange(filename, start, end)) ;
         }
 
-        std::ofstream file(filename, std::ios::out | std::ios::binary | std::ios::trunc) ;
-        if (!file.is_open())
-        {
-            return eWriteBlockResult::Failed ;
-        }
-        file << blockText() ;
-        file.close() ;
-        return result(!file.fail()) ;
+        return result(safefile::Write(filename, blockText())) ;
     }
 
     std::string existing ;
