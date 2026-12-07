@@ -7552,7 +7552,8 @@ void cEditorBase::LoadFileState(const std::string& filepath)
 /// Save per-file editor state to a companion .ws-<filename> INI file.
 /// Saves cursor position, 10 saved positions, block selection,
 /// display mode (page vs continuous), and reveal codes pane visibility.
-/// Silently does nothing if the companion file can't be written.
+/// Writes through safefile::Write(); silently does nothing if the
+/// companion file can't be written.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::RecordRecentFile(const std::string& filepath)
@@ -7622,7 +7623,11 @@ void cEditorBase::SaveFileState(const std::string& filepath)
     ini.SetBoolValue("internal", "revealCodes", mRevealCodesVisible);
 
     // Write companion file
-    ini.SaveFile(companion.string().c_str());
+    std::string text;
+    if (ini.Save(text, true) >= 0)
+    {
+        safefile::Write(companion.string(), text);
+    }
 
 #ifdef _WIN32
     // On Windows, set companion file as hidden
