@@ -28,6 +28,7 @@
 #include "src/core/document/document.h"
 #include "src/gui/editor/editorctrl.h"
 #include "src/files/docxfile.h"
+#include "src/files/wordstar/wordstarfile.h"
 #include <QApplication>
 #include "zip.h"
 
@@ -501,4 +502,77 @@ TEST_CASE("DOCX reader - a table cell keeps all text of a run with a tab or brea
     }
     std::string expected = std::string("a") + static_cast<char>(MARKER_CHAR) + "b c d" ;
     CHECK(row.substr(0, row.find_last_not_of("\r\n") + 1) == expected) ;
+}
+
+
+TEST_CASE("DOCX reader - footnotes and endnotes come back as notes at their places")
+{
+    ensureQApplication() ;
+    cEditorCtrl source ;
+    cDocument *doc = source.GetDocument() ;
+    doc->Clear() ;
+
+    auto addNote = [doc](eNoteKind kind, const char *text)
+    {
+        cDocument content ;
+        REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(kind), content)) ;
+        content.SetPosition(2) ;
+        content.Insert(text) ;
+        doc->InsertNote(kind, content) ;
+    } ;
+    doc->Insert("First") ;
+    addNote(NOTE_KIND_FOOTNOTE, "Alpha note") ;
+    doc->Insert(" middle") ;
+    addNote(NOTE_KIND_ENDNOTE, "Gamma note") ;
+    doc->Insert(" then") ;
+    addNote(NOTE_KIND_FOOTNOTE, "Beta note") ;
+    doc->Insert(" end\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_notes.docx" ;
+    cDOCXFile writer(&source) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+
+    cEditorCtrl target ;
+    target.GetDocument()->Clear() ;
+    cDOCXFile reader(&target) ;
+    REQUIRE(reader.LoadFile(path)) ;
+
+    // kind, note text without number sequence, tab and paragraph end, and the body text before it
+    cDocument *loaded = target.GetDocument() ;
+    std::string notes ;
+    std::string body ;
+    for (POSITION_T pos = 0 ; pos < loaded->GetTextSize() ; pos++)
+    {
+        sNote note ;
+        if (loaded->GetNote(pos, note) &&
+            (note.kind == NOTE_KIND_FOOTNOTE || note.kind == NOTE_KIND_ENDNOTE))
+        {
+            cDocument content ;
+            REQUIRE(cWordstarFile::DecodeNote(note, content)) ;
+            std::string text ;
+            for (PARAGRAPH_T para = 0 ; para < content.GetNumberofParagraphs() ; para++)
+            {
+                for (char c : content.GetParagraphText(para))
+                {
+                    if (c != static_cast<char>(MARKER_CHAR) && c != '\t' && c != '\r' && c != '\n')
+                    {
+                        text += c ;
+                    }
+                }
+            }
+            notes += std::string(note.kind == NOTE_KIND_ENDNOTE ? "E:" : "F:") + text + "|" ;
+            body += "[note]" ;
+        }
+        else
+        {
+            POSITION_T at = pos ;
+            std::string grapheme = loaded->GetChar(at) ;
+            if (grapheme != std::string(1, static_cast<char>(MARKER_CHAR)))
+            {
+                body += grapheme ;
+            }
+        }
+    }
+    CHECK(notes == "F:Alpha note|E:Gamma note|F:Beta note|") ;
+    CHECK(body.find("First[note] middle[note] then[note] end") != std::string::npos) ;
 }

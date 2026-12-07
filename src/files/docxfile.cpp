@@ -344,6 +344,25 @@ bool cDOCXFile::LoadFile(std::string filename)
             free(numberingbuf) ;
         }
 
+        // footnotes and endnotes are optional parts
+        mFootnotesXml.reset() ;
+        mEndnotesXml.reset() ;
+        for(int part = 0 ; part < 2 ; part++)
+        {
+            if(zip_entry_open(zip, part == 0 ? "word/footnotes.xml" : "word/endnotes.xml") == 0)
+            {
+                void *notebuf = nullptr ;
+                size_t notesize = 0 ;
+                zip_entry_read(zip, &notebuf, &notesize) ;
+                zip_entry_close(zip) ;
+                if(notebuf != nullptr)
+                {
+                    (part == 0 ? mFootnotesXml : mEndnotesXml).load_buffer(notebuf, notesize, pugi::parse_default | pugi::parse_ws_pcdata_single) ;
+                    free(notebuf) ;
+                }
+            }
+        }
+
         // open document; an archive without a readable word/document.xml is no Word file
         if(zip_entry_open(zip, "word/document.xml") != 0)
         {
@@ -706,11 +725,30 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
     // Emit* calls inside the loop below, which re-check per run because they
     // can carry inline run-level overrides.
     sDOCXParagraphStyle basestyle = MergeParagraphStyles(styleindex) ;
-    EmitTabs(node, basestyle) ;
+    if(!mNoteText)
+    {
+        EmitTabs(node, basestyle) ;
+    }
     EmitNumbering(node) ;
 
     for(pugi::xml_node run : ParagraphRuns(node))
     {
+        pugi::xml_node reference = run.child("w:footnoteReference") ;
+        if(!reference)
+        {
+            reference = run.child("w:endnoteReference") ;
+        }
+        if(reference)
+        {
+            if(!mNoteText)
+            {
+                ImportNote(reference) ;
+                std::string custom = reference.attribute("w:customMarkFollows").value() ;
+                mSkipMarkRun = (custom == "1" || custom == "true" || custom == "on") ;
+            }
+            continue ;
+        }
+
         // a run counts if it holds text or a tab
         bool content = false ;
         for(pugi::xml_node child = run.first_child() ; child && !content ; child = child.next_sibling())
@@ -720,6 +758,11 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
         }
         // hidden runs (w:vanish) are not imported
         bool hidden = !run.child("w:rPr").child("w:vanish").empty() ;
+        if(content && mSkipMarkRun)
+        {
+            mSkipMarkRun = false ;
+            continue ;
+        }
         if(content && !hidden)
         {
             // see if we have a style associated with this run
@@ -746,14 +789,18 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                 newstyle = parastyle ;
             }
 
-            EmitParagraphSpace(node, run, newstyle) ;
-//            EmitKeepLines(node, run, newstyle) ;
-//            EmitKeepNext(node, run, newstyle) ;
-            EmitIndent(node, run, newstyle) ;
-//            EmitOutlineLevel(node, run, newstyle) ;
-//            EmitBorder(node, run, newstyle) ;    -- parked: WordStar has no paragraph-border concept
-//            EmitShading(node, run, newstyle) ;   -- parked: WordStar has no paragraph-shading concept
-            EmitJustify(node, run, newstyle) ;
+            // a note has no dot command lines
+            if(!mNoteText)
+            {
+                EmitParagraphSpace(node, run, newstyle) ;
+//                EmitKeepLines(node, run, newstyle) ;
+//                EmitKeepNext(node, run, newstyle) ;
+                EmitIndent(node, run, newstyle) ;
+//                EmitOutlineLevel(node, run, newstyle) ;
+//                EmitBorder(node, run, newstyle) ;    -- parked: WordStar has no paragraph-border concept
+//                EmitShading(node, run, newstyle) ;   -- parked: WordStar has no paragraph-shading concept
+                EmitJustify(node, run, newstyle) ;
+            }
             EmitFont(node, run, newstyle) ;
             EmitAttributes(node, run, newstyle) ;
 
@@ -765,7 +812,10 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                 virtual bool for_each(pugi::xml_node& node)
                 {
                     std::string name = node.name() ;
-                    if(name == "w:tab" || name == "w:ptab")
+                    if((name == "w:tab" || name == "w:ptab") && gDOCXFile->mNoteLead)
+                    {
+                    }
+                    else if(name == "w:tab" || name == "w:ptab")
                     {
                         sWSTab tab ;
                         tab.abstabsize = 0 ;
@@ -786,6 +836,11 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                     else if(name == "w:t")
                     {
                         std::string text = node.text().get() ;
+                        if(gDOCXFile->mNoteLead)
+                        {
+                            text.erase(0, text.find_first_not_of(" \t")) ;
+                            gDOCXFile->mNoteLead = text.empty() ;
+                        }
                         gDOCXFile->mDocument->Insert(text) ;
                     }
 
@@ -798,10 +853,16 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
         }
 
         std::string page = run.child("w:br").attribute("w:type").value()  ;
-        if(page == "page")
+        if(page == "page" && !mNoteText)
         {
             EmitPage() ;
         }
+    }
+
+    // ImportNote() separates the paragraphs of a note
+    if(mNoteText)
+    {
+        return ;
     }
 
     mDocument->Insert(HARD_RETURN) ;
@@ -822,6 +883,121 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
 //
 //        HandleParagraphNode(*it, depth) ;
 //    }
+}
+
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  reference [in] a w:footnoteReference or w:endnoteReference node
+///
+/// @return nothing
+///
+/// @brief
+/// Inserts the footnote or endnote the reference names at the current
+/// position, as ^ONF or ^ONE makes it: the number sequence, a tab, then
+/// the note's paragraphs with their character formatting, starting in the
+/// notes font set in Preferences. White space before the note's first
+/// text, separator notes and notes that are not found are left out.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::ImportNote(pugi::xml_node reference)
+{
+    bool endnote = std::string(reference.name()) == "w:endnoteReference" ;
+    pugi::xml_node root = endnote ? mEndnotesXml.child("w:endnotes") : mFootnotesXml.child("w:footnotes") ;
+    const char *noteName = endnote ? "w:endnote" : "w:footnote" ;
+    std::string id = reference.attribute("w:id").value() ;
+
+    pugi::xml_node noteNode ;
+    for(pugi::xml_node candidate = root.child(noteName) ; candidate ; candidate = candidate.next_sibling(noteName))
+    {
+        std::string type = candidate.attribute("w:type").value() ;
+        if(id == candidate.attribute("w:id").value() && (type.empty() || type == "normal"))
+        {
+            noteNode = candidate ;
+            break ;
+        }
+    }
+    if(!noteNode)
+    {
+        return ;
+    }
+
+    eNoteKind kind = endnote ? NOTE_KIND_ENDNOTE : NOTE_KIND_FOOTNOTE ;
+    sNote note = cWordstarFile::NewNote(kind, mEditor) ;
+    cDocument content ;
+    if(cWordstarFile::DecodeNote(note, content, mEditor) == false || content.GetTextSize() < 1)
+    {
+        return ;
+    }
+    content.SetPosition(content.GetTextSize() - 1) ;
+
+    cDocument *savedDocument = mDocument ;
+    std::string savedFontName = mFontName ;
+    double savedFontSize = mFontSize ;
+    bool savedBold = mBold ;
+    bool savedItalics = mItalics ;
+    bool savedUnderline = mUnderline ;
+    bool savedStrikethrough = mStrikethrough ;
+    bool savedSuperscript = mSuperscript ;
+    bool savedSubscript = mSubscript ;
+    bool savedSmallcaps = mSmallcaps ;
+    bool savedShadow = mShadow ;
+
+    mBold = false ;
+    mItalics = false ;
+    mUnderline = false ;
+    mStrikethrough = false ;
+    mSuperscript = false ;
+    mSubscript = false ;
+    mSmallcaps = false ;
+    mShadow = false ;
+    std::string noteFontName ;
+    double noteFontSize = 0.0 ;
+    if(mEditor != nullptr && mEditor->GetLayout() != nullptr &&
+       mEditor->GetLayout()->GetNoteFont(kind, noteFontName, noteFontSize))
+    {
+        mFontName = noteFontName ;
+        mFontSize = noteFontSize ;
+    }
+
+    mDocument = &content ;
+    mNoteText = true ;
+    mNoteLead = true ;
+    bool first = true ;
+    for(pugi::xml_node para : ChildBlocks(noteNode, {"w:p"}))
+    {
+        if(!first)
+        {
+            mDocument->Insert(HARD_RETURN) ;
+        }
+        first = false ;
+        HandleParagraphNode(para, 0) ;
+    }
+    mNoteText = false ;
+    mNoteLead = false ;
+    mDocument = savedDocument ;
+
+    mFontName = savedFontName ;
+    mFontSize = savedFontSize ;
+    mBold = savedBold ;
+    mItalics = savedItalics ;
+    mUnderline = savedUnderline ;
+    mStrikethrough = savedStrikethrough ;
+    mSuperscript = savedSuperscript ;
+    mSubscript = savedSubscript ;
+    mSmallcaps = savedSmallcaps ;
+    mShadow = savedShadow ;
+
+    cWordstarFile::EncodeNote(content, note, mEditor) ;
+    if(endnote)
+    {
+        mDocument->InsertEndnote(note) ;
+    }
+    else
+    {
+        mDocument->InsertFootnote(note) ;
+    }
 }
 
 
