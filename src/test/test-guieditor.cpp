@@ -14651,6 +14651,18 @@ TEST_CASE("GUI editor - opening a file keeps a newer different backup and auto-s
     CHECK(QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection));
     CHECK_FALSE(std::filesystem::exists(backup));
 
+    // The backup a normal save of a text file writes is not kept on the next open
+    auto text = dir / "NOTES.txt";
+    {
+        cEditorCtrl writer;
+        writer.GetDocument()->Insert("Plain text\r");
+        REQUIRE(writer.SaveFile(text.string()));
+    }
+    REQUIRE(std::filesystem::exists(dir / "NOTES-txt-bak.ws"));
+    cEditorCtrl reader;
+    REQUIRE(reader.LoadFile(text.string()));
+    CHECK(std::filesystem::exists(dir / "NOTES-txt-bak.ws"));
+
     CleanupGUIBackupTestDir(dir);
 }
 

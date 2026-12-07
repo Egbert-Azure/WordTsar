@@ -1531,7 +1531,8 @@ std::string cEditorBase::BackupNameFor(const std::string& path)
 ///
 /// @brief
 /// When the backup's modification time is later than path's and its bytes
-/// differ, renames it to NAME-bak-YYYYMMDD-HHMM.ws from the backup's own
+/// differ from path's and from the loaded document written as a WordStar
+/// file, renames it to NAME-bak-YYYYMMDD-HHMM.ws from the backup's own
 /// local modification time, with -2, -3 ... added when that name exists.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -1563,6 +1564,27 @@ std::string cEditorBase::KeepNewerBackup(const std::string& path)
     if (fileBytes == backupBytes)
     {
         return "" ;
+    }
+
+    // A backup that holds the document as loaded is the one its save wrote
+    if (mDocument != nullptr)
+    {
+        std::filesystem::path loaded = std::filesystem::temp_directory_path() /
+            ("WordTsar-" + mBackupUuid + "-loaded.ws") ;
+        cWordstarFile writer(this) ;
+        writer.SetSilent(true) ;
+        bool written = writer.SaveFile(loaded.string(), mDocument->GetTextSize()) ;
+        std::string loadedBytes ;
+        if (written == true)
+        {
+            std::ifstream loadedStream(loaded, std::ios::binary) ;
+            loadedBytes.assign((std::istreambuf_iterator<char>(loadedStream)), std::istreambuf_iterator<char>()) ;
+        }
+        std::filesystem::remove(loaded, ec) ;
+        if ((written == true) && (loadedBytes == backupBytes))
+        {
+            return "" ;
+        }
     }
 
     struct stat backupStat ;
