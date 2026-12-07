@@ -77,6 +77,7 @@
 #include "src/core/editor/editorbase.h"
 #include "src/core/include/version.h"
 #include "src/core/include/utils.h"
+#include "src/core/utils/safefile.h"
 
 #include "src/core/layout/layoutbase.h"
 #include "src/core/codepage/cp437.h"
@@ -361,16 +362,15 @@ cRTFWriter::~cRTFWriter(void)
 ///
 /// @param  infilename - [in] the filename to write RTF to
 ///
-/// @return bool - true if every write, the flush and the close succeeded
+/// @return bool - true if the file was written
 ///
 /// @brief
-/// Main entry point. Opens the output file, writes the RTF header, font
-/// table, color table, style sheet, generator, document body, and close.
+/// Main entry point. Builds the RTF header, font table, color table, style
+/// sheet, generator, document body, and close, and writes them to the file
+/// through safefile::Write().
 /////////////////////////////////////////////////////////////////////////////
 bool cRTFWriter::Start(std::string &infilename)
 {
-    bool retval = false ;
-
     paragraph.character.bold = false ;
     paragraph.character.italics = false ;
     paragraph.character.underline = false ;
@@ -379,32 +379,22 @@ bool cRTFWriter::Start(std::string &infilename)
     paragraph.character.strikethrough = false ;
     paragraph.character.smallcaps = false ;
 
-    mFile.open(infilename, std::ios::out) ;
-    if (mFile.is_open())
-    {
-        CreateRTFHeader() ;
-        CreateFontTable() ;
-        CreateColorTable() ;
-        CreateStyleSheet() ;
+    mFile.str(std::string()) ;
+    mFile.clear() ;
 
-        CreateGenerator() ;
+    CreateRTFHeader() ;
+    CreateFontTable() ;
+    CreateColorTable() ;
+    CreateStyleSheet() ;
 
-        CreateRTF() ;
+    CreateGenerator() ;
+
+    CreateRTF() ;
 
 
-        CreateRTFClose() ;
+    CreateRTFClose() ;
 
-        // A failed write, flush or close leaves the stream failed
-        mFile.flush() ;
-        retval = mFile.good() ;
-        mFile.close() ;
-        if (mFile.fail() == true)
-        {
-            retval = false ;
-        }
-    }
-
-    return retval ;
+    return mFile.good() && safefile::Write(infilename, mFile.str()) ;
 }
 
 

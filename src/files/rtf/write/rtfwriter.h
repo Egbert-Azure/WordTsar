@@ -23,7 +23,7 @@
 
 
 #include <string>
-#include <fstream>
+#include <sstream>
 #include <map>
 #include <array>
 
@@ -95,7 +95,7 @@ private :
     void IndexText(std::string text) ;
 
 private :
-    std::ofstream mFile ;
+    std::ostringstream mFile ;            // the RTF text, written to the file at the end of Start()
     cDocument *mDocument ;
     cEditorBase *mEditor ;
 
