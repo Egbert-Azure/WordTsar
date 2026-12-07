@@ -3580,8 +3580,10 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
 ///
 /// @brief
 /// After a .tb or .rr line, sets mWTabs to the tab stops layout uses for
-/// para. Layout measures the stops from the page offset of the paragraph's
-/// page, Word from the page margin mWPageOffset. Of stops at the same
+/// para. Layout measures the stops from the origin GetParagraphTabs()
+/// gives, Word from the page margin mWPageOffset. Word applies one set of
+/// stops to all lines, so a paragraph whose first line starts at .pm gets
+/// the stops of its first line holding a tab. Of stops at the same
 /// position the first is kept, the one layout finds.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -3598,12 +3600,12 @@ void cDOCXFile::SaveParagraphTabs(PARAGRAPH_T para)
         mWLaidOut = true ;
     }
 
-    COORD_T pageOffset = 0 ;
-    std::vector<sTabStop> stops = mEditor->GetLayout()->GetParagraphTabs(para, pageOffset) ;
+    COORD_T origin = 0 ;
+    std::vector<sTabStop> stops = mEditor->GetLayout()->GetParagraphTabs(para, origin) ;
     std::vector<long> positions ;
     for (const sTabStop &stop : stops)
     {
-        long pos = std::lround(stop.position + pageOffset - mWPageOffset) ;
+        long pos = std::lround(stop.position + origin - mWPageOffset) ;
         if (std::find(positions.begin(), positions.end(), pos) != positions.end())
         {
             continue ;

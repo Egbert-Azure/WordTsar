@@ -5520,18 +5520,22 @@ sTabStop cLayoutBase::GetNextTabStop(COORD_T currentPosition) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  para       [in]  paragraph number
-/// @param  pageOffset [out] page offset of the page the paragraph starts on
+/// @param  para   [in]  paragraph number
+/// @param  origin [out] distance from the paper's left edge the stops are
+///                      measured from
 ///
-/// @return the tab stops in effect for para, positions from the page offset
+/// @return the tab stops in effect for para
 ///
 /// @brief
 /// Replays the dot commands before para as layout does and reads the tab
-/// stops and page offset, then puts the layout state back. Needs a
-/// complete layout of the document.
+/// stops, then puts the layout state back. The origin is the one layout
+/// uses on the first line of para that holds a tab: the line's left edge
+/// less .lm, so .pm moves it on the paragraph's first line. Without such a
+/// line it is the page offset of the paragraph's page. Needs a complete
+/// layout of the document.
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::vector<sTabStop> cLayoutBase::GetParagraphTabs(PARAGRAPH_T para, COORD_T& pageOffset)
+std::vector<sTabStop> cLayoutBase::GetParagraphTabs(PARAGRAPH_T para, COORD_T& origin)
 {
     cLayoutState saved = *mLayoutState;
     PAGE_T savedPage = mCurrentPage;
@@ -5545,7 +5549,28 @@ std::vector<sTabStop> cLayoutBase::GetParagraphTabs(PARAGRAPH_T para, COORD_T& p
     {
         page = layout->lines[0].pagenumber;
     }
-    pageOffset = (page % 2 == 0) ? mLayoutState->GetPageOffsetEven() : mLayoutState->GetPageOffsetOdd();
+    origin = (page % 2 == 0) ? mLayoutState->GetPageOffsetEven() : mLayoutState->GetPageOffsetOdd();
+    if (layout != nullptr)
+    {
+        bool found = false;
+        for (const sLineLayout& line : layout->lines)
+        {
+            for (const sSegmentLayout& segment : line.segments)
+            {
+                if (segment.isTab &&
+                    (segment.tabType == TAB_TAB || segment.tabType == TAB_SOFT || segment.tabType == TAB_DECIMAL))
+                {
+                    origin = line.pagex - mLayoutState->GetLeftMargin();
+                    found = true;
+                    break;
+                }
+            }
+            if (found)
+            {
+                break;
+            }
+        }
+    }
     std::vector<sTabStop> tabs = mLayoutState->GetTabs();
 
     *mLayoutState = saved;

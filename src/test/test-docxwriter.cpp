@@ -514,7 +514,7 @@ TEST_CASE("DOCX writer - .tb right and decimal stops become paragraph tab stops"
     cEditorCtrl editor ;
     cDocument *doc = editor.GetDocument() ;
     doc->Clear() ;
-    doc->Insert(".po 1.5i\r.lm 0.5i\r.tb >3i #4.5i\rItem") ;
+    doc->Insert(".po 1.5i\r.lm 0.5i\r.pm 1i\r.tb >3i #4.5i\rItem") ;
     sWSTab tab ;
     tab.type = TAB_TAB ;
     doc->InsertTab(tab) ;
@@ -532,8 +532,9 @@ TEST_CASE("DOCX writer - .tb right and decimal stops become paragraph tab stops"
     REQUIRE(para) ;
     CHECK(std::string(parsed.select_node("//w:body/w:sectPr/w:pgMar").node().attribute("w:left").value()) == "2160") ;
 
-    // print puts the stops 3i and 4.5i right of the page offset, the page margin in Word
+    // on a paragraph's first line print puts the stops 3i and 4.5i right of
+    // the page offset, the page margin in Word, plus .pm - .lm
     pugi::xml_node tabs = para.child("w:pPr").child("w:tabs") ;
-    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "4320").attribute("w:val").value()) == "right") ;
-    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "6480").attribute("w:val").value()) == "decimal") ;
+    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "5040").attribute("w:val").value()) == "right") ;
+    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "7200").attribute("w:val").value()) == "decimal") ;
 }
