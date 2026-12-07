@@ -64,7 +64,8 @@ void ensureQApplication()
 /// document would contain it.
 ///
 /////////////////////////////////////////////////////////////////////////////
-static void BuildTestDocx(const std::string &path, const std::string &bodyXml, const std::string &numberingXml = "")
+static void BuildTestDocx(const std::string &path, const std::string &bodyXml, const std::string &numberingXml = "",
+                          const std::string &footnotesXml = "")
 {
     zip_t *zip = zip_open(path.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'w') ;
     REQUIRE(zip != nullptr) ;
@@ -96,6 +97,14 @@ static void BuildTestDocx(const std::string &path, const std::string &bodyXml, c
             "<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
             + numberingXml + "</w:numbering>" ;
         REQUIRE(writeEntry("word/numbering.xml", wrapped)) ;
+    }
+
+    if (!footnotesXml.empty())
+    {
+        std::string wrapped =
+            "<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+            + footnotesXml + "</w:footnotes>" ;
+        REQUIRE(writeEntry("word/footnotes.xml", wrapped)) ;
     }
 
     zip_close(zip) ;
@@ -532,47 +541,66 @@ TEST_CASE("DOCX reader - footnotes and endnotes come back as notes at their plac
     cDOCXFile writer(&source) ;
     REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
 
-    cEditorCtrl target ;
-    target.GetDocument()->Clear() ;
-    cDOCXFile reader(&target) ;
-    REQUIRE(reader.LoadFile(path)) ;
-
-    // kind, note text without number sequence, tab and paragraph end, and the body text before it
-    cDocument *loaded = target.GetDocument() ;
-    std::string notes ;
-    std::string body ;
-    for (POSITION_T pos = 0 ; pos < loaded->GetTextSize() ; pos++)
+    // kind and text of each note without number sequence, tab and paragraph end, and the body with [note] for each
+    auto load = [](const std::string &file, std::string &notes, std::string &body)
     {
-        sNote note ;
-        if (loaded->GetNote(pos, note) &&
-            (note.kind == NOTE_KIND_FOOTNOTE || note.kind == NOTE_KIND_ENDNOTE))
+        cEditorCtrl target ;
+        target.GetDocument()->Clear() ;
+        cDOCXFile reader(&target) ;
+        REQUIRE(reader.LoadFile(file)) ;
+
+        cDocument *loaded = target.GetDocument() ;
+        for (POSITION_T pos = 0 ; pos < loaded->GetTextSize() ; pos++)
         {
-            cDocument content ;
-            REQUIRE(cWordstarFile::DecodeNote(note, content)) ;
-            std::string text ;
-            for (PARAGRAPH_T para = 0 ; para < content.GetNumberofParagraphs() ; para++)
+            sNote note ;
+            if (loaded->GetNote(pos, note) &&
+                (note.kind == NOTE_KIND_FOOTNOTE || note.kind == NOTE_KIND_ENDNOTE))
             {
-                for (char c : content.GetParagraphText(para))
+                cDocument content ;
+                REQUIRE(cWordstarFile::DecodeNote(note, content)) ;
+                std::string text ;
+                for (PARAGRAPH_T para = 0 ; para < content.GetNumberofParagraphs() ; para++)
                 {
-                    if (c != static_cast<char>(MARKER_CHAR) && c != '\t' && c != '\r' && c != '\n')
+                    for (char c : content.GetParagraphText(para))
                     {
-                        text += c ;
+                        if (c != static_cast<char>(MARKER_CHAR) && c != '\t' && c != '\r' && c != '\n')
+                        {
+                            text += c ;
+                        }
                     }
                 }
+                notes += std::string(note.kind == NOTE_KIND_ENDNOTE ? "E:" : "F:") + text + "|" ;
+                body += "[note]" ;
             }
-            notes += std::string(note.kind == NOTE_KIND_ENDNOTE ? "E:" : "F:") + text + "|" ;
-            body += "[note]" ;
-        }
-        else
-        {
-            POSITION_T at = pos ;
-            std::string grapheme = loaded->GetChar(at) ;
-            if (grapheme != std::string(1, static_cast<char>(MARKER_CHAR)))
+            else
             {
-                body += grapheme ;
+                POSITION_T at = pos ;
+                std::string grapheme = loaded->GetChar(at) ;
+                if (grapheme != std::string(1, static_cast<char>(MARKER_CHAR)))
+                {
+                    body += grapheme ;
+                }
             }
         }
-    }
+    } ;
+    std::string notes ;
+    std::string body ;
+    load(path, notes, body) ;
     CHECK(notes == "F:Alpha note|E:Gamma note|F:Beta note|") ;
     CHECK(body.find("First[note] middle[note] then[note] end") != std::string::npos) ;
+
+    // a custom mark in the reference run and at the start of the note is left out
+    std::string marked = "/tmp/wordtsar_docxtest_notemark.docx" ;
+    BuildTestDocx(marked,
+                  "<w:p><w:r><w:t>Star</w:t></w:r>"
+                  "<w:r><w:footnoteReference w:customMarkFollows=\"1\" w:id=\"1\"/><w:t>*</w:t></w:r>"
+                  "<w:r><w:t xml:space=\"preserve\"> after</w:t></w:r></w:p>",
+                  "",
+                  "<w:footnote w:id=\"1\"><w:p><w:r><w:t>*</w:t></w:r>"
+                  "<w:r><w:t xml:space=\"preserve\"> Star note</w:t></w:r></w:p></w:footnote>") ;
+    notes.clear() ;
+    body.clear() ;
+    load(marked, notes, body) ;
+    CHECK(notes == "F:Star note|") ;
+    CHECK(body.find("Star[note] after") != std::string::npos) ;
 }

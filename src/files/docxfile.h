@@ -204,7 +204,9 @@ private :
     void HandleParagraphNode(pugi::xml_node node, int depth) ;
     void HandleTableNode(pugi::xml_node node, int depth) ;
     void HandleSection(pugi::xml_node node) ;
-    void ImportNote(pugi::xml_node reference) ;
+    void ImportNote(pugi::xml_node reference, const std::string &mark) ;
+    bool ImportNoteReference(const std::vector<pugi::xml_node> &runs, size_t index, size_t &skip) ;
+    std::string StripNoteLead(std::string text, bool consume) ;
     std::string ExtractCellText(pugi::xml_node cellNode) ;
 
     int FindParagraphStyle(std::string &style) ;
@@ -281,7 +283,7 @@ private :
     pugi::xml_document mEndnotesXml ;           // word/endnotes.xml, empty if the file has none
     bool mNoteText = false ;                    // HandleParagraphNode() reads a note paragraph
     bool mNoteLead = false ;                    // white space before the first text of a note is dropped
-    bool mSkipMarkRun = false ;                 // the next text run is a custom note mark
+    std::string mNoteMark ;                     // custom mark of the note being read, dropped from its start
 
     // Numbering (list) state: abstractNum definitions keyed by their id,
     // w:num -> w:abstractNumId mapping, and a running per-(numId,ilvl)

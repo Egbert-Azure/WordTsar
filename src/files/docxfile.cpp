@@ -227,6 +227,23 @@ static std::vector<pugi::xml_node> ParagraphRuns(pugi::xml_node paragraph)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  run [in] a w:r node
+///
+/// @return the text of the run's w:t children
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string RunText(pugi::xml_node run)
+{
+    std::string text ;
+    for(pugi::xml_node t = run.child("w:t") ; t ; t = t.next_sibling("w:t"))
+    {
+        text += t.text().get() ;
+    }
+    return text ;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  parent [in] a container (w:body, w:tbl, w:tr, w:tc)
 /// @param  names [in] element names to collect
 /// @param  out [out] receives the matching nodes in document order
@@ -731,21 +748,14 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
     }
     EmitNumbering(node) ;
 
-    for(pugi::xml_node run : ParagraphRuns(node))
+    std::vector<pugi::xml_node> runs = ParagraphRuns(node) ;
+    for(size_t index = 0 ; index < runs.size() ; index++)
     {
-        pugi::xml_node reference = run.child("w:footnoteReference") ;
-        if(!reference)
+        pugi::xml_node run = runs[index] ;
+        size_t skip = 0 ;
+        if(ImportNoteReference(runs, index, skip))
         {
-            reference = run.child("w:endnoteReference") ;
-        }
-        if(reference)
-        {
-            if(!mNoteText)
-            {
-                ImportNote(reference) ;
-                std::string custom = reference.attribute("w:customMarkFollows").value() ;
-                mSkipMarkRun = (custom == "1" || custom == "true" || custom == "on") ;
-            }
+            index += skip ;
             continue ;
         }
 
@@ -758,9 +768,10 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
         }
         // hidden runs (w:vanish) are not imported
         bool hidden = !run.child("w:rPr").child("w:vanish").empty() ;
-        if(content && mSkipMarkRun)
+        // a run holding only white space or the custom mark before a note's text
+        if(content && mNoteLead && StripNoteLead(RunText(run), false).empty())
         {
-            mSkipMarkRun = false ;
+            StripNoteLead(RunText(run), true) ;
             continue ;
         }
         if(content && !hidden)
@@ -838,7 +849,7 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                         std::string text = node.text().get() ;
                         if(gDOCXFile->mNoteLead)
                         {
-                            text.erase(0, text.find_first_not_of(" \t")) ;
+                            text = gDOCXFile->StripNoteLead(text, true) ;
                             gDOCXFile->mNoteLead = text.empty() ;
                         }
                         gDOCXFile->mDocument->Insert(text) ;
@@ -889,6 +900,82 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  runs  [in]  the runs of a paragraph
+/// @param  index [in]  the run to look at
+/// @param  skip  [out] number of runs after index that hold the note's custom mark
+///
+/// @return true if runs[index] holds a footnote or endnote reference
+///
+/// @brief
+/// Imports the note of a reference run outside a note. With
+/// w:customMarkFollows the mark is the text or symbol of the reference run,
+/// or the next run when the reference run has neither; that run is skipped.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cDOCXFile::ImportNoteReference(const std::vector<pugi::xml_node> &runs, size_t index, size_t &skip)
+{
+    skip = 0 ;
+    pugi::xml_node run = runs[index] ;
+    pugi::xml_node reference = run.child("w:footnoteReference") ;
+    if(!reference)
+    {
+        reference = run.child("w:endnoteReference") ;
+    }
+    if(!reference)
+    {
+        return false ;
+    }
+    if(mNoteText)
+    {
+        return true ;
+    }
+
+    std::string custom = reference.attribute("w:customMarkFollows").value() ;
+    std::string mark ;
+    if(custom == "1" || custom == "true" || custom == "on")
+    {
+        if(run.child("w:t") || run.child("w:sym"))
+        {
+            mark = RunText(run) ;
+        }
+        else if(index + 1 < runs.size())
+        {
+            mark = RunText(runs[index + 1]) ;
+            skip = 1 ;
+        }
+    }
+    ImportNote(reference, mark) ;
+    return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text    [in] text at the start of a note
+/// @param  consume [in] a custom mark found is used up
+///
+/// @return text without leading white space and without mNoteMark before
+///         the first other text
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cDOCXFile::StripNoteLead(std::string text, bool consume)
+{
+    text.erase(0, text.find_first_not_of(" \t")) ;
+    if(!mNoteMark.empty() && text.compare(0, mNoteMark.size(), mNoteMark) == 0)
+    {
+        text.erase(0, mNoteMark.size()) ;
+        text.erase(0, text.find_first_not_of(" \t")) ;
+        if(consume)
+        {
+            mNoteMark.clear() ;
+        }
+    }
+    return text ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  reference [in] a w:footnoteReference or w:endnoteReference node
 ///
 /// @return nothing
@@ -897,11 +984,12 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
 /// Inserts the footnote or endnote the reference names at the current
 /// position, as ^ONF or ^ONE makes it: the number sequence, a tab, then
 /// the note's paragraphs with their character formatting, starting in the
-/// notes font set in Preferences. White space before the note's first
-/// text, separator notes and notes that are not found are left out.
+/// notes font set in Preferences. White space and the custom mark before
+/// the note's first text, separator notes and notes that are not found are
+/// left out.
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cDOCXFile::ImportNote(pugi::xml_node reference)
+void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
 {
     bool endnote = std::string(reference.name()) == "w:endnoteReference" ;
     pugi::xml_node root = endnote ? mEndnotesXml.child("w:endnotes") : mFootnotesXml.child("w:footnotes") ;
@@ -964,6 +1052,7 @@ void cDOCXFile::ImportNote(pugi::xml_node reference)
     mDocument = &content ;
     mNoteText = true ;
     mNoteLead = true ;
+    mNoteMark = mark ;
     bool first = true ;
     for(pugi::xml_node para : ChildBlocks(noteNode, {"w:p"}))
     {
@@ -976,6 +1065,7 @@ void cDOCXFile::ImportNote(pugi::xml_node reference)
     }
     mNoteText = false ;
     mNoteLead = false ;
+    mNoteMark.clear() ;
     mDocument = savedDocument ;
 
     mFontName = savedFontName ;
