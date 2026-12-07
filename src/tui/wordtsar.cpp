@@ -4301,7 +4301,7 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 /// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
 /// its table's file, or the .ix entries and index marks to NAME.IDX. When
 /// files cannot be written, the message names them. When all were
-/// written, the first one is opened for editing.
+/// written, the status line names them too. No generated file is opened.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::GenerateFromFile(bool index)
@@ -4389,10 +4389,7 @@ void cWSWordTsar::GenerateFromFile(bool index)
         text += path + "\n";
     }
     wsdialogs::MessageBox(this, title, text);
-
-    mFilename = written.front();
-    mEditor->LoadFile(mFilename);
-    mEditor->RelayoutAndRedraw();
+    mEditor->SetStatusMessage(cTOCIndexGenerator::WrittenStatus(written));
 }
 
 /////////////////////////////////////////////////////////////////////////////

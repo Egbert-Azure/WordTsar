@@ -880,3 +880,15 @@ std::string cTOCIndexGenerator::OutputNameMessage(const std::string &path)
 {
     return "Cannot generate from a contents or index file:\n" + path ;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+std::string cTOCIndexGenerator::WrittenStatus(const std::vector<std::string> &paths)
+{
+    std::string text = "Wrote " ;
+    for (size_t loop = 0 ; loop < paths.size() ; loop++)
+    {
+        text += (loop > 0 ? ", " : "") + std::filesystem::path(paths[loop]).filename().string() ;
+    }
+    return text ;
+}

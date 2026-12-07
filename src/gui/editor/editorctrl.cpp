@@ -8199,7 +8199,8 @@ void cEditorCtrl::GenerateIndexFromFile(void)
 /// document is saved first or not, as the user answers. The source is
 /// loaded into a hidden editor, without the newer-backup check, that the
 /// generator runs on and that is destroyed before the result is shown;
-/// this editor's document is not touched. No generated file is opened.
+/// this editor's document is not touched. No generated file is opened;
+/// after a full success the status line names the files written.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::GenerateFromFile(bool index)
@@ -8325,6 +8326,7 @@ void cEditorCtrl::GenerateFromFile(bool index)
     else
     {
         ShowMessage(messageTitle, "Wrote:\n" + lines(written));
+        SetStatusMessage(cTOCIndexGenerator::WrittenStatus(written));
     }
 }
 

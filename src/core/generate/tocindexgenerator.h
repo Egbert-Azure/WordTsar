@@ -133,6 +133,16 @@ public:
     ///
     /////////////////////////////////////////////////////////////////////////
     static std::string OutputNameMessage(const std::string &path) ;
+
+    /////////////////////////////////////////////////////////////////////////
+    ///
+    /// @param  paths [in] the generated files
+    ///
+    /// @return "Wrote " and the file names, without folders, separated by
+    ///         ", "
+    ///
+    /////////////////////////////////////////////////////////////////////////
+    static std::string WrittenStatus(const std::vector<std::string> &paths) ;
 };
 
 /// @}
