@@ -55,13 +55,13 @@ layout: default
             <dt>Opens</dt>
             <dd>WordStar 4 and WordStar 7 files, plus RTF and Word (.docx).</dd>
             <dt>Saves</dt>
-            <dd>WordStar 7, RTF and Word (.docx).</dd>
+            <dd>WordStar 7, RTF and Word (.docx). Word files keep your headers and footers, tab stops, centred lines and notes.</dd>
             <dt>Keys</dt>
             <dd>The WordStar 7 commands you already know: <kbd>^KD</kbd> saves, <kbd>^KB</kbd> and <kbd>^KK</kbd> mark a block, <kbd>^QF</kbd> finds. Prefer copy, paste and undo the modern way? Switch to Modern mode in System Preferences.</dd>
             <dt>Notes</dt>
             <dd>Footnotes and endnotes (<kbd>^ONF</kbd>, <kbd>^ONE</kbd>), numbered for you. Footnotes print at the foot of their page, endnotes at the end or at a <code>.pe</code> line, and both export to RTF and Word as real notes.</dd>
             <dt>Books</dt>
-            <dd>Generate Table of Contents and Generate Index (in ws, <kbd>T</kbd> and <kbd>I</kbd> on the Opening screen) work from <code>.tc</code> and <code>.ix</code> lines and <kbd>^PK</kbd> index marks, with page numbers from the print layout. The book template BOOK.WS and its SETUP macro, in the download’s <a href="https://github.com/{{ site.repository }}/blob/main/templates/README.md">templates folder</a>, give a new book its start.</dd>
+            <dd>Generate Table of Contents and Generate Index (in ws, <kbd>T</kbd> and <kbd>I</kbd> on the Opening screen) work from <code>.tc</code> and <code>.ix</code> lines and <kbd>^PK</kbd> index marks, with page numbers from the print layout. The book template BOOK.WS and its SETUP macro, in the download’s <a href="https://github.com/{{ site.repository }}/blob/main/templates/README.md">templates folder</a>, give a new book its start. Page Layout includes the 6 x 9 in trade size.</dd>
             <dt>Macros</dt>
             <dd>Plays WordStar 7 macros (.WSM) that use only commands WordTsar has, and records your own (<kbd>^MR</kbd>). A writer’s kit in the templates folder moves between chapters and scenes, counts their words, and marks, moves and deletes paragraphs.</dd>
             <dt>Columns</dt>
@@ -69,13 +69,13 @@ layout: default
             <dt>Help</dt>
             <dd>Press <kbd>F1</kbd>, then any command, for a one-line description of what it does. The one-page <a href="QUICKREF.WS">quick reference</a> is itself a WordStar document: open it in WordTsar.</dd>
             <dt>Backups</dt>
-            <dd>A WordStar-format backup of your file every minute.</dd>
+            <dd>Every save goes to a new file first and replaces yours only once it’s complete, so a failed save never damages your document. While you write, a WordStar-format backup is updated every minute after a change, and a newer backup left by a crash is kept, not overwritten.</dd>
             <dt>Spelling</dt>
             <dd>Uses any dictionary installed in macOS, not just English.</dd>
             <dt>Text</dt>
             <dd>Unicode 16, stored as UTF-8.</dd>
           </dl>
-          <p class="gap">Not there yet: Word import brings over text, character formatting and basic page setup. Tables come in as rows on tab stops and numbered lists with their numbers as text; images, headers and footers don’t come in yet. The full list of changes is in the <a href="https://github.com/{{ site.repository }}/blob/main/WHATS_NEW.md">release history</a>.</p>
+          <p class="gap">Not there yet: Word import brings over text, character formatting, footnotes and endnotes, and basic page setup. Tables come in as rows on tab stops and numbered lists with their numbers as text; images, headers and footers don’t come in yet. The full list of changes is in the <a href="https://github.com/{{ site.repository }}/blob/main/WHATS_NEW.md">release history</a>.</p>
         </div>
       </div>
     </section>
