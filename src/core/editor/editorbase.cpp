@@ -1535,10 +1535,16 @@ std::string cEditorBase::BackupNameFor(const std::string& path)
 /// differ from path's and from the loaded document written as a WordStar
 /// file, renames it to NAME-bak-YYYYMMDD-HHMM.ws from the backup's own
 /// local modification time, with -2, -3 ... added when that name exists.
+/// Does nothing after SetCheckNewerBackup(false).
 ///
 /////////////////////////////////////////////////////////////////////////////
 std::string cEditorBase::KeepNewerBackup(const std::string& path)
 {
+    if (mCheckNewerBackup == false)
+    {
+        return "" ;
+    }
+
     std::error_code ec ;
     std::filesystem::path backup(mBackupFileName) ;
     if ((std::filesystem::is_regular_file(backup, ec) == false) ||
@@ -1611,6 +1617,17 @@ std::string cEditorBase::KeepNewerBackup(const std::string& path)
         return "" ;
     }
     return kept.string() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  check [in] false: KeepNewerBackup() renames nothing
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::SetCheckNewerBackup(bool check)
+{
+    mCheckNewerBackup = check ;
 }
 
 

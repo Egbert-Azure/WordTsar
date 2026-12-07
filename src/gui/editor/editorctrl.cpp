@@ -8198,9 +8198,9 @@ void cEditorCtrl::GenerateIndexFromFile(void)
 /// Asks for the source file, starting at this document's file or, for an
 /// untitled document, at its directory. A modified source that is this
 /// document is saved first or not, as the user answers. The source is
-/// loaded into a hidden editor that the generator runs on and that is
-/// destroyed before the result is shown; this editor's document is not
-/// touched. No generated file is opened.
+/// loaded into a hidden editor, without the newer-backup check, that the
+/// generator runs on and that is destroyed before the result is shown;
+/// this editor's document is not touched. No generated file is opened.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::GenerateFromFile(bool index)
@@ -8258,6 +8258,7 @@ void cEditorCtrl::GenerateFromFile(bool index)
     {
         cEditorCtrl generator;
         generator.mAutoSaveTimer->stop();
+        generator.SetCheckNewerBackup(false);
         generator.SetFont(GetFont());
         generator.SetCodePage(GetCodePage());
         generator.mSpellCheckLanguage = mSpellCheckLanguage;

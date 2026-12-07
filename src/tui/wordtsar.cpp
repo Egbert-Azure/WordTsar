@@ -4295,7 +4295,8 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 ///
 /// @brief
 /// mFilename is loaded into a hidden editor with mEditor's code page,
-/// paper size, language and note fonts, and the generator runs on it;
+/// paper size, language and note fonts and without the newer-backup
+/// check, and the generator runs on it;
 /// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
 /// its table's file, or the .ix entries and index marks to NAME.IDX. When
 /// a file cannot be written, the message names its folder. When all were
@@ -4311,6 +4312,7 @@ void cWSWordTsar::GenerateFromFile(bool index)
     bool readable = false;
     {
         cWSEditorCtrl generator;
+        generator.SetCheckNewerBackup(false);
         generator.SetCodePage(mEditor->GetCodePage());
         generator.mSpellCheckLanguage = mEditor->mSpellCheckLanguage;
         cLayoutBase* layout = mEditor->GetLayout();
