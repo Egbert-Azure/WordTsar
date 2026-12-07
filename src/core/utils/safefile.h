@@ -59,6 +59,23 @@ bool Write(const std::string &path, const std::string &data,
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return true when the last Write() on this thread since
+///         ClearFolderFailure() failed because it could not create its
+///         temporary file in a folder that is not writable
+///
+/////////////////////////////////////////////////////////////////////////////
+bool FolderFailed(void);
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Makes FolderFailed() false until the next Write() on this thread.
+///
+/////////////////////////////////////////////////////////////////////////////
+void ClearFolderFailure(void);
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  bytes [in] number of bytes Write() puts into its temporary file
 ///                    before a write fails with EIO; negative turns this
 ///                    off

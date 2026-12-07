@@ -254,6 +254,7 @@ public:
     virtual std::string PromptForSaveFile(void) = 0;          // Show file save dialog
     std::string CurrentSavePath(void) const;                  // File a plain save writes; empty when Save As must name it first
     static bool IsExportName(const std::string& path);        // True for a .rtf or .docx name: a save there writes a copy
+    static std::string SaveFailedMessage(const std::string& path);    // The error after a failed save of path
     std::string SaveAsSuggestion(void) const;                 // NAME.ws for a Word or RTF original, NAME-recovered.ws for a damaged file, otherwise empty
     std::string DamagedLoadMessage(void) const;               // The message after a damaged WordStar file loads
     void NoteLoadedFile(const std::string& path, bool damaged);   // After a successful load: protect a damaged file's copies from backups

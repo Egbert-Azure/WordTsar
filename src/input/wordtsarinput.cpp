@@ -1711,7 +1711,6 @@ bool cWordStarInput::OnControlKChar(char ch)
                     bool ok = mEditor->SaveFile(fname) ;
                     if(ok == false)
                     {
-                        mEditor->ShowError("Error", "File Save failed") ;
                         retval = false ;
                     }
                     else
@@ -1749,11 +1748,7 @@ bool cWordStarInput::OnControlKChar(char ch)
                 if(fname.empty() == false)
                 {
                     bool ok = mEditor->SaveFile(fname) ;
-                    if(ok == false)
-                    {
-                        mEditor->ShowError("Error", "File Save failed") ;
-                    }
-                    else
+                    if(ok == true)
                     {
                         mEditor->MarkDocumentSaved() ;
 

@@ -136,6 +136,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include "src/core/utils/safefile.h"
 #include "src/core/generate/tocindexgenerator.h"
 #include "src/input/wordtsarinput.h"
 #include "src/input/moderninput.h"
@@ -7168,7 +7169,8 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
 /// known format keeps the format of the last load or successful save with a
 /// WordStar or text extension: text for a document loaded or saved as text,
 /// otherwise WordStar 7. An RTF or DOCX save exports a copy: it leaves the
-/// format, file name, title, recent files and backup as they were.
+/// format, file name, title, recent files and backup as they were. A
+/// failed save shows SaveFailedMessage().
 ///
 /// [REFACTORED from editorctrl.cpp::SaveFile()]
 ///
@@ -7232,6 +7234,7 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
     StartProgress("Saving...");
 
     // Save file using file handler
+    safefile::ClearFolderFailure();
     bool success = fileWriter->SaveFile(filename, docSize);
 
     // Stop busy indicator
@@ -7303,7 +7306,7 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
         const char* qtTesting = std::getenv("QT_TESTING");
         if (qtTesting == nullptr || std::strcmp(qtTesting, "1") != 0)
         {
-            ShowError("Error", "File save failed.");
+            ShowError("Error", SaveFailedMessage(filename));
         }
     }
 
@@ -7655,7 +7658,6 @@ bool cEditorCtrl::Save(void)
     bool ok = SaveFile(fname);
     if (ok == false)
     {
-        ShowError("Error", "File Save failed");
         return false;
     }
 
@@ -7726,11 +7728,7 @@ bool cEditorCtrl::SaveAndClose(void)
         if (fname.empty() == false)
         {
             ok = SaveFile(fname);
-            if (ok == false)
-            {
-                ShowError("Error", "File Save failed");
-            }
-            else
+            if (ok == true)
             {
                 MarkDocumentSaved();
             }

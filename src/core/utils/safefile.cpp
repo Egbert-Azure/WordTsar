@@ -38,6 +38,7 @@ namespace
 
 std::atomic<long long> gFailAfter{-1};
 std::atomic<bool> gChmodFail{false};
+thread_local bool tFolderFailed = false;
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -162,6 +163,7 @@ namespace safefile
 bool Write(const std::string &path, const std::string &data,
            const std::function<bool(const std::string &tempPath)> &check)
 {
+    tFolderFailed = false;
     std::filesystem::path target = FollowLinks(std::filesystem::path(path));
 
     struct stat info;
@@ -175,6 +177,7 @@ bool Write(const std::string &path, const std::string &data,
     int fd = CreateTemp(target, temp);
     if (fd < 0)
     {
+        tFolderFailed = (errno == EACCES) || (errno == EPERM) || (errno == EROFS);
         return false;
     }
 
@@ -216,6 +219,20 @@ bool Write(const std::string &path, const std::string &data,
         return false;
     }
     return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+bool FolderFailed(void)
+{
+    return tFolderFailed;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+void ClearFolderFailure(void)
+{
+    tFolderFailed = false;
 }
 
 

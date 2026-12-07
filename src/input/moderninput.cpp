@@ -428,11 +428,7 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                 {
                     // SaveFile shows "Exported to NAME" for an export, which stays unsaved
                     bool ok = mEditor->SaveFile(filename) ;
-                    if (ok == false)
-                    {
-                        mEditor->ShowError("Error", "File Save failed") ;
-                    }
-                    else if (cEditorBase::IsExportName(filename) == false)
+                    if (ok == true && cEditorBase::IsExportName(filename) == false)
                     {
                         mEditor->MarkDocumentSaved() ;
                     }
@@ -452,10 +448,6 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                         {
                             mEditor->MarkDocumentSaved() ;
                         }
-                        else
-                        {
-                            mEditor->ShowError("Error", "File Save failed") ;
-                        }
                     }
                     else
                     {
@@ -465,11 +457,7 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                         {
                             // SaveFile shows "Exported to NAME" for an export, which stays unsaved
                             bool ok = mEditor->SaveFile(filename) ;
-                            if (ok == false)
-                            {
-                                mEditor->ShowError("Error", "File Save failed") ;
-                            }
-                            else if (cEditorBase::IsExportName(filename) == false)
+                            if (ok == true && cEditorBase::IsExportName(filename) == false)
                             {
                                 mEditor->MarkDocumentSaved() ;
                             }

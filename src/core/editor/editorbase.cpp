@@ -1376,6 +1376,26 @@ std::string cEditorBase::CurrentSavePath(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  path [in] file a save failed to write
+///
+/// @return the folder message when safefile::FolderFailed(), otherwise
+///         "File save failed."
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::SaveFailedMessage(const std::string& path)
+{
+    if (safefile::FolderFailed())
+    {
+        std::error_code ec ;
+        std::filesystem::path folder = std::filesystem::absolute(path, ec).parent_path() ;
+        return "Cannot write in the folder " + folder.string() + ". Use Save As to save the file in another folder." ;
+    }
+    return "File save failed." ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  path [in] file a save writes
 ///
 /// @return true when path ends in .rtf or .docx, in any case

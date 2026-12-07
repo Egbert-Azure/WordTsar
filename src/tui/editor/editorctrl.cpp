@@ -52,6 +52,7 @@
 
 // TUI layout
 #include "src/tui/layout/layout.h"
+#include "src/core/utils/safefile.h"
 #include "src/core/layout/layoutstructs.h"
 
 // wordstartui dialogs and dialog host
@@ -1497,7 +1498,8 @@ bool cWSEditorCtrl::SaveFile(const std::string& filename)
 /// @return bool - true on success
 ///
 /// @brief
-/// Shared implementation behind SaveFile() and EmergencySaveFile().
+/// Shared implementation behind SaveFile() and EmergencySaveFile(). A
+/// failed save shows SaveFailedMessage().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
@@ -1544,6 +1546,7 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
     fileWriter->SetSilent(silent);
 
     POSITION_T docSize = mDocument->GetTextSize();
+    safefile::ClearFolderFailure();
     bool success = fileWriter->SaveFile(filename, docSize);
 
     delete fileWriter;
@@ -1595,7 +1598,7 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
     }
     else
     {
-        ShowError("Error", "File save failed.");
+        ShowError("Error", SaveFailedMessage(filename));
     }
 
     return success;
