@@ -1096,18 +1096,37 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
 ///
 /// @param  cellNode [in] a w:tc table-cell XML node
 ///
-/// @return the cell's text content, one space between paragraphs, tabs
-///         and newlines flattened to spaces
+/// @return nothing
 ///
 /// @brief
-/// Concatenate the plain text of every run in every paragraph of a table
-/// cell. Nested tables inside a cell are not descended into.
+/// Insert the plain text of every run in every paragraph of a table cell,
+/// one space between paragraphs, tabs and newlines flattened to spaces.
+/// Footnote and endnote references become notes. Nested tables inside a
+/// cell are not descended into.
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::string cDOCXFile::ExtractCellText(pugi::xml_node cellNode)
+void cDOCXFile::InsertCellText(pugi::xml_node cellNode)
 {
     std::string text ;
     bool firstParagraph = true ;
+
+    // A cell's own tab/newline would otherwise break the one-line-per-row
+    // layout the caller builds around real .tb tab stops.
+    auto flush = [this, &text]()
+    {
+        for(char &c : text)
+        {
+            if(c == '\t' || c == '\n' || c == '\r')
+            {
+                c = ' ' ;
+            }
+        }
+        if(!text.empty())
+        {
+            mDocument->Insert(text) ;
+        }
+        text.clear() ;
+    } ;
 
     for(pugi::xml_node para : ChildBlocks(cellNode, {"w:p"}))
     {
@@ -1117,8 +1136,19 @@ std::string cDOCXFile::ExtractCellText(pugi::xml_node cellNode)
         }
         firstParagraph = false ;
 
-        for(pugi::xml_node run : ParagraphRuns(para))
+        std::vector<pugi::xml_node> runs = ParagraphRuns(para) ;
+        for(size_t index = 0 ; index < runs.size() ; index++)
         {
+            pugi::xml_node run = runs[index] ;
+            if(run.child("w:footnoteReference") || run.child("w:endnoteReference"))
+            {
+                flush() ;
+                size_t skip = 0 ;
+                ImportNoteReference(runs, index, skip) ;
+                index += skip ;
+                continue ;
+            }
+
             // tabs and line breaks inside a cell become spaces
             for(pugi::xml_node child = run.first_child() ; child ; child = child.next_sibling())
             {
@@ -1134,18 +1164,7 @@ std::string cDOCXFile::ExtractCellText(pugi::xml_node cellNode)
             }
         }
     }
-
-    // A cell's own tab/newline would otherwise break the one-line-per-row
-    // layout the caller builds around real .tb tab stops.
-    for(char &c : text)
-    {
-        if(c == '\t' || c == '\n' || c == '\r')
-        {
-            c = ' ' ;
-        }
-    }
-
-    return text ;
+    flush() ;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1267,7 +1286,7 @@ void cDOCXFile::HandleTableNode(pugi::xml_node node, int depth)
                 mDocument->InsertTab(tab) ;
             }
 
-            mDocument->Insert(ExtractCellText(cell)) ;
+            InsertCellText(cell) ;
 
             prevSpan = GetCellGridSpan(cell) ;
         }

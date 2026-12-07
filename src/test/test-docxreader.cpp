@@ -589,18 +589,23 @@ TEST_CASE("DOCX reader - footnotes and endnotes come back as notes at their plac
     CHECK(notes == "F:Alpha note|E:Gamma note|F:Beta note|") ;
     CHECK(body.find("First[note] middle[note] then[note] end") != std::string::npos) ;
 
-    // a custom mark in the reference run and at the start of the note is left out
+    // a custom mark in the reference run and at the start of the note is left out; a table cell keeps its note
     std::string marked = "/tmp/wordtsar_docxtest_notemark.docx" ;
     BuildTestDocx(marked,
                   "<w:p><w:r><w:t>Star</w:t></w:r>"
                   "<w:r><w:footnoteReference w:customMarkFollows=\"1\" w:id=\"1\"/><w:t>*</w:t></w:r>"
-                  "<w:r><w:t xml:space=\"preserve\"> after</w:t></w:r></w:p>",
+                  "<w:r><w:t xml:space=\"preserve\"> after</w:t></w:r></w:p>"
+                  "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r>"
+                  "<w:r><w:footnoteReference w:id=\"2\"/></w:r></w:p></w:tc></w:tr></w:tbl>",
                   "",
                   "<w:footnote w:id=\"1\"><w:p><w:r><w:t>*</w:t></w:r>"
-                  "<w:r><w:t xml:space=\"preserve\"> Star note</w:t></w:r></w:p></w:footnote>") ;
+                  "<w:r><w:t xml:space=\"preserve\"> Star note</w:t></w:r></w:p></w:footnote>"
+                  "<w:footnote w:id=\"2\"><w:p><w:r><w:footnoteRef/></w:r>"
+                  "<w:r><w:t xml:space=\"preserve\"> Cell note</w:t></w:r></w:p></w:footnote>") ;
     notes.clear() ;
     body.clear() ;
     load(marked, notes, body) ;
-    CHECK(notes == "F:Star note|") ;
+    CHECK(notes == "F:Star note|F:Cell note|") ;
     CHECK(body.find("Star[note] after") != std::string::npos) ;
+    CHECK(body.find("Cell[note]") != std::string::npos) ;
 }

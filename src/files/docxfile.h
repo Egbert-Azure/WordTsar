@@ -207,7 +207,7 @@ private :
     void ImportNote(pugi::xml_node reference, const std::string &mark) ;
     bool ImportNoteReference(const std::vector<pugi::xml_node> &runs, size_t index, size_t &skip) ;
     std::string StripNoteLead(std::string text, bool consume) ;
-    std::string ExtractCellText(pugi::xml_node cellNode) ;
+    void InsertCellText(pugi::xml_node cellNode) ;
 
     int FindParagraphStyle(std::string &style) ;
     int FindCharacterStyle(std::string &style) ;
