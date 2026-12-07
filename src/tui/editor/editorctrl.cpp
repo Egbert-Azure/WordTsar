@@ -1326,12 +1326,16 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
 
         SetTitle(mFileName);
 
-        std::filesystem::path backupPath = filepath.parent_path() /
-            (filepath.stem().string() + "-bak.ws");
-        mBackupFileName = backupPath.string();
+        mBackupFileName = BackupNameFor(filepath.string());
+        std::string keptBackup = KeepNewerBackup(filepath.string());
 
         RecordRecentFile(filepath.string());
         NoteLoadedFile(filepath.string(), damaged);
+
+        if (keptBackup.empty() == false)
+        {
+            ShowMessage("Backup Kept", KeptBackupMessage(keptBackup));
+        }
 
         if (damaged == true)
         {
@@ -1583,9 +1587,7 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
 
         SetTitle(mFileName);
 
-        std::filesystem::path backupPath = filepath.parent_path() /
-            (filepath.stem().string() + "-bak.ws");
-        mBackupFileName = backupPath.string();
+        mBackupFileName = BackupNameFor(filepath.string());
 
         WriteBackup();
 
@@ -1660,9 +1662,9 @@ void cWSEditorCtrl::EmergencySaveFile(char *text)
 ///
 /// @brief
 /// Periodic auto-save. Writes the document to its -bak backup file in
-/// WordStar format when there are unsaved changes. Called from the host's
+/// WordStar format when it changed since the last save, load or backup. Called from the host's
 /// frame loop on the configured interval. Skips documents with no backup
-/// name (nothing loaded/saved yet) or no changes.
+/// name or no change since then.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::AutoSaveBackup(void)
@@ -1672,7 +1674,7 @@ void cWSEditorCtrl::AutoSaveBackup(void)
         return;
     }
 
-    if (!mDocument || mDocument->IsModified() == false)
+    if (BackupNeeded() == false)
     {
         return;
     }
@@ -1710,7 +1712,11 @@ bool cWSEditorCtrl::WriteBackup(void)
     backupWriter.SetSilent(true);
     bool success = backupWriter.SaveFile(target, mDocument->GetTextSize());
 
-    if (success == false)
+    if (success == true)
+    {
+        NoteBackupWritten();
+    }
+    else
     {
         SetStatusMessage("Backup save failed: " + target, false, 300, true);
     }

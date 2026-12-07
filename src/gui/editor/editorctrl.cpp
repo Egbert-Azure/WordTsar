@@ -3349,7 +3349,11 @@ bool cEditorCtrl::WriteBackup(void)
     backupWriter.SetSilent(true);
     bool success = backupWriter.SaveFile(target, mDocument->GetTextSize());
 
-    if (success == false && mWordTsar)
+    if (success == true)
+    {
+        NoteBackupWritten();
+    }
+    else if (mWordTsar)
     {
         mWordTsar->SetStatus(QString::fromStdString("Backup save failed: " + target), false, 0);
     }
@@ -3375,8 +3379,8 @@ void cEditorCtrl::OnAutoSaveTimer(void)
         return;
     }
 
-    // Only save if we have a filename and backup filename
-    if (mFileName.empty() || mBackupFileName.empty())
+    // Only save if we have a filename and backup filename and a change to back up
+    if (mFileName.empty() || mBackupFileName.empty() || (BackupNeeded() == false))
     {
         return;
     }
@@ -7027,12 +7031,17 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
         // Update window title with new filename
         SetTitle(mFileName);
 
-        // Compute backup filename -- always use .ws extension for backups
-        // regardless of original file format, to avoid issues with RTF/DOCX loading
-        mBackupFileName = (fi.path() + "/" + fi.completeBaseName() + "-bak.ws").toStdString();
+        // Backups are WordStar files named after the file's extension
+        mBackupFileName = BackupNameFor(filename);
+        std::string keptBackup = KeepNewerBackup(filename);
 
         RecordRecentFile(filename);
         NoteLoadedFile(filename, damaged);
+
+        if (keptBackup.empty() == false)
+        {
+            ShowMessage("Backup Kept", KeptBackupMessage(keptBackup));
+        }
 
         // Emit signal for file loaded (signal not yet implemented)
         // emit FileLoaded(qfilename);
@@ -7275,9 +7284,7 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
         // Update window title with new filename
         SetTitle(mFileName);
 
-        // Compute backup filename -- always .ws regardless of original format
-        QFileInfo fi(qfilename);
-        mBackupFileName = (fi.path() + "/" + fi.completeBaseName() + "-bak.ws").toStdString();
+        mBackupFileName = BackupNameFor(filename);
 
         // Create backup file in WordStar format
         WriteBackup();
@@ -7743,6 +7750,7 @@ bool cEditorCtrl::SaveAndClose(void)
         mFileName = "Unknown.ws";
         mFileSet = false;
         mNeedsWordStarName = false;
+        ResetBackupName();
         SetTitle(mFileName);
         GetLayout()->SetFilename(mFileName);
         GetLayout()->SetFileDir(mFileDir);

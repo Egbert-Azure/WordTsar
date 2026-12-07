@@ -363,6 +363,7 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                 mEditor->mFileName = "Unknown.ws" ;
                 mEditor->mFileSet = false ;
                 mEditor->mNeedsWordStarName = false ;
+                mEditor->ResetBackupName() ;
                 mEditor->SetTitle(mEditor->mFileName) ;
                 mEditor->GetLayout()->SetFilename(mEditor->mFileName) ;
                 mEditor->GetLayout()->SetFileDir(mEditor->mFileDir) ;

@@ -91,6 +91,8 @@
 #include <iterator>
 #include <limits>
 #include <random>
+#include <sys/stat.h>
+#include <ctime>
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -330,6 +332,7 @@ void cEditorBase::MarkDocumentSaved(void)
 
     CloseTypingGroup() ;
     mDocument->MarkSaved() ;
+    NoteBackupWritten() ;
 }
 
 
@@ -419,6 +422,7 @@ void cEditorBase::AbandonFile(void)
     mFileName = "Unknown.ws";
     mFileSet = false;
     mNeedsWordStarName = false;
+    ResetBackupName();
     SetTitle(mFileName);
 
     if (GetLayout())
@@ -1438,7 +1442,7 @@ void cEditorBase::NoteLoadedFile(const std::string& path, bool damaged)
 
     std::filesystem::path file = std::filesystem::absolute(path) ;
     mBackupProtected.push_back(file.string()) ;
-    std::filesystem::path backup = file.parent_path() / (file.stem().string() + "-bak.ws") ;
+    std::filesystem::path backup = BackupNameFor(file.string()) ;
     std::error_code ec ;
     if (std::filesystem::exists(backup, ec) == true)
     {
@@ -1487,6 +1491,163 @@ std::string cEditorBase::BackupTarget(void) const
         }
     }
     return mBackupFileName ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  path [in] file the backup is of
+///
+/// @return the backup file in the folder of path
+///
+/// @brief
+/// NAME-bak.ws for NAME.ws (.ws in any case) or NAME without an
+/// extension; NAME-EXT-bak.ws for any other extension, as in
+/// NAME-docx-bak.ws.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::BackupNameFor(const std::string& path)
+{
+    std::filesystem::path file(path) ;
+    std::string ext = file.extension().string() ;
+    std::string lower = ext ;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); }) ;
+
+    std::string name = file.stem().string() ;
+    if ((lower.empty() == false) && (lower != ".ws"))
+    {
+        name = name + "-" + ext.substr(1) ;
+    }
+    return (file.parent_path() / (name + "-bak.ws")).string() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  path [in] the file being opened; mBackupFileName is its backup
+///
+/// @return the backup's new name, empty when it was not renamed
+///
+/// @brief
+/// When the backup's modification time is later than path's and its bytes
+/// differ, renames it to NAME-bak-YYYYMMDD-HHMM.ws from the backup's own
+/// local modification time, with -2, -3 ... added when that name exists.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::KeepNewerBackup(const std::string& path)
+{
+    std::error_code ec ;
+    std::filesystem::path backup(mBackupFileName) ;
+    if ((std::filesystem::is_regular_file(backup, ec) == false) ||
+        (std::filesystem::is_regular_file(path, ec) == false))
+    {
+        return "" ;
+    }
+
+    auto fileTime = std::filesystem::last_write_time(path, ec) ;
+    if (ec)
+    {
+        return "" ;
+    }
+    auto backupTime = std::filesystem::last_write_time(backup, ec) ;
+    if (ec || (backupTime <= fileTime))
+    {
+        return "" ;
+    }
+
+    std::ifstream fileStream(path, std::ios::binary) ;
+    std::ifstream backupStream(backup, std::ios::binary) ;
+    std::string fileBytes((std::istreambuf_iterator<char>(fileStream)), std::istreambuf_iterator<char>()) ;
+    std::string backupBytes((std::istreambuf_iterator<char>(backupStream)), std::istreambuf_iterator<char>()) ;
+    if (fileBytes == backupBytes)
+    {
+        return "" ;
+    }
+
+    struct stat backupStat ;
+    if (stat(backup.c_str(), &backupStat) != 0)
+    {
+        return "" ;
+    }
+    struct tm local ;
+    localtime_r(&backupStat.st_mtime, &local) ;
+    char stamp[32] ;
+    strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M", &local) ;
+
+    std::string base = backup.stem().string() + "-" + stamp ;
+    std::filesystem::path kept = backup.parent_path() / (base + ".ws") ;
+    for (int number = 2; std::filesystem::exists(kept, ec) == true; number++)
+    {
+        kept = backup.parent_path() / (base + "-" + std::to_string(number) + ".ws") ;
+    }
+
+    std::filesystem::rename(backup, kept, ec) ;
+    if (ec)
+    {
+        return "" ;
+    }
+    return kept.string() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  kept [in] the name KeepNewerBackup() returned
+///
+/// @return the message naming the kept backup
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::KeptBackupMessage(const std::string& kept) const
+{
+    std::string backup = std::filesystem::path(mBackupFileName).filename().string() ;
+    std::string name = std::filesystem::path(kept).filename().string() ;
+    return backup + " was newer than " + mFileName + " and is kept as " + name + "." ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Sets mBackupFileName to the untitled document's backup in the temp
+/// folder.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::ResetBackupName(void)
+{
+    mBackupFileName = (std::filesystem::temp_directory_path() /
+        ("WordTsar-" + mBackupUuid + "-bak.ws")).string() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true when the document's change count differs from the one at
+///         the last save, load or backup
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::BackupNeeded(void) const
+{
+    return (mDocument != nullptr) && (mDocument->GetChangeCount() != mBackupChangeCount) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Records the document's change count as the one in the backup.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::NoteBackupWritten(void)
+{
+    if (mDocument != nullptr)
+    {
+        mBackupChangeCount = mDocument->GetChangeCount() ;
+    }
 }
 
 
@@ -1546,8 +1707,7 @@ void cEditorBase::ResetAfterFailedLoad(void)
     mFileName = "Unknown.ws" ;
     mFileSet = false ;
     mNeedsWordStarName = false ;
-    mBackupFileName = (std::filesystem::temp_directory_path() /
-        ("WordTsar-" + mBackupUuid + "-bak.ws")).string() ;
+    ResetBackupName() ;
     SetTitle(mFileName) ;
 
     if (GetLayout() != nullptr)

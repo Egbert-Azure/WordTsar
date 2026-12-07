@@ -55,6 +55,7 @@
 #include <cstring>
 #include <memory>
 #include <random>
+#include <regex>
 #include <stdexcept>
 #include <unistd.h>
 #include <sys/xattr.h>
@@ -13504,7 +13505,7 @@ TEST_CASE("GUI editor - SaveFile creates backup file on disk")
 }
 
 
-TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension")
+TEST_CASE("GUI editor - backup is a .ws file named after the source extension")
 {
     ensureQApplication();
     auto dir = MakeGUIBackupTestDir("extswap");
@@ -13521,7 +13522,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         CHECK(std::filesystem::exists(dir / "a-bak.ws"));
     }
 
-    SUBCASE("Source .ws7 gives <stem>-bak.ws")
+    SUBCASE("Source .ws7 gives <stem>-ws7-bak.ws")
     {
         auto source = dir / "b.ws7";
         cEditorCtrl editor;
@@ -13530,10 +13531,10 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         doc->SetPosition(0);
         doc->Insert("bbb\r");
         REQUIRE(editor.SaveFile(source.string()));
-        CHECK(std::filesystem::exists(dir / "b-bak.ws"));
+        CHECK(std::filesystem::exists(dir / "b-ws7-bak.ws"));
     }
 
-    SUBCASE("Source .ws4 gives <stem>-bak.ws")
+    SUBCASE("Source .ws4 gives <stem>-ws4-bak.ws")
     {
         auto source = dir / "c.ws4";
         cEditorCtrl editor;
@@ -13542,7 +13543,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         doc->SetPosition(0);
         doc->Insert("ccc\r");
         REQUIRE(editor.SaveFile(source.string()));
-        CHECK(std::filesystem::exists(dir / "c-bak.ws"));
+        CHECK(std::filesystem::exists(dir / "c-ws4-bak.ws"));
     }
 
     SUBCASE("An .rtf export writes no backup")
@@ -13557,7 +13558,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         CHECK_FALSE(std::filesystem::exists(dir / "d-bak.ws"));
     }
 
-    SUBCASE("Source .txt still produces a .ws backup")
+    SUBCASE("Source .txt gives <stem>-txt-bak.ws")
     {
         auto source = dir / "e.txt";
         cEditorCtrl editor;
@@ -13566,7 +13567,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         doc->SetPosition(0);
         doc->Insert("eee\r");
         REQUIRE(editor.SaveFile(source.string()));
-        CHECK(std::filesystem::exists(dir / "e-bak.ws"));
+        CHECK(std::filesystem::exists(dir / "e-txt-bak.ws"));
     }
 
     CleanupGUIBackupTestDir(dir);
@@ -14586,6 +14587,52 @@ TEST_CASE("GUI editor - Save As to .docx exports a copy and keeps the WordStar d
     cEditorCtrl reader;
     REQUIRE(reader.LoadFile(source.string()));
     CHECK(reader.GetDocument()->GetText().find("Added First") != std::string::npos);
+
+    CleanupGUIBackupTestDir(dir);
+}
+
+
+TEST_CASE("GUI editor - opening a file keeps a newer different backup and auto-save waits for an edit")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("keepnewer");
+    auto source = dir / "NAME.ws";
+    auto backup = dir / "NAME-bak.ws";
+    auto other = dir / "other.ws";
+
+    {
+        cEditorCtrl seed;
+        seed.GetDocument()->Insert("Saved text\r");
+        REQUIRE(seed.SaveFile(source.string()));
+    }
+    {
+        cEditorCtrl seed;
+        seed.GetDocument()->Insert("Newer text in the backup\r");
+        REQUIRE(seed.SaveFile(other.string()));
+    }
+    std::filesystem::remove(backup);
+    std::filesystem::copy_file(other, backup);
+    std::filesystem::last_write_time(backup, std::filesystem::last_write_time(source) + std::chrono::minutes(2));
+    auto backupBytes = ReadAllBytes(backup);
+
+    cEditorCtrl editor;
+    REQUIRE(editor.LoadFile(source.string()));
+
+    std::vector<std::filesystem::path> kept;
+    for (const auto& entry : std::filesystem::directory_iterator(dir))
+    {
+        std::string name = entry.path().filename().string();
+        if (std::regex_match(name, std::regex("NAME-bak-[0-9]{8}-[0-9]{4}\\.ws")))
+        {
+            kept.push_back(entry.path());
+        }
+    }
+    REQUIRE(kept.size() == 1);
+    CHECK(ReadAllBytes(kept[0]) == backupBytes);
+    CHECK_FALSE(std::filesystem::exists(backup));
+
+    CHECK(QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection));
+    CHECK_FALSE(std::filesystem::exists(backup));
 
     CleanupGUIBackupTestDir(dir);
 }
