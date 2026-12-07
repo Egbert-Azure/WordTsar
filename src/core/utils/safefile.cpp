@@ -37,6 +37,7 @@ namespace
 {
 
 std::atomic<long long> gFailAfter{-1};
+std::atomic<bool> gChmodFail{false};
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -194,16 +195,13 @@ bool Write(const std::string &path, const std::string &data,
 
     if ((error == 0) && exists)
     {
-        if (chmod(temp.c_str(), info.st_mode & 07777) != 0)
+        // Mode, ACL, extended attributes and Finder information; a volume
+        // that keeps none of them does not fail the write
+        if (gChmodFail.load() == false)
         {
-            error = errno;
+            chmod(temp.c_str(), info.st_mode & 07777);
         }
-        else
-        {
-            // ACL, extended attributes and Finder information; a volume
-            // that keeps none of them does not fail the write
-            copyfile(target.c_str(), temp.c_str(), nullptr, COPYFILE_METADATA);
-        }
+        copyfile(target.c_str(), temp.c_str(), nullptr, COPYFILE_METADATA);
     }
 
     if ((error == 0) && (rename(temp.c_str(), target.c_str()) != 0))
@@ -225,6 +223,13 @@ bool Write(const std::string &path, const std::string &data,
 void SetFailAfterForTest(long long bytes)
 {
     gFailAfter.store(bytes);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+void SetChmodFailForTest(bool fail)
+{
+    gChmodFail.store(fail);
 }
 
 }

@@ -48,10 +48,10 @@ namespace safefile
 /// link stays. An existing file that is not writable fails. Writes data to
 /// a new temporary file in the folder of the file, checking every write,
 /// fsync and the close, runs check, gives the temporary file the mode, ACL,
-/// extended attributes and Finder information of an existing file, and
-/// renames it over the file. A new file gets mode 0666 less the umask. On
-/// failure the temporary file is removed, the file is not changed and
-/// errno tells why.
+/// extended attributes and Finder information of an existing file where
+/// the volume keeps them, and renames it over the file. A new file gets
+/// mode 0666 less the umask. On failure the temporary file is removed, the
+/// file is not changed and errno tells why.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool Write(const std::string &path, const std::string &data,
@@ -68,6 +68,17 @@ bool Write(const std::string &path, const std::string &data,
 ///
 /////////////////////////////////////////////////////////////////////////////
 void SetFailAfterForTest(long long bytes);
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  fail [in] true leaves out the chmod of the temporary file, as a
+///                   volume that refuses it does
+///
+/// @brief
+/// Test hook. Applies to every following Write() until turned off.
+///
+/////////////////////////////////////////////////////////////////////////////
+void SetChmodFailForTest(bool fail);
 
 }
 

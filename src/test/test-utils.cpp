@@ -2,6 +2,14 @@
 
 #include "src/core/include/utils.h"
 #include "src/core/utils/config.h"
+#include "src/core/utils/safefile.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include <unistd.h>
 
 TEST_CASE("string_sprintf")
 {
@@ -405,4 +413,25 @@ TEST_CASE("UT-2f: cConfig ApplyTUIPalette")
     CHECK(config.mTuiScrollbarBackground.r == palettes[1].scrollbarBackground.r);
     CHECK(SameRGB(config.mTuiMenuHighlightAcceleratorForeground, palettes[1].menuHighlightAcceleratorForeground));
     CHECK(SameRGB(config.mTuiMenuHighlightAcceleratorBackground, palettes[1].menuHighlightAcceleratorBackground));
+}
+
+TEST_CASE("safefile::Write - a chmod that fails on the temporary file still writes the file")
+{
+    std::filesystem::path dir = std::filesystem::temp_directory_path() / ("wordtsar_chmod_fail_" + std::to_string(getpid()));
+    std::filesystem::create_directories(dir);
+    std::filesystem::path path = dir / "book.txt";
+    {
+        std::ofstream out(path, std::ios::binary);
+        out << "old";
+    }
+
+    safefile::SetChmodFailForTest(true);
+    bool written = safefile::Write(path.string(), "new");
+    safefile::SetChmodFailForTest(false);
+
+    CHECK(written);
+    std::ifstream in(path, std::ios::binary);
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(content == "new");
+    std::filesystem::remove_all(dir);
 }
