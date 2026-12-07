@@ -5520,6 +5520,43 @@ sTabStop cLayoutBase::GetNextTabStop(COORD_T currentPosition) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  para       [in]  paragraph number
+/// @param  pageOffset [out] page offset of the page the paragraph starts on
+///
+/// @return the tab stops in effect for para, positions from the page offset
+///
+/// @brief
+/// Replays the dot commands before para as layout does and reads the tab
+/// stops and page offset, then puts the layout state back. Needs a
+/// complete layout of the document.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::vector<sTabStop> cLayoutBase::GetParagraphTabs(PARAGRAPH_T para, COORD_T& pageOffset)
+{
+    cLayoutState saved = *mLayoutState;
+    PAGE_T savedPage = mCurrentPage;
+    PAGE_T savedLogicalPage = mLogicalPageNumber;
+
+    ApplyPreviousDotCommands(para);
+
+    PAGE_T page = 1;
+    const sParagraphLayout* layout = GetParagraphLayout(para);
+    if (layout != nullptr && !layout->lines.empty())
+    {
+        page = layout->lines[0].pagenumber;
+    }
+    pageOffset = (page % 2 == 0) ? mLayoutState->GetPageOffsetEven() : mLayoutState->GetPageOffsetOdd();
+    std::vector<sTabStop> tabs = mLayoutState->GetTabs();
+
+    *mLayoutState = saved;
+    mCurrentPage = savedPage;
+    mLogicalPageNumber = savedLogicalPage;
+    return tabs;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  segment [in] - Segment to split
 /// @param  splitPosition [in] - Paragraph-relative position where split occurs
 ///

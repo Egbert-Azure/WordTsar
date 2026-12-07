@@ -506,3 +506,34 @@ TEST_CASE("DOCX writer - the same header on every page stays one section")
     CHECK(document.select_nodes("//w:sectPr").size() == 1) ;
     CHECK(ExtractPart(path, "[Content_Types].xml").find("/word/header2.xml") == std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX writer - .tb right and decimal stops become paragraph tab stops")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".po 1.5i\r.lm 0.5i\r.tb >3i #4.5i\rItem") ;
+    sWSTab tab ;
+    tab.type = TAB_TAB ;
+    doc->InsertTab(tab) ;
+    doc->Insert("Name") ;
+    doc->InsertTab(tab) ;
+    doc->Insert("12.50\r") ;
+
+    std::string path = "/tmp/wordtsar_docxtest_tabstops.docx" ;
+    cDOCXFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+
+    pugi::xml_document parsed ;
+    REQUIRE(parsed.load_string(ExtractDocumentXml(path).c_str())) ;
+    pugi::xml_node para = parsed.select_node("//w:p[w:r/w:t='Item']").node() ;
+    REQUIRE(para) ;
+    CHECK(std::string(parsed.select_node("//w:body/w:sectPr/w:pgMar").node().attribute("w:left").value()) == "2160") ;
+
+    // print puts the stops 3i and 4.5i right of the page offset, the page margin in Word
+    pugi::xml_node tabs = para.child("w:pPr").child("w:tabs") ;
+    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "4320").attribute("w:val").value()) == "right") ;
+    CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "6480").attribute("w:val").value()) == "decimal") ;
+}

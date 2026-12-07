@@ -92,6 +92,7 @@
 #include <iomanip>
 #include <cstring>
 #include <algorithm>
+#include <cmath>
 
 #include "docxfile.h"
 
@@ -2375,6 +2376,18 @@ void cDOCXFile::SaveParagraph(pugi::xml_node &body, std::string &text)
 
     pugi::xml_node pPr = para.append_child("w:pPr") ;
 
+    if (!mWTabs.empty())
+    {
+        pugi::xml_node tabs = pPr.append_child("w:tabs") ;
+        for (const sDOCXTabStop &stop : mWTabs)
+        {
+            pugi::xml_node tab = tabs.append_child("w:tab") ;
+            tab.append_attribute("w:val") = stop.val.c_str() ;
+            tab.append_attribute("w:pos") = stop.pos.c_str() ;
+        }
+        mWTabs.clear() ;
+    }
+
     if (mWSpaceBefore != 0 || mWSpaceAfter != 0 || mWLineSpaceMult > 0.0 || mWLineHeight > 0.0)
     {
         pugi::xml_node spacing = pPr.append_child("w:spacing") ;
@@ -3199,6 +3212,11 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
         return lowtext.rfind(prefix, 0) == 0 ;
     } ;
 
+    if (startsWith(".tb") || startsWith(".rr"))
+    {
+        mWTabsSet = true ;
+    }
+
     if (startsWith(".pa"))
     {
         // a header, footer or page number change since the section began ends it here
@@ -3372,9 +3390,70 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
             mWLineSpaceMult = 0.0 ;
         }
     }
-    // Anything else (odd/even headers/footers, columns, tabs, indexing, page numbering,
+    // Anything else (odd/even headers/footers, columns, indexing, page numbering,
     // printer options, kerning, line numbering, ...) is intentionally not
     // translated in this first cut. Left out rather than guessed at.
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  para [in] the text paragraph about to be written
+///
+/// @return nothing
+///
+/// @brief
+/// After a .tb or .rr line, sets mWTabs to the tab stops layout uses for
+/// para. Layout measures the stops from the page offset of the paragraph's
+/// page, Word from the page margin mWPageOffset. Of stops at the same
+/// position the first is kept, the one layout finds.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::SaveParagraphTabs(PARAGRAPH_T para)
+{
+    mWTabs.clear() ;
+    if (!mWTabsSet || mEditor == nullptr || mEditor->GetLayout() == nullptr)
+    {
+        return ;
+    }
+    if (!mWLaidOut)
+    {
+        mEditor->LayoutWholeDocument() ;
+        mWLaidOut = true ;
+    }
+
+    COORD_T pageOffset = 0 ;
+    std::vector<sTabStop> stops = mEditor->GetLayout()->GetParagraphTabs(para, pageOffset) ;
+    std::vector<long> positions ;
+    for (const sTabStop &stop : stops)
+    {
+        long pos = std::lround(stop.position + pageOffset - mWPageOffset) ;
+        if (std::find(positions.begin(), positions.end(), pos) != positions.end())
+        {
+            continue ;
+        }
+        positions.push_back(pos) ;
+
+        sDOCXTabStop tab ;
+        tab.pos = std::to_string(pos) ;
+        switch (stop.type)
+        {
+            case TAB_RIGHT :
+            case TAB_RIGHT1 :
+                tab.val = "right" ;
+                break ;
+            case TAB_CENTER :
+                tab.val = "center" ;
+                break ;
+            case TAB_DECIMAL :
+                tab.val = "decimal" ;
+                break ;
+            default :
+                tab.val = "left" ;
+                break ;
+        }
+        mWTabs.push_back(tab) ;
+    }
 }
 
 
@@ -3429,6 +3508,7 @@ std::string cDOCXFile::BuildDocumentXml(void)
                 mWSectionPageNumbers = mWPageNumbers ;
                 mWSectionKey = SectionKey() ;
             }
+            SaveParagraphTabs(static_cast<PARAGRAPH_T>(loop)) ;
             SaveParagraph(body, text) ;
             mWAtPageTop = false ;
         }
@@ -3679,6 +3759,9 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
     mWHeaderFooterLines.reset() ;
     mWHeaderFooterText = false ;
     mWHeaderFooterParts.clear() ;
+    mWTabsSet = false ;
+    mWLaidOut = false ;
+    mWTabs.clear() ;
 
     std::string documentXml = BuildDocumentXml() ;
     bool footnotes = mWFootnoteCount > 0 ;

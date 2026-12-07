@@ -238,6 +238,7 @@ private :
 
     void SaveDotCommand(pugi::xml_node &body, std::string &text) ;
     void SaveParagraph(pugi::xml_node &body, std::string &text) ;
+    void SaveParagraphTabs(PARAGRAPH_T para) ;
     void FlushRun(pugi::xml_node &paragraph, std::string &buffer) ;
     void SaveNote(pugi::xml_node &paragraph) ;
     void SaveNoteProperties(pugi::xml_node &sectPr) ;
@@ -322,6 +323,10 @@ private :
     sSeqRGBColor mWColor ;
 
     POSITION_T mWCurrentPosition ;
+
+    bool mWTabsSet = false ;                    // a .tb or .rr line has been written
+    bool mWLaidOut = false ;                    // the layout was redone for the tab stops
+    std::vector<sDOCXTabStop> mWTabs ;          // stops of the next paragraph SaveParagraph() writes, pos from the page margin
 
     pugi::xml_document mWFootnotes ;    // word/footnotes.xml, empty if the document has no footnotes
     pugi::xml_document mWEndnotes ;     // word/endnotes.xml, empty if the document has no endnotes

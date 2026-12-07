@@ -20,6 +20,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: with .sb on, a line at the top of a page holding only a variable such as &%& or only a note marker counted as blank, so the next line printed over it. It now keeps its height (#121).
 - Fixed: a .tc or .ix line right before a line that moved to the next page with its footnote got the old page in the table of contents or index. It now gets the page where the next printed line lands. A .pa or a .cp that starts a new page after it still leaves it on its own page (#121).
 - Known: while a long footnote is still continuing, a new note can start on the page after its reference (#121).
+- Fixed: Save As Word dropped the .tb and ruler tab stops, so tables lost their columns in Word. Each paragraph now gets its left, right, centre and decimal stops at the places they print (#111).
 
 ## 0.19.1 (2026-11-27)
 

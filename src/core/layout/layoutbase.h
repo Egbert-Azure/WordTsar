@@ -397,6 +397,7 @@ public:
     // ----- Query Methods - Tab Stops -----
     const std::vector<sTabStop>& GetTabs(void) const;
     sTabStop GetNextTabStop(COORD_T currentPosition) const;
+    std::vector<sTabStop> GetParagraphTabs(PARAGRAPH_T para, COORD_T& pageOffset);
 
     // ----- Query Methods - Document Metrics -----
     COORD_T GetTotalDocumentHeight(void) const;
