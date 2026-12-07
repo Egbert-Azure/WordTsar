@@ -13545,7 +13545,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         CHECK(std::filesystem::exists(dir / "c-bak.ws"));
     }
 
-    SUBCASE("Source .rtf still produces a .ws backup")
+    SUBCASE("An .rtf export writes no backup")
     {
         auto source = dir / "d.rtf";
         cEditorCtrl editor;
@@ -13554,7 +13554,7 @@ TEST_CASE("GUI editor - backup uses .ws extension regardless of source extension
         doc->SetPosition(0);
         doc->Insert("ddd\r");
         REQUIRE(editor.SaveFile(source.string()));
-        CHECK(std::filesystem::exists(dir / "d-bak.ws"));
+        CHECK_FALSE(std::filesystem::exists(dir / "d-bak.ws"));
     }
 
     SUBCASE("Source .txt still produces a .ws backup")
@@ -14528,6 +14528,64 @@ TEST_CASE("GUI save and load paths use the undo save point")
         editor.Undo();
         CHECK(doc->IsModified() == false);
     }
+
+    CleanupGUIBackupTestDir(dir);
+}
+
+
+namespace
+{
+
+class cExportPromptEditor : public cEditorCtrl
+{
+public:
+    std::string PromptForSaveFile(void) override
+    {
+        return mSaveAsName;
+    }
+
+    void ShowMessage(const std::string& title, const std::string& message) override
+    {
+        UNUSED_ARGUMENT(title);
+        UNUSED_ARGUMENT(message);
+    }
+
+    std::string mSaveAsName;
+};
+
+}
+
+
+TEST_CASE("GUI editor - Save As to .docx exports a copy and keeps the WordStar document")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("exportcopy");
+    auto source = dir / "NAME.ws";
+    auto exported = dir / "NAME.docx";
+
+    {
+        cEditorCtrl seed;
+        seed.GetDocument()->Insert("First\r");
+        REQUIRE(seed.SaveFile(source.string()));
+    }
+
+    cExportPromptEditor editor;
+    REQUIRE(editor.LoadFile(source.string()));
+    cDocument* doc = editor.GetDocument();
+    doc->SetPosition(0);
+    doc->Insert("Added ");
+    REQUIRE(doc->IsModified());
+
+    editor.mSaveAsName = exported.string();
+    CHECK(editor.SaveAs());
+    CHECK(std::filesystem::exists(exported));
+    CHECK(editor.mFileName == "NAME.ws");
+    CHECK(doc->IsModified());
+
+    CHECK(editor.Save());
+    cEditorCtrl reader;
+    REQUIRE(reader.LoadFile(source.string()));
+    CHECK(reader.GetDocument()->GetText().find("Added First") != std::string::npos);
 
     CleanupGUIBackupTestDir(dir);
 }

@@ -7158,7 +7158,8 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
 /// Supports WordStar 7, RTF, Text formats for saving. An extension with no
 /// known format keeps the format of the last load or successful save with a
 /// WordStar or text extension: text for a document loaded or saved as text,
-/// otherwise WordStar 7. An RTF or DOCX save does not change it.
+/// otherwise WordStar 7. An RTF or DOCX save exports a copy: it leaves the
+/// format, file name, title, recent files and backup as they were.
 ///
 /// [REFACTORED from editorctrl.cpp::SaveFile()]
 ///
@@ -7244,6 +7245,16 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
             mDocument->SetTextTail("");
         }
 
+        // An export is a copy: name, folder, title, recent files and backup stay
+        if (isExport == true)
+        {
+            if (mWordTsar)
+            {
+                mWordTsar->SetStatus("Exported to " + QFileInfo(qfilename).fileName(), false, 0);
+            }
+            return true;
+        }
+
         // Show "File saved" on status bar
         if (mWordTsar)
         {
@@ -7254,14 +7265,12 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
         QFileInfo saveInfo(qfilename);
         mFileName = saveInfo.fileName().toStdString();
         mFileDir = saveInfo.path().toStdString();
+        mFileSet = true;
         mLayout->SetFilename(mFileName);
         mLayout->SetFileDir(mFileDir);
 
-        if (isExport == false)
-        {
-            RecordRecentFile(filename);
-            mNeedsWordStarName = false;
-        }
+        RecordRecentFile(filename);
+        mNeedsWordStarName = false;
 
         // Update window title with new filename
         SetTitle(mFileName);
@@ -7270,11 +7279,8 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
         QFileInfo fi(qfilename);
         mBackupFileName = (fi.path() + "/" + fi.completeBaseName() + "-bak.ws").toStdString();
 
-        // Create backup file in WordStar format (except for DOCX)
-        if (!qfilename.endsWith(".docx", Qt::CaseInsensitive))
-        {
-            WriteBackup();
-        }
+        // Create backup file in WordStar format
+        WriteBackup();
 
         // Sync reveal codes visibility to base member before saving per-file state
         if (mWordTsar != nullptr)
@@ -7656,8 +7662,9 @@ bool cEditorCtrl::Save(void)
 /// @return bool - true if file was saved, false if user cancelled or save failed
 ///
 /// @brief
-/// Prompt for a save filename, then save. Updates mFileName/mFileDir/mFileSet
-/// and the window title. Mirrors cWordStarInput::OnControlKChar case 't'.
+/// Prompt for a save filename, then save. SaveFile() updates the file name
+/// and title; an export to .rtf or .docx leaves the document as it was.
+/// Mirrors cWordStarInput::OnControlKChar case 't'.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cEditorCtrl::SaveAs(void)
@@ -7668,15 +7675,15 @@ bool cEditorCtrl::SaveAs(void)
         return false;
     }
 
-    std::filesystem::path filepath(filename);
-    mFileDir = filepath.parent_path().string();
-    mFileName = filepath.filename().string();
-    mFileSet = true;
-
     bool ok = SaveFile(filename);
     if (ok == false)
     {
         return false;
+    }
+
+    if (IsExportName(filename) == true)
+    {
+        return true;
     }
 
     if (GetDocument())
@@ -7723,7 +7730,8 @@ bool cEditorCtrl::SaveAndClose(void)
         }
         else
         {
-            ok = SaveAs();
+            // An export leaves the document to save
+            ok = SaveAs() && (PlainSaveNeeded() == false);
         }
     }
 
@@ -8060,18 +8068,15 @@ bool cEditorCtrl::CloseEvent(void)
                 {
                     return false;  // User cancelled Save As dialog
                 }
-                QFileInfo info(QString::fromStdString(saveFilename));
-                mFileDir = info.path().toStdString();
-                mFileName = info.fileName().toStdString();
-                mFileSet = true;
-                mLayout->SetFilename(mFileName);
-                mLayout->SetFileDir(mFileDir);
                 if (!SaveFile(saveFilename))
                 {
                     return false;  // Save failed, cancel close
                 }
+                if (IsExportName(saveFilename) == true)
+                {
+                    return false;  // An export leaves the document unsaved
+                }
                 MarkDocumentSaved();
-                SetTitle(mFileName);
             }
             return true;  // Saved successfully, allow close
         }
@@ -8221,7 +8226,7 @@ void cEditorCtrl::GenerateFromFile(bool index)
             if (CurrentSavePath().empty() == true)
             {
                 // A Word or RTF original is saved under a new name, which is the source
-                if (SaveAs() == false)
+                if ((SaveAs() == false) || (CurrentSavePath().empty() == true))
                 {
                     return;
                 }

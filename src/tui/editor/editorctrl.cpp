@@ -1466,8 +1466,8 @@ void cWSEditorCtrl::FileIOProgress(int percent)
 /// Save the document. Detects the format from the extension and delegates to
 /// the appropriate handler. An extension with no known format keeps the
 /// format of the last load or successful save: text for a document loaded or
-/// saved as text, otherwise WordStar 7. Also writes a WordStar backup (except
-/// DOCX).
+/// saved as text, otherwise WordStar 7. Also writes a WordStar backup. A
+/// save to .rtf or .docx exports a copy and leaves the document as it was.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWSEditorCtrl::SaveFile(const std::string& filename)
@@ -1559,20 +1559,24 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
             mDocument->SetTextTail("");
         }
 
+        // An export is a copy: name, folder, title, recent files and backup stay
+        if (isExport == true)
+        {
+            SetStatusMessage("Exported to " + filepath.filename().string(), false, 60);
+            return true;
+        }
+
         mFileName = filepath.filename().string();
         mFileDir = filepath.parent_path().string();
         if (silent == false)
         {
             mFileSet = true;
-            if (isExport == false)
-            {
-                mNeedsWordStarName = false;
-            }
+            mNeedsWordStarName = false;
         }
         mLayout->SetFilename(mFileName);
         mLayout->SetFileDir(mFileDir);
 
-        if (isExport == false && silent == false)
+        if (silent == false)
         {
             RecordRecentFile(filepath.string());
         }
@@ -1583,10 +1587,7 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
             (filepath.stem().string() + "-bak.ws");
         mBackupFileName = backupPath.string();
 
-        if (ext != ".docx")
-        {
-            WriteBackup();
-        }
+        WriteBackup();
 
         SaveFileState(filename);
     }
@@ -1868,11 +1869,12 @@ bool cWSEditorCtrl::CloseEvent(void)
         }
 
         bool saved = SaveFile(filename);
-        if (saved)
+        if (saved == false || IsExportName(filename) == true)
         {
-            MarkDocumentSaved();
+            return false;
         }
-        return saved;
+        MarkDocumentSaved();
+        return true;
     }
     else if (choice == 1)
     {

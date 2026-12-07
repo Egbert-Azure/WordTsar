@@ -425,16 +425,10 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                 std::string filename = mEditor->PromptForSaveFile() ;
                 if (!filename.empty())
                 {
-                    std::filesystem::path filepath(filename) ;
-                    mEditor->mFileDir = filepath.parent_path().string() ;
-                    mEditor->mFileName = filepath.filename().string() ;
-                    mEditor->mFileSet = true ;
-
                     bool ok = mEditor->SaveFile(filename) ;
-                    if (ok)
+                    if (ok && (cEditorBase::IsExportName(filename) == false))
                     {
                         mEditor->MarkDocumentSaved() ;
-                        mEditor->SetTitle(mEditor->mFileName) ;
                     }
                     else
                     {
@@ -467,16 +461,10 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
                         std::string filename = mEditor->PromptForSaveFile() ;
                         if (!filename.empty())
                         {
-                            std::filesystem::path filepath(filename) ;
-                            mEditor->mFileDir = filepath.parent_path().string() ;
-                            mEditor->mFileName = filepath.filename().string() ;
-                            mEditor->mFileSet = true ;
-
                             bool ok = mEditor->SaveFile(filename) ;
-                            if (ok)
+                            if (ok && (cEditorBase::IsExportName(filename) == false))
                             {
                                 mEditor->MarkDocumentSaved() ;
-                                mEditor->SetTitle(mEditor->mFileName) ;
                             }
                             else
                             {

@@ -1721,7 +1721,8 @@ bool cWordStarInput::OnControlKChar(char ch)
                 }
                 else
                 {
-                    retval = OnControlKChar('T') ;
+                    // An export leaves the document to save
+                    retval = OnControlKChar('T') && (mEditor->PlainSaveNeeded() == false) ;
                 }
             }
 
@@ -1805,15 +1806,14 @@ bool cWordStarInput::OnControlKChar(char ch)
                 std::string filename = mEditor->PromptForSaveFile();
                 if(!filename.empty())
                 {
-                    std::filesystem::path filepath(filename) ;
-                    mEditor->mFileDir = filepath.parent_path().string() ;
-                    mEditor->mFileName = filepath.filename().string() ;
-                    mEditor->mFileSet = true ;
-
                     bool ok = mEditor->SaveFile(filename) ;
                     if(ok == false)
                     {
                         retval = false ;
+                    }
+                    else if(cEditorBase::IsExportName(filename) == true)
+                    {
+                        retval = true ;
                     }
                     else
                     {

@@ -1244,7 +1244,8 @@ cEditorBase::eSaveChoice cEditorBase::AskSaveChanges(const std::string& /*name*/
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @return true when the document may be replaced: unmodified, Don't Save,
-///         or saved; false on Cancel, a cancelled Save As or a failed save
+///         or saved; false on Cancel, a cancelled Save As, a failed save
+///         or an export to .rtf or .docx
 ///
 /// @brief
 /// Asks AskSaveChanges() before a modified document is replaced. Save
@@ -1285,6 +1286,10 @@ bool cEditorBase::SaveBeforeReplace(void)
     }
 
     if (SaveFile(path) == false)
+    {
+        return false ;
+    }
+    if (IsExportName(path) == true)
     {
         return false ;
     }
@@ -1361,6 +1366,26 @@ std::string cEditorBase::CurrentSavePath(void) const
         return "" ;
     }
     return (std::filesystem::path(mFileDir) / mFileName).string() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  path [in] file a save writes
+///
+/// @return true when path ends in .rtf or .docx, in any case
+///
+/// @brief
+/// A save to such a name exports a copy: the document keeps its file
+/// name, folder, backup name and unsaved changes.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::IsExportName(const std::string& path)
+{
+    std::string ext = std::filesystem::path(path).extension().string() ;
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); }) ;
+    return (ext == ".rtf") || (ext == ".docx") ;
 }
 
 
