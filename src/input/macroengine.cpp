@@ -29,6 +29,7 @@
 #include "src/core/editor/editorbase.h"
 #include "src/core/layout/layoutbase.h"
 #include "src/core/utils/config.h"
+#include "src/core/utils/safefile.h"
 #include "src/input/defaultmacros.h"
 #include "src/input/moderninput.h"
 #include "src/input/wordtsarinput.h"
@@ -197,19 +198,8 @@ void ConvertFolder(const std::string& dir, std::vector<std::string>& failed)
             continue;
         }
 
-        bool written = false;
+        if (safefile::Write(target.string(), text) == false)
         {
-            std::ofstream out(target, std::ios::binary | std::ios::trunc);
-            if (out)
-            {
-                out.write(text.data(), static_cast<std::streamsize>(text.size()));
-                out.close();
-                written = !out.fail();
-            }
-        }
-        if (written == false)
-        {
-            std::filesystem::remove(target, ec);
             failed.push_back(name);
             continue;
         }
@@ -318,9 +308,8 @@ void cMacroStore::CreateDefaults(void) const
     for (size_t i = 0; i < kDefaultMacroCount; i++)
     {
         const sDefaultMacro& macro = kDefaultMacros[i];
-        std::ofstream out((std::filesystem::path(mConfigDir) / FileName(macro.name)).string(),
-                          std::ios::binary | std::ios::trunc);
-        out.write(macro.data, static_cast<std::streamsize>(macro.size));
+        safefile::Write((std::filesystem::path(mConfigDir) / FileName(macro.name)).string(),
+                        std::string(macro.data, macro.size));
     }
 }
 
@@ -455,13 +444,7 @@ bool cMacroStore::Save(const std::string& name, const std::string& source) const
         std::filesystem::create_directories(mConfigDir, ec);
     }
 
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    if (!out)
-    {
-        return false;
-    }
-    out.write(source.data(), static_cast<std::streamsize>(source.size()));
-    return out.good();
+    return safefile::Write(path, source);
 }
 
 
@@ -505,9 +488,17 @@ bool cMacroStore::Copy(const std::string& name, const std::string& newName) cons
     {
         return false;
     }
-    ec.clear();
-    std::filesystem::copy_file(source, target, std::filesystem::copy_options::overwrite_existing, ec);
-    return !ec;
+    std::ifstream in(source, std::ios::binary);
+    if (!in)
+    {
+        return false;
+    }
+    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in.bad())
+    {
+        return false;
+    }
+    return safefile::Write(target, data);
 }
 
 
