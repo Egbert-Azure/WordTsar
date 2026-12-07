@@ -1109,3 +1109,85 @@ TEST_CASE("TOC/Index generator - .tc and .ix after a .cp that starts a new page 
     CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, tocPath)) == "Before 1|Heading 2") ;
     CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, indexPath)) == "Heading, 2") ;
 }
+
+
+TEST_CASE("TOC/Index generator - a .tc before a line whose footnote does not fit gets the next page")
+{
+    ensureQApplication() ;
+    tocindextest::cScratchDir dir("tocfootnote") ;
+    REQUIRE(dir.IsValid()) ;
+
+    auto buildDoc = [](cEditorCtrl &editor, int fillers, bool withNote)
+    {
+        cDocument *doc = editor.GetDocument() ;
+        doc->Clear() ;
+        for (int loop = 1 ; loop <= fillers ; loop++)
+        {
+            doc->Insert("Line " + std::to_string(loop)) ;
+            doc->Insert(HARD_RETURN) ;
+        }
+        doc->Insert(".tc Note #") ;
+        doc->Insert(HARD_RETURN) ;
+        doc->Insert("Reference") ;
+        if (withNote)
+        {
+            cDocument content ;
+            REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), content)) ;
+            content.SetPosition(2) ;
+            content.Insert("A note.") ;
+            doc->InsertNote(NOTE_KIND_FOOTNOTE, content) ;
+        }
+        doc->Insert(HARD_RETURN) ;
+        doc->Insert("After") ;
+        doc->Insert(HARD_RETURN) ;
+    } ;
+    auto printLayout = [](cEditorCtrl &editor)
+    {
+        cLayoutBase *layout = editor.GetLayout() ;
+        layout->SetShowControl(SHOW_NONE) ;
+        layout->SetActiveParagraph(-1) ;
+        layout->SetMarkersVisible(false) ;
+        layout->SetPrintLayout(true) ;
+        editor.LayoutWholeDocument() ;
+    } ;
+
+    // lines that fit on page 1
+    cEditorCtrl probe ;
+    buildDoc(probe, 200, false) ;
+    printLayout(probe) ;
+    int capacity = 0 ;
+    for (PARAGRAPH_T para = 0 ; para < probe.GetDocument()->GetNumberofParagraphs() ; para++)
+    {
+        for (const sLineLayout &line : probe.GetLayout()->GetParagraphLayout(para)->lines)
+        {
+            if (line.isPrintable && line.pagenumber == 1)
+            {
+                capacity++ ;
+            }
+        }
+    }
+    REQUIRE(capacity > 5) ;
+
+    // the reference line fits on page 1, its footnote does not
+    cEditorCtrl print ;
+    buildDoc(print, capacity - 1, true) ;
+    printLayout(print) ;
+    const sParagraphLayout *lastFiller = print.GetLayout()->GetParagraphLayout(capacity - 2) ;
+    const sParagraphLayout *reference = print.GetLayout()->GetParagraphLayout(capacity) ;
+    REQUIRE(lastFiller != nullptr) ;
+    REQUIRE(reference != nullptr) ;
+    REQUIRE(lastFiller->lines.empty() == false) ;
+    REQUIRE(reference->lines.empty() == false) ;
+    REQUIRE(lastFiller->lines.back().pagenumber == 1) ;
+    REQUIRE(reference->lines.front().pagenumber == 2) ;
+
+    cEditorCtrl editor ;
+    buildDoc(editor, capacity - 1, true) ;
+    editor.GetLayout()->LayoutDocument(editor.GetDocument()) ;
+    std::vector<std::string> outputFiles ;
+    REQUIRE(cTOCIndexGenerator::GenerateTOC(&editor, dir.File("source.ws"), outputFiles)) ;
+    REQUIRE(outputFiles.size() == 1) ;
+
+    cEditorCtrl reader ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, outputFiles[0])) == "Note 2") ;
+}

@@ -303,6 +303,48 @@ sIndexEntry ParseIndexEntry(const tEntryText &raw)
 
 
 /////////////////////////////////////////////////////////////////////////////
+// Page of a .tc or .ix paragraph: the page of the next printed line after
+// it. A page break made by a dot command between them, such as .pa or a
+// breaking .cp, leaves the entry on its page before that break. Without a
+// printed line after it, the entry keeps its own page.
+/////////////////////////////////////////////////////////////////////////////
+PAGE_T EntryPage(cLayoutBase *layout, PARAGRAPH_T paragraph, PARAGRAPH_T count)
+{
+    const sParagraphLayout *own = layout->GetParagraphLayout(paragraph) ;
+    if (own == nullptr)
+    {
+        return 1 ;
+    }
+
+    PAGE_T page = own->endPage + (own->endNewPagePending ? 1 : 0) ;
+    for (PARAGRAPH_T next = paragraph + 1 ; next < count ; next++)
+    {
+        const sParagraphLayout *para = layout->GetParagraphLayout(next) ;
+        if (para == nullptr)
+        {
+            continue ;
+        }
+        if (para->isCommand || para->isComment)
+        {
+            if (para->endPage + (para->endNewPagePending ? 1 : 0) != page)
+            {
+                return page ;
+            }
+            continue ;
+        }
+        for (const sLineLayout &line : para->lines)
+        {
+            if (line.isPrintable)
+            {
+                return line.pagenumber ;
+            }
+        }
+    }
+    return own->endPage ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
 // Page of the line holding paragraph-relative grapheme index `index`.
 /////////////////////////////////////////////////////////////////////////////
 PAGE_T PageOfIndex(const sParagraphLayout *paraLayout, POSITION_T index)
@@ -599,8 +641,7 @@ bool cTOCIndexGenerator::GenerateTOC(cEditorBase *editor, const std::string &sou
             continue ;    // bare .tc/.tcN with no entry text -- nothing to add
         }
 
-        const sParagraphLayout *paraLayout = layout->GetParagraphLayout(loop) ;
-        PAGE_T page = (paraLayout != nullptr) ? paraLayout->endPage + (paraLayout->endNewPagePending ? 1 : 0) : 1 ;
+        PAGE_T page = EntryPage(layout, loop, count) ;
 
         // an entry starting with '.' is a dot command for the generated
         // file and is written unchanged
@@ -720,8 +761,7 @@ bool cTOCIndexGenerator::GenerateIndex(cEditorBase *editor, const std::string &s
 
         if (entry.crossref == false)
         {
-            const sParagraphLayout *paraLayout = layout->GetParagraphLayout(loop) ;
-            entry.page = (paraLayout != nullptr) ? paraLayout->endPage + (paraLayout->endNewPagePending ? 1 : 0) : 1 ;
+            entry.page = EntryPage(layout, loop, count) ;
         }
 
         entries.push_back(entry) ;

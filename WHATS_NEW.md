@@ -18,6 +18,8 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a save that failed partway, for example on a full disk, could destroy the file. Saves now write a new file next to it and replace the old one only when the new one is complete, so a failed save leaves the file as it was. A save into a folder that cannot be written fails with a message that names the folder and points to Save As (#126).
 - Fixed: in ws, a table of contents or index that could not be written, for example in a read-only folder, stayed in the editor under the book's name, and ^KS wrote it over the book. ws now generates without changing the open document and names the files it cannot write. As in WordStar 7, neither app opens a generated file; the status line names the files written. Neither app generates from a .TOC, .TO1 to .TO9 or .IDX file, so a generated file is never written over its own source (#127).
 - Fixed: with .sb on, a line at the top of a page holding only a variable such as &%& or only a note marker counted as blank, so the next line printed over it. It now keeps its height (#121).
+- Fixed: a .tc or .ix line right before a line that moved to the next page with its footnote got the old page in the table of contents or index. It now gets the page where the next printed line lands. A .pa or a .cp that starts a new page after it still leaves it on its own page (#121).
+- Known: while a long footnote is still continuing, a new note can start on the page after its reference (#121).
 
 ## 0.19.1 (2026-11-27)
 
