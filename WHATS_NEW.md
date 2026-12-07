@@ -2,16 +2,23 @@
 
 Release history for WordTsar, in reverse chronological order.
 
-## Next release
+## 0.20.0 (2026-12-07)
 
 **Additions**
 
+- Page Layout offers 6 x 9 in as a paper size.
 - .sb on suppresses blank lines at the top of a page, so the first text line starts at the top margin. It applies from that line on, until .sb off. The default is off, and .sb alone means on. It affects printing, PDF export and ws print. The screen does not change (#120).
 
 **Fixes**
 
+- Fixed: Generate Table of Contents and Generate Index gave page numbers that differed from the printed pages. They are now laid out like the PDF, with the paper size, footnote space and note fonts (#115).
+- Fixed: in an index, the comma and space after a bold page number were bold too (#116).
+- Fixed: .cp did not count the footnotes already on the page, so the page did not break when it should (#117).
+- Fixed: a .tc line after a .cp that started a new page got the old page in the table of contents (#118).
+- Fixed: printing put the page on the macOS default paper, such as a 6 x 9 in page in the middle of Letter. Print now uses paper of the page size (#119).
 - Fixed: inside an indented list, headers, footers, page numbers and footnotes moved in with the list. They now keep the margins of the document's first text line. Endnotes have not changed (#120).
 - Fixed: a footnote could start on the page after its reference. It now starts on the same page. If no line of the note fits under the reference line, that line moves to the next page with the note. A long note still continues on the following page, and while it does, a new note can still start after its reference page (#120).
+- Fixed: in Word export, LibreOffice rejected the file, .. and .ig comment lines showed as text, centred and right-aligned lines came out left-aligned, headers, footers and .lh line spacing were missing, and Word could offer to repair the file (#123).
 - Fixed: Save As to a .docx or .rtf name writes a copy. The document keeps its name, its unsaved changes and its backup, so ^KS still saves the WordStar file. A failed Save As leaves the name as it was (#124).
 - Fixed: a backup was written over by an older or unrelated document. Auto-save writes the backup only after a change. When NAME-bak.ws is newer than NAME.ws and differs from it, opening NAME.ws keeps it as NAME-bak-YYYYMMDD-HHMM.ws and says so. Files with other extensions get their own backup, such as NAME-docx-bak.ws, and a new untitled document no longer writes the previous file's backup (#125).
 - Fixed: running the test suite added the word "xyzzyplugh" to the macOS spelling dictionary. The test now removes it, also a copy left by earlier runs (#128).
