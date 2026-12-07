@@ -713,8 +713,18 @@ TEST_CASE("SC-1d: cSpellChecker suggestions for misspelled word")
     CHECK(foundHello == true);
 }
 
-TEST_CASE("SC-1e: cSpellChecker AddWord" * doctest::may_fail())
+extern "C" void macRemoveWord(const char *word);
+
+TEST_CASE("SC-1e: cSpellChecker AddWord")
 {
+    // The word goes into the user's personal dictionary: remove a copy left
+    // by an earlier run first, and remove it again when the test ends
+    struct sUnlearn
+    {
+        sUnlearn() { macRemoveWord("xyzzyplugh"); }
+        ~sUnlearn() { macRemoveWord("xyzzyplugh"); }
+    } unlearn;
+
     cSpellChecker checker;
 
     // "xyzzyplugh" is not a real word

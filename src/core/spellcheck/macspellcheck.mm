@@ -166,4 +166,30 @@ bool macAddWord(const char *word)
 }
 
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  word [in] UTF-8 encoded word to remove
+///
+/// @return nothing
+///
+/// @brief
+/// Removes a word that macAddWord() added from the user's personal
+/// dictionary (NSSpellChecker unlearnWord:). No effect for a word that
+/// was not learned.
+///
+/////////////////////////////////////////////////////////////////////////////
+void macRemoveWord(const char *word)
+{
+    @autoreleasepool
+    {
+        NSString *nsWord = [NSString stringWithUTF8String:word];
+        NSSpellChecker *checker = [NSSpellChecker sharedSpellChecker];
+        if ([checker hasLearnedWord:nsWord])
+        {
+            [checker unlearnWord:nsWord];
+        }
+    }
+}
+
+
 } // extern "C"
