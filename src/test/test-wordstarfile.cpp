@@ -41,6 +41,7 @@
 #include "src/core/include/config.h"
 #include "src/core/document/document.h"
 #include "src/core/layout/layoutbase.h"
+#include "src/core/utils/safefile.h"
 #include "src/files/docxfile.h"
 #include "src/files/rtf/write/rtfwriter.h"
 #include "src/files/wordstar/wordstarfile.h"
@@ -544,6 +545,34 @@ TEST_CASE("cWordstarFile::SaveFile - returns false when the file cannot be writt
             CHECK_FALSE(file.SaveFile("/dev/full", size));
         }
     }
+}
+
+
+TEST_CASE("cWordstarFile::SaveFile - a save that fails partway leaves the file as it was")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    editor.GetDocument()->Insert(std::string(2000, 'x') + "\r");
+    cWordstarFile file(&editor);
+
+    std::filesystem::path dir = UniqueTempDir("wordtsar_failed_save");
+    std::filesystem::path path = dir / "book.ws";
+    std::string old = WordStar7File("Old text\r\n");
+    WriteFileBytes(path, old);
+
+    safefile::SetFailAfterForTest(300);
+    bool saved = file.SaveFile(path.string(), editor.GetDocument()->GetTextSize());
+    safefile::SetFailAfterForTest(-1);
+
+    CHECK_FALSE(saved);
+    CHECK(ReadFileBytes(path) == old);
+    std::vector<std::string> names;
+    for (const auto &entry : std::filesystem::directory_iterator(dir))
+    {
+        names.push_back(entry.path().filename().string());
+    }
+    CHECK(names == std::vector<std::string>{"book.ws"});
+    std::filesystem::remove_all(dir);
 }
 
 

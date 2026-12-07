@@ -94,6 +94,7 @@
 #include "src/core/codepage/cp850.h"
 #include "src/core/codepage/cp1252.h"
 #include "src/core/include/utils.h"
+#include "src/core/utils/safefile.h"
 #include "unicodelib_encodings.h"
 
 // a WordStar binding space (0x0F) is a U+00A0 non-breaking space in the document
@@ -1272,13 +1273,12 @@ bool cWordstarFile::ConfirmCodePage(const std::string &text)
 /// @brief
 /// Writes positions start..end as a WordStar 7 file: the header, the
 /// sequences EncodeRange() gives, then 0x1A up to the next multiple of 128
-/// bytes. The header's style offset is the size of the file.
+/// bytes. The header's style offset is the size of the file. Writes
+/// through safefile::Write().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWordstarFile::SaveRange(std::string filename, POSITION_T start, POSITION_T end)
 {
-    bool retval = false ;
-
     if(ConfirmCodePage(start, end) == false)
     {
         return false ;
@@ -1311,22 +1311,14 @@ bool cWordstarFile::SaveRange(std::string filename, POSITION_T start, POSITION_T
     sprintf(header.driver, "LASERJET") ;
     header.styles = stylecounter ;
 
-    mFile = fopen(filename.c_str(), "wb") ;
-    if(mFile)
-    {
-        fwrite(&intro, sizeof(sSeqIntro), 1, mFile) ;
-        fwrite(&header, sizeof(sWSHeader), 1, mFile) ;
-        fwrite(&close, sizeof(sSeqClose), 1, mFile) ;
-        fwrite(body.data(), 1, body.size(), mFile) ;
+    std::string bytes ;
+    bytes.reserve(sizeof(sSeqIntro) + sizeof(sWSHeader) + sizeof(sSeqClose) + body.size()) ;
+    bytes.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
+    bytes.append(reinterpret_cast<const char *>(&header), sizeof(sWSHeader)) ;
+    bytes.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
+    bytes += body ;
 
-        // success only when every write and the final flush succeeded
-        retval = (ferror(mFile) == 0) ;
-        if(fclose(mFile) != 0)
-        {
-            retval = false ;
-        }
-    }
-    return retval ;
+    return safefile::Write(filename, bytes) ;
 }
 
 

@@ -15,6 +15,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: Save As to a .docx or .rtf name writes a copy. The document keeps its name, its unsaved changes and its backup, so ^KS still saves the WordStar file. A failed Save As leaves the name as it was (#124).
 - Fixed: a backup was written over by an older or unrelated document. Auto-save writes the backup only after a change. When NAME-bak.ws is newer than NAME.ws and differs from it, opening NAME.ws keeps it as NAME-bak-YYYYMMDD-HHMM.ws and says so. Files with other extensions get their own backup, such as NAME-docx-bak.ws, and a new untitled document no longer writes the previous file's backup (#125).
 - Fixed: running the test suite added the word "xyzzyplugh" to the macOS spelling dictionary. The test now removes it, also a copy left by earlier runs (#128).
+- Fixed: a save that failed partway, for example on a full disk, could destroy the file. Saves now write a new file next to it and replace the old one only when the new one is complete, so a failed save leaves the file as it was (#126).
 
 ## 0.19.1 (2026-11-27)
 
