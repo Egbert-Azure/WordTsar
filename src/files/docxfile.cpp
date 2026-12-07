@@ -100,6 +100,7 @@
 #include "src/core/editor/editorbase.h"
 #include "src/core/layout/layoutbase.h"
 #include "src/core/layout/dotcommandparser.h"
+#include "src/core/utils/safefile.h"
 #include "src/files/wordstar/wordstarfile.h"
 
 #include "zip.h"
@@ -3616,8 +3617,9 @@ std::string cDOCXFile::BuildAppXml(void)
 /// Writes the document as a DOCX (OOXML) package: builds word/document.xml
 /// from the document model, then zips it up with the fixed boilerplate
 /// parts (content types, relationships, a minimal style sheet, core/app
-/// properties) using the same kuba--/zip library cDOCXFile::LoadFile()
-/// already reads DOCX files with, in write mode.
+/// properties) in memory with miniz, and writes the package through
+/// safefile::Write(). The temporary file must open as a zip archive with
+/// exactly these parts (DocxHasParts) before it replaces the file.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cDOCXFile::WriteDocx(const std::string &filename)
@@ -3709,7 +3711,7 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
 
     mz_zip_archive zip ;
     mz_zip_zero_struct(&zip) ;
-    if (mz_zip_writer_init_file(&zip, filename.c_str(), 0) == MZ_FALSE)
+    if (mz_zip_writer_init_heap(&zip, 0, 0) == MZ_FALSE)
     {
         return false ;
     }
@@ -3725,16 +3727,33 @@ bool cDOCXFile::WriteDocx(const std::string &filename)
         }
     }
 
+    void *buffer = nullptr ;
+    size_t size = 0 ;
     if (ok)
     {
-        ok = mz_zip_writer_finalize_archive(&zip) == MZ_TRUE ;
+        ok = mz_zip_writer_finalize_heap_archive(&zip, &buffer, &size) == MZ_TRUE ;
     }
     if (mz_zip_writer_end(&zip) == MZ_FALSE)
     {
         ok = false ;
     }
 
-    return ok && DocxHasParts(filename, parts) ;
+    std::string bytes ;
+    if (ok && (buffer != nullptr))
+    {
+        bytes.assign(static_cast<const char *>(buffer), size) ;
+    }
+    mz_free(buffer) ;
+    if (ok == false)
+    {
+        return false ;
+    }
+
+    // the read-back check runs on the temporary file before it replaces the target
+    return safefile::Write(filename, bytes, [&](const std::string &tempPath)
+    {
+        return DocxHasParts(tempPath, parts) ;
+    }) ;
 }
 
 
