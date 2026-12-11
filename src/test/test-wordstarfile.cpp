@@ -2377,11 +2377,12 @@ TEST_CASE("cWordstarFile - ESC FS FS loads as one right angle glyph")
 }
 
 
-TEST_CASE("cWordstarFile - ESC x FS with x below 0x20 under CP1252 keeps the raw byte")
+TEST_CASE("cWordstarFile - ESC x FS with x below 0x20 under CP1252 loads as the CP437 glyph")
 {
     ensureQApplication();
     cEditorCtrl editor;
     cDocument *doc = editor.GetDocument();
+    cCodePage437 cp437;
     editor.SetCodePage(CP1252);
 
     for (unsigned char code : ControlBytes())
@@ -2389,17 +2390,10 @@ TEST_CASE("cWordstarFile - ESC x FS with x below 0x20 under CP1252 keeps the raw
         CAPTURE(static_cast<int>(code));
         EditorRoundTrip(editor, WordStar7File("a" + ExtChar(code) + "b\x0D\x0A"));
 
-        // 0x01 is dropped, 0x0D ends the paragraph, every other byte is a marker
-        std::string expected("a\x7F" "b\x0D");
-        if (code == 0x01)
-        {
-            expected = "ab\x0D";
-        }
-        else if (code == 0x0D)
-        {
-            expected = "a\x0D";
-        }
-        CHECK(Hex(doc->GetParagraphText(0), 0, 8) == Hex(expected));
+        std::string expected = "a" + Utf8(cp437.controlGlyph(code)) + "b\x0D";
+        std::string text = doc->GetParagraphText(0);
+        CHECK(Hex(text, 0, expected.size()) == Hex(expected));
+        CHECK(HasControlByte(text) == false);
     }
 }
 

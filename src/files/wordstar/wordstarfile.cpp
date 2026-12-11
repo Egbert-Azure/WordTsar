@@ -2607,8 +2607,13 @@ void cWordstarFile::InsertExtendedChar(unsigned char c)
 
         case CP1252 :
         {
-            cCodePageWin1252 cp ;
-            unsigned long chutf8 = cp.toUTF8(c) ;
+            cCodePage437 glyphs ;
+            unsigned long chutf8 = glyphs.controlGlyph(c) ;     // bytes 1-31 and 127 are the CP437 glyphs
+            if(chutf8 == UINT32_MAX)
+            {
+                cCodePageWin1252 cp ;
+                chutf8 = cp.toUTF8(c) ;
+            }
             if(chutf8 != UINT32_MAX)
             {
                 mDocument->Insert(chutf8) ;
