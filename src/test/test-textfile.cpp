@@ -703,6 +703,11 @@ TEST_CASE("cTextFile::LoadFile - German text in Windows-1252 CP437 and CP850 and
     const std::string cheese = "K\xC3\x84SE\n";
     CHECK(LoadedText(GermanBytes(cheese, win1252)) == cheese);
 
+    const std::string anger = "\xC3\x84rger \xC3\xBC" "ber \xC3\x96l.\n";
+    CHECK(LoadedText(GermanBytes(anger, win1252)) == anger);
+    CHECK(LoadedText(GermanBytes(anger, dos)) == anger);                            // CP437
+    CHECK(LoadedText(GermanBytes(anger, dos)) == anger);                            // CP850
+
     // ┌──────┬────┐ │ Name │ Nr │ ├──────┼────┤ │ Bob  │ 12 │ └──────┴────┘
     const std::string box437 =
         "\xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC2\xC4\xC4\xC4\xC4\xBF\n"

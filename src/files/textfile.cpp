@@ -497,8 +497,9 @@ bool cTextFile::IsBinaryFile(const std::vector<unsigned char>& buffer, size_t le
 ///
 /// @brief
 /// Guess the legacy code page when UTF-8 validation fails. A high byte
-/// between two ASCII letters is one vote for each of Windows-1252, CP437
-/// and CP850 that decodes it as a letter; most votes wins. Without votes
+/// with an ASCII letter before or after it is one vote for each of
+/// Windows-1252, CP437 and CP850 that decodes it as a cased letter
+/// (Unicode Lu or Ll); most votes wins. Without votes
 /// the box-drawing rule decides: bytes 0x81, 0x8D, 0x8F, 0x90 (undefined
 /// in CP1252) or box-drawing bytes (0xB0-0xCF) over a quarter of the high
 /// bytes mean DOS; within DOS, more 0xE0-0xEF bytes (Greek/math in CP437)
@@ -576,8 +577,8 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
         }
     }
 
-    // Letter votes: a high byte between two ASCII letters is one vote for
-    // each code page that decodes it as a letter
+    // Letter votes: a high byte next to an ASCII letter is one vote for
+    // each code page that decodes it as a cased letter (Lu or Ll)
     cCodePageWin1252 cp1252;
     cCodePage437 cp437;
     cCodePage850 cp850;
@@ -589,12 +590,19 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
     };
     auto letter = [](unsigned long codepoint)
     {
-        return codepoint != UINT32_MAX && unicode::is_letter(static_cast<char32_t>(codepoint));
+        if (codepoint == UINT32_MAX)
+        {
+            return false;
+        }
+        unicode::GeneralCategory category = unicode::general_category(static_cast<char32_t>(codepoint));
+        return category == unicode::GeneralCategory::Lu || category == unicode::GeneralCategory::Ll;
     };
-    for (size_t i = 1; i + 1 < length; i++)
+    for (size_t i = 0; i < length; i++)
     {
         unsigned char byte = buffer[i];
-        if (byte >= 0x80 && asciiLetter(buffer[i - 1]) && asciiLetter(buffer[i + 1]))
+        bool letterBefore = (i > 0) && asciiLetter(buffer[i - 1]);
+        bool letterAfter = (i + 1 < length) && asciiLetter(buffer[i + 1]);
+        if (byte >= 0x80 && (letterBefore || letterAfter))
         {
             votes[0] += letter(cp1252.toUTF8(byte)) ? 1 : 0;
             votes[1] += letter(cp437.toUTF8(byte)) ? 1 : 0;
