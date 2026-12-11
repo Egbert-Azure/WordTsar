@@ -295,6 +295,7 @@ void cLayout::InitializeSegment(sSegmentLayout& seg, PARAGRAPH_T paragraph,
     seg.segmentheight = lineHeight;
     seg.isSubscript = mLayoutState->IsSubscriptActive();
     seg.isSuperscript = mLayoutState->IsSuperscriptActive();
+    seg.isStrikethrough = mLayoutState->IsStrikethroughActive();
     seg.textcolor = mLayoutState->GetCurrentColor();
     seg.backcolor.alpha = 0;
     seg.isBlock = false;
@@ -330,7 +331,7 @@ void cLayout::ApplyFormattingControlCode(eModifiers controlType, POSITION_T docu
     }
     else if (controlType == STYLE_STRIKETHROUGH)
     {
-        // Strikethrough doesn't affect font metrics, just visual rendering
+        mLayoutState->SetStrikethroughActive(!mLayoutState->IsStrikethroughActive());
     }
     else if (controlType == STYLE_SUBSCRIPT)
     {
@@ -400,6 +401,7 @@ sSegmentLayout cLayout::CreateTabSegment(PARAGRAPH_T paragraph, POSITION_T start
     tabSegment.segmentheight = lineHeight;
     tabSegment.isSubscript = mLayoutState->IsSubscriptActive();
     tabSegment.isSuperscript = mLayoutState->IsSuperscriptActive();
+    tabSegment.isStrikethrough = mLayoutState->IsStrikethroughActive();
     tabSegment.textcolor = mLayoutState->GetCurrentColor();
     tabSegment.backcolor.alpha = 0;
     tabSegment.isBlock = false;

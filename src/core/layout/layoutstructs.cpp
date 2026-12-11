@@ -264,7 +264,8 @@ bool sSegmentLayout::IsEqualTo(const sSegmentLayout& other) const
         return false;
     }
 
-    if (isSubscript != other.isSubscript || isSuperscript != other.isSuperscript)
+    if (isSubscript != other.isSubscript || isSuperscript != other.isSuperscript ||
+        isStrikethrough != other.isStrikethrough)
     {
         return false;
     }

@@ -287,6 +287,7 @@ struct sSegmentLayout
     bool isBlock;                           // In marked block
     bool isSubscript;                       // Subscripted
     bool isSuperscript;                     // Superscripted
+    bool isStrikethrough;                   // Struck through (^PX)
     COORD_T segmentheight;                  // Segment height in twips
 
     // Control code tracking (for visual display - Phase 3.5)
@@ -322,7 +323,7 @@ struct sSegmentLayout
     // Constructor
     sSegmentLayout() : paragraph(0), startPosition(0), length(0),
                         isBlock(false),
-                        isSubscript(false), isSuperscript(false), segmentheight(0),
+                        isSubscript(false), isSuperscript(false), isStrikethrough(false), segmentheight(0),
                         hasControlCodes(false),
                         totalWidth(0),
                         autoHyphen(false),

@@ -5665,6 +5665,7 @@ std::pair<sSegmentLayout, sSegmentLayout> cLayoutBase::SplitSegmentAtPosition(co
     segment1.isBlock = segment.isBlock;
     segment1.isSubscript = segment.isSubscript;
     segment1.isSuperscript = segment.isSuperscript;
+    segment1.isStrikethrough = segment.isStrikethrough;
     segment1.segmentheight = segment.segmentheight;
     segment1.hasControlCodes = segment.hasControlCodes;
 
@@ -5713,6 +5714,7 @@ std::pair<sSegmentLayout, sSegmentLayout> cLayoutBase::SplitSegmentAtPosition(co
     segment2.isBlock = segment.isBlock;
     segment2.isSubscript = segment.isSubscript;
     segment2.isSuperscript = segment.isSuperscript;
+    segment2.isStrikethrough = segment.isStrikethrough;
     segment2.segmentheight = segment.segmentheight;
     segment2.hasControlCodes = segment.hasControlCodes;
 

@@ -2755,8 +2755,9 @@ void cEditorCtrl::DrawSegment(QPainter& painter, const sLineLayout& line, size_t
         font = FontUtils::FontFromDescriptor(segment.font);
     }
 
-    // Apply screen scaling only
+    // Apply screen scaling only; strikethrough is a segment flag
     font.setPointSizeF(font.pointSizeF() * FONTSCALE);
+    font.setStrikeOut(segment.isStrikethrough);
     painter.setFont(font);
 
     // Set text color: fgOverride (dot command/comment overlay) takes priority,
@@ -3137,6 +3138,7 @@ void cEditorCtrl::DrawHeaderFooterLine(QPainter& painter, const sHeaderFooterLin
         font = FontUtils::FontFromDescriptor(segment.font);
     }
     font.setPointSizeF(font.pointSizeF() * FONTSCALE);
+    font.setStrikeOut(segment.isStrikethrough);
     painter.setFont(font);
 
     QFontMetricsF metrics(font);

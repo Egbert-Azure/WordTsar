@@ -893,6 +893,30 @@ TEST_CASE("Step 3: BuildParagraphSegments() - Formatting flags")
     }
 }
 
+TEST_CASE("GUI layout - ^PX text is a strikethrough segment")
+{
+    ensureQApplication();
+
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+    layout.SetShowControl(SHOW_NONE);
+
+    // "A" ^X "B" ^X "C\r"
+    doc.Insert("A");
+    doc.BeginStrikeThrough();
+    doc.Insert("B");
+    doc.EndStrikeThrough();
+    doc.Insert("C\r");
+
+    std::vector<sSegmentLayout> segments = layout.BuildParagraphSegments(0);
+
+    REQUIRE(segments.size() == 3);
+    CHECK(segments[0].isStrikethrough == false);
+    CHECK(segments[1].isStrikethrough == true);
+    CHECK(segments[2].isStrikethrough == false);
+}
+
 TEST_CASE("Step 3: BuildParagraphSegments() - Control code visibility")
 {
     ensureQApplication();
