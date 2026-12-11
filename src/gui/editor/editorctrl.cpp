@@ -7715,7 +7715,8 @@ bool cEditorCtrl::SaveAs(void)
 /////////////////////////////////////////////////////////////////////////////
 bool cEditorCtrl::SaveAndClose(void)
 {
-    bool ok = false;
+    // a document with no unsaved changes closes without a save
+    bool ok = true;
 
     if (GetDocument() && PlainSaveNeeded())
     {

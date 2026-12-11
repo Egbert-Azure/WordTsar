@@ -18985,3 +18985,23 @@ TEST_CASE("Main window - opening another file with unsaved changes and Cancel ke
 
     CHECK(fingerprint() == realBefore);
 }
+
+
+TEST_CASE("GUI editor - Save and Close closes a document with no changes")
+{
+    ensureQApplication();
+
+    std::filesystem::path dir = NewTempDir();
+    WriteFileBytes(dir / "plain.txt", "one\n");
+
+    cEditorCtrl editor;
+    REQUIRE(editor.LoadFile((dir / "plain.txt").string()));
+    REQUIRE(editor.PlainSaveNeeded() == false);
+
+    CHECK(editor.SaveAndClose());
+    CHECK(editor.mFileName == "Unknown.ws");
+    CHECK(editor.GetDocument()->GetTextSize() == cDocument().GetTextSize());
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
