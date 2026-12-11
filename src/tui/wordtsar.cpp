@@ -3535,7 +3535,8 @@ void cWSWordTsar::DrawRuler(cScreen& screen, int row)
         screen.PutCell(row, offset + rulerCols - 1, "\xe2\x94\xa4", style);
     }
 
-    // Caret indicator (inverted), hidden on dot/comment lines.
+    // Caret column inverted, with the marker drawn there; hidden on
+    // dot/comment lines.
     cDocument* doc = Active()->GetDocument();
     if (doc != nullptr)
     {
@@ -3555,7 +3556,13 @@ void cWSWordTsar::DrawRuler(cScreen& screen, int row)
                 {
                     sStyle inv = style;
                     inv.attrs = inv.attrs | wordstartui::CELL_ATTR_INVERSE;
-                    screen.PutCell(row, offset + caretCol, "\xe2\x94\x80", inv);
+                    std::string glyph = "\xe2\x94\x80";
+                    const wordstartui::sCell* cell = screen.GetCell(row, offset + caretCol);
+                    if ((cell != nullptr) && (cell->textUtf8.empty() == false))
+                    {
+                        glyph = cell->textUtf8;
+                    }
+                    screen.PutCell(row, offset + caretCol, glyph, inv);
                 }
             }
         }

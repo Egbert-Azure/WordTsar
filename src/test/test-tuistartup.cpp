@@ -1452,3 +1452,51 @@ TEST_CASE("TUI startup - the Preferences margins and page offset and landscape r
     CHECK(layout->GetPaperWidth() > layout->GetPaperHeight());
     CHECK(layout->GetParagraphLayout(0)->lines.front().pagey == doctest::Approx(2880));
 }
+
+
+TEST_CASE("TUI ruler - the caret column keeps the margin marker under it")
+{
+    cConfig config;
+    config.mTuiShowStartupScreen = false;
+    config.mTuiShowRuler = true;
+    cWSWordTsar app;
+    app.TestApplyConfig(config);
+    app.TestEnterEditor();
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    editor->GetDocument()->Insert("Text\r");
+    editor->LayoutDocument(true);
+    editor->GetDocument()->SetPosition(0);
+
+    wordstartui::cScreen screen;
+    screen.Resize(25, 80);
+    app.TestDraw(screen);
+
+    // the ruler row ends in the right margin marker
+    int rulerRow = -1;
+    for (int row = 0; row < screen.GetRows() && rulerRow < 0; ++row)
+    {
+        for (int col = 0; col < screen.GetCols(); ++col)
+        {
+            const wordstartui::sCell* cell = screen.GetCell(row, col);
+            if (cell != nullptr && cell->textUtf8 == "\xe2\x94\xa4")
+            {
+                rulerRow = row;
+                break;
+            }
+        }
+    }
+    REQUIRE(rulerRow >= 0);
+
+    // the inverted caret column shows the left margin marker
+    std::string caretGlyph;
+    for (int col = 0; col < screen.GetCols(); ++col)
+    {
+        const wordstartui::sCell* cell = screen.GetCell(rulerRow, col);
+        if (cell != nullptr && (cell->style.attrs & wordstartui::CELL_ATTR_INVERSE) != 0)
+        {
+            caretGlyph = cell->textUtf8;
+            break;
+        }
+    }
+    CHECK(caretGlyph == "\xe2\x94\x9c");
+}
