@@ -72,6 +72,7 @@
 
 // Print preview (PDF via Quartz/Core Text, backend-neutral)
 #include "src/tui/print/tuiprintout.h"
+#include "src/tui/editor/posix/runprogram.h"
 
 // Input handlers (Strategy Pattern)
 #include "src/input/macroengine.h"
@@ -3447,8 +3448,7 @@ void cWSEditorCtrl::Print(void)
         return;
     }
 
-    std::string command = "lp -d \"" + printerName + "\" \"" + path.string() + "\" >/dev/null 2>&1";
-    int result = std::system(command.c_str());
+    int result = wsprogram::Run({"lp", "-d", printerName, path.string()});
     if (result == 0)
     {
         SetStatusMessage("Sent to " + printerName, false, 90);
@@ -3753,10 +3753,7 @@ void cWSEditorCtrl::Thesaurus(void)
         return;
     }
 
-    // Refuse anything outside a plain word's character set before it ever
-    // reaches the shell below -- word-boundary detection should already
-    // guarantee this, but the command is built by string concatenation, so
-    // this is the actual injection guard, not just a sanity check.
+    // Only plain word characters go into the dict:// URL.
     for (char ch : word)
     {
         bool ok = std::isalnum(static_cast<unsigned char>(ch))
@@ -3769,8 +3766,7 @@ void cWSEditorCtrl::Thesaurus(void)
         }
     }
 
-    std::string cmd = "open \"dict://" + word + "\" &";
-    [[maybe_unused]] int ret = std::system(cmd.c_str());
+    wsprogram::Start({"open", "dict://" + word});
 }
 
 

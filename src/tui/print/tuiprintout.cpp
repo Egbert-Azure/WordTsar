@@ -74,6 +74,7 @@
 #include "src/core/layout/layoutbase.h"
 #include "src/core/document/document.h"
 #include "src/core/include/config.h"
+#include "src/tui/editor/posix/runprogram.h"
 
 #include <filesystem>
 #include <cstdlib>
@@ -1170,20 +1171,20 @@ void cTUIPrintout::DrawUnderline(CGContextRef ctx, const sSeqRGBColor& color,
 ///
 /// @brief
 /// Launches the system PDF viewer using the platform-appropriate command.
-/// Runs asynchronously (& on Unix, start on Windows) so the TUI app
-/// continues running.
+/// Runs asynchronously so the TUI app continues running. On Unix the path
+/// is passed as one argument, without a shell.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTUIPrintout::LaunchPDFViewer(const std::string& filepath)
 {
 #ifdef _WIN32
     std::string cmd = "start \"\" \"" + filepath + "\"";
-#elif defined(__APPLE__)
-    std::string cmd = "open \"" + filepath + "\" &";
-#else
-    std::string cmd = "xdg-open \"" + filepath + "\" &";
-#endif
     [[maybe_unused]] int ret = std::system(cmd.c_str());
+#elif defined(__APPLE__)
+    wsprogram::Start({"open", filepath});
+#else
+    wsprogram::Start({"xdg-open", filepath});
+#endif
 }
 
 

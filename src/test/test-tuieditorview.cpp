@@ -38,6 +38,7 @@
 #include "src/tui/wordstartui/src/tuidefs.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <deque>
 #include <filesystem>
 #include <functional>
@@ -2202,4 +2203,67 @@ TEST_CASE("cWSEditorCtrl - a full layout after the screen layout ends the busy i
     draw();
     editor.GetStatus(status);
     CHECK(status.backgroundBusy == false);
+}
+
+
+TEST_CASE("cWSEditorCtrl - Print Preview passes a file name with shell characters to the viewer as one argument")
+{
+    std::string pattern =
+        (std::filesystem::temp_directory_path() / "wordtsar-spawn-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = std::filesystem::canonical(pattern);
+
+    // Stand-in "open" that records its arguments
+    std::filesystem::path record = dir / "args";
+    {
+        std::ofstream script(dir / "open");
+        script << "#!/bin/sh\n"
+               << "printf '%s\\n' \"$#\" \"$@\" > '" << (dir / "args.tmp").string() << "'\n"
+               << "mv '" << (dir / "args.tmp").string() << "' '" << record.string() << "'\n";
+    }
+    std::filesystem::permissions(dir / "open", std::filesystem::perms::owner_all);
+
+    std::string oldPath = std::getenv("PATH") ? std::getenv("PATH") : "";
+    std::string oldTmp = std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "";
+    std::filesystem::path oldCwd = std::filesystem::current_path();
+    setenv("PATH", (dir.string() + ":" + oldPath).c_str(), 1);
+    setenv("TMPDIR", (dir.string() + "/").c_str(), 1);
+    unsetenv("SSH_CONNECTION");
+    std::filesystem::current_path(dir);
+
+    {
+        cWSEditorCtrl editor;
+        editor.mFileDir = dir.string();
+        editor.mFileName = "x$(touch pwned).ws";
+        editor.GetDocument()->Insert("some text");
+        editor.PrintPreview();
+    }
+
+    for (int i = 0; (i < 100) && (std::filesystem::exists(record) == false); i++)
+    {
+        usleep(50000);
+    }
+
+    std::filesystem::current_path(oldCwd);
+    setenv("PATH", oldPath.c_str(), 1);
+    if (oldTmp.empty())
+    {
+        unsetenv("TMPDIR");
+    }
+    else
+    {
+        setenv("TMPDIR", oldTmp.c_str(), 1);
+    }
+
+    std::ifstream in(record);
+    std::string count;
+    std::string arg;
+    std::getline(in, count);
+    std::getline(in, arg);
+    CHECK(count == "1");
+    CHECK(arg == (dir / "WordTsar-x$(touch pwned)-preview.pdf").string());
+    CHECK(std::filesystem::exists(dir / "pwned") == false);
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
 }

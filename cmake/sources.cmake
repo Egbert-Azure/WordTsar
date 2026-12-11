@@ -129,6 +129,8 @@ file(GLOB WORDTSAR_WSTUI_SOURCES
     "${WS_SRC_DIR}/tui/wordtsar.h"
     "${WS_SRC_DIR}/tui/editor/*.cpp"
     "${WS_SRC_DIR}/tui/editor/*.h"
+    "${WS_SRC_DIR}/tui/editor/posix/*.cpp"
+    "${WS_SRC_DIR}/tui/editor/posix/*.h"
     "${WS_SRC_DIR}/tui/dialogs/*.cpp"
     "${WS_SRC_DIR}/tui/dialogs/*.h"
     "${WS_SRC_DIR}/tui/wordstartui/src/*.cpp"
