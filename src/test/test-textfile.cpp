@@ -652,3 +652,8 @@ TEST_CASE("cTextFile::LoadFile - a UTF-16 or UTF-32 BOM is not text and the last
     CHECK(LoadedText(std::string("\xFF\xFE\0\0" "A\0\0\0" "B\0\0\0", 12)) == "AB");
     CHECK(LoadedText(std::string("\0\0\xFE\xFF" "\0\0\0A" "\0\0\0B", 12)) == "AB");
 }
+
+TEST_CASE("cTextFile::LoadFile - a text file starting with MZ is text")
+{
+    CHECK(LoadedText("MZ is where the notes start.\n") == "MZ is where the notes start.\n");
+}

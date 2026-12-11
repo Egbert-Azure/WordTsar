@@ -400,7 +400,8 @@ size_t cTextFile::TextEnd(const std::vector<unsigned char>& buffer, size_t start
 ///
 /// @brief
 /// Detect binary files by checking for known binary file signatures and
-/// counting non-text control characters. Checks for ELF, PE/MZ, PNG,
+/// counting non-text control characters. Checks for ELF, PE/MZ (with a
+/// zero byte in its 64-byte header), PNG,
 /// JPEG, PDF, ZIP, GIF, and GZIP signatures. Then counts control bytes
 /// in ranges 0x01-0x07 and 0x0E-0x1F (excluding tab, LF, CR) before the
 /// first 0x1A. If they exceed 5% of the bytes before the first 0x1A, the
@@ -421,8 +422,9 @@ bool cTextFile::IsBinaryFile(const std::vector<unsigned char>& buffer, size_t le
         return true;
     }
 
-    // PE/MZ executable: 4D 5A
-    if (buffer[0] == 0x4D && buffer[1] == 0x5A)
+    // PE/MZ executable: 4D 5A, with a zero byte in the 64-byte header
+    auto headerEnd = buffer.begin() + static_cast<std::ptrdiff_t>(std::min(length, static_cast<size_t>(64)));
+    if (buffer[0] == 0x4D && buffer[1] == 0x5A && std::find(buffer.begin(), headerEnd, 0) != headerEnd)
     {
         return true;
     }
