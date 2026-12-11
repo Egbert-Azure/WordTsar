@@ -445,7 +445,8 @@ void cEditorBase::AbandonFile(void)
 /// @brief
 /// Post-command update shared by keyboard handlers and menu handlers.
 /// Performs incremental layout of the visible paragraph range, invalidates
-/// checkpoints, resets idle layout state, then calls PerformVisualUpdate()
+/// checkpoints, restarts idle layout after the visible range (a pending
+/// re-layout of the rest, mLayoutRest, stays), then calls PerformVisualUpdate()
 /// for platform-specific caret/scroll/paint.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -572,10 +573,17 @@ void cEditorBase::PerformPostCommandUpdate(void)
         mDirtyFromParagraph = endPara + 1 ;
     }
 
-    // Start idle layout from after visible range
-    mLayoutParagraph = endPara + 1 ;
+    // Start idle layout from after visible range; a forced re-layout of the
+    // rest (RelayoutFromParagraph) stays pending, from where it starts
+    if (mLayoutRest)
+    {
+        mLayoutParagraph = std::min(mLayoutParagraph, endPara + 1) ;
+    }
+    else
+    {
+        mLayoutParagraph = endPara + 1 ;
+    }
     mLayoutInt = false ;
-    mLayoutRest = false ;
 
     // Caret, scroll, paint (platform-specific)
     PerformVisualUpdate() ;

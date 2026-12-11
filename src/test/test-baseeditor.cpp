@@ -3493,3 +3493,58 @@ TEST_CASE("Editor Undo and Redo report whether a step was undone or redone")
     CHECK(doc->GetParagraphText(0) == "abc\x7f");
     CHECK_FALSE(editor.Redo());
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The next command's PerformPostCommandUpdate() after leaving a shown dot
+/// command leaves the pending re-layout of the rest in place: with the page
+/// scale of the window current, idle layout brings the last paragraph to
+/// where a full layout puts it.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("An edit after hiding a dot command keeps the pending re-layout of the rest")
+{
+    ensureQApplication();
+
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayout* layout = dynamic_cast<cLayout*>(editor.GetLayout());
+
+    doc->Insert("Line\r");
+    doc->Insert(".. comment\r");
+    PARAGRAPH_T lineCount = 500;
+    for (PARAGRAPH_T i = 0; i < lineCount; i++)
+    {
+        doc->Insert("Line\r");
+    }
+    editor.resize(400, 200);
+    editor.SetShowControls(SHOW_NONE);
+    editor.RecalculatePageScale();
+    layout->LayoutDocument(doc);
+    doc->SetPosition(5);
+    editor.CalculateCaretPosition();
+    layout->LayoutDocument(doc);
+    editor.CalculateCaretPosition();
+    REQUIRE(layout->GetParagraphLayout(1)->lines.size() == 1);
+
+    // leave the comment, then the next command's update runs
+    editor.MoveCaretLine(+1);
+    editor.CalculateCaretPosition();
+    editor.MoveCaretLine(+1);
+    editor.PerformPostCommandUpdate();
+
+    int passes = 0;
+    while (editor.IdleLayout() && passes < 100000)
+    {
+        passes++;
+    }
+
+    PARAGRAPH_T lastPara = lineCount + 1;
+    sLineLayout incremental = layout->GetParagraphLayout(lastPara)->lines.front();
+    layout->LayoutDocument(doc);
+    const sLineLayout& full = layout->GetParagraphLayout(lastPara)->lines.front();
+    CHECK(incremental.screeny == full.screeny);
+    CHECK(incremental.rawLineNumber == full.rawLineNumber);
+}
