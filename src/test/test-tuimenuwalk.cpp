@@ -290,6 +290,76 @@ TEST_CASE("TUI Opening screen - T on a document in a read-only folder leaves the
 }
 
 
+TEST_CASE("TUI Opening screen - T numbers the pages with the Preferences page setup")
+{
+    std::string pattern = (std::filesystem::temp_directory_path() / "wt-pagesetup-toc-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = pattern;
+    std::string book = (dir / "book.ws").string();
+    {
+        cWSEditorCtrl writer;
+        for (int loop = 1; loop <= 150; loop++)
+        {
+            writer.GetDocument()->Insert("Line " + std::to_string(loop) + "\r");
+        }
+        writer.GetDocument()->Insert(".tc End #\r");
+        cWordstarFile file(&writer);
+        REQUIRE(file.SaveFile(book, writer.GetDocument()->GetTextSize()) == true);
+    }
+
+    sPageSetup setup;
+    setup.topMargin = 4320;
+
+    // the page the editor shows the entry on, with and without the page setup
+    auto shownPage = [&book](const sPageSetup& pageSetup)
+    {
+        cWSEditorCtrl editor;
+        editor.SetPageSetup(pageSetup);
+        REQUIRE(editor.LoadFile(book) == true);
+        editor.LayoutWholeDocument();
+        cDocument* doc = editor.GetDocument();
+        PAGE_T page = 0;
+        for (PARAGRAPH_T para = 0; para < doc->GetNumberofParagraphs(); para++)
+        {
+            if (doc->GetParagraphText(para).find(".tc End") == 0)
+            {
+                page = editor.GetLayout()->GetParagraphLayout(para)->endPage;
+            }
+        }
+        return page;
+    };
+    PAGE_T shown = shownPage(setup);
+    REQUIRE(shown > 0);
+    REQUIRE(shown != shownPage(sPageSetup()));
+
+    {
+        cWSWordTsar app;
+        app.TestCountModals();
+        app.TestGetEditor()->mHelpLevel = 3;
+        app.TestGetEditor()->SetPageSetup(setup);
+        app.TestSetOpeningDirectory(dir.string());
+        app.TestEnterOpening();
+        wordstartui::cScreen screen;
+        screen.Resize(25, 80);
+        app.TestDrawOpening(screen);
+
+        app.TestHandleEvent(OpeningText("t"));
+        REQUIRE(app.TestOpeningWantTOC() == true);
+        app.TestHandleEvent(OpeningSpecial(wordstartui::SPECIAL_KEY_ARROW_RIGHT));
+        REQUIRE(app.TestOpeningSelectedName() == "book.ws");
+        app.TestHandleEvent(OpeningSpecial(wordstartui::SPECIAL_KEY_ENTER));
+    }
+
+    cWSEditorCtrl reader;
+    REQUIRE(reader.LoadFile((dir / "book.TOC").string()) == true);
+    CAPTURE(reader.GetDocument()->GetParagraphText(0));
+    CHECK(reader.GetDocument()->GetParagraphText(0).find("End " + std::to_string(shown)) == 0);
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+
 namespace
 {
 

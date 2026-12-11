@@ -4361,7 +4361,7 @@ void cWSWordTsar::GenerateIndexFromFile(void)
 /// @brief
 /// A source with a generated file's name (cTOCIndexGenerator::IsOutputName)
 /// is refused. mFilename is loaded into a hidden editor with mEditor's code page,
-/// paper size, language and note fonts and without the newer-backup
+/// page setup, language and note fonts and without the newer-backup
 /// check, and the generator runs on it;
 /// mEditor's document is not touched. Every .tc/.tc1-.tc9 entry goes to
 /// its table's file, or the .ix entries and index marks to NAME.IDX. When
@@ -4391,7 +4391,7 @@ void cWSWordTsar::GenerateFromFile(bool index)
         if ((layout != nullptr) && (generator.GetLayout() != nullptr))
         {
             generator.GetLayout()->SetHyphenationLanguage(mEditor->mSpellCheckLanguage);
-            generator.SetPaperSize(layout->GetStartPaperWidth(), layout->GetStartPaperHeight());
+            generator.SetPageSetup(layout->GetPageSetup());
             generator.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, layout->GetNoteFont(NOTE_KIND_FOOTNOTE));
             generator.GetLayout()->SetNoteFont(NOTE_KIND_ENDNOTE, layout->GetNoteFont(NOTE_KIND_ENDNOTE));
         }

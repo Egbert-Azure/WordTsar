@@ -1064,6 +1064,62 @@ TEST_CASE("GUI Generate - page numbers match the print layout on 6 x 9 in paper 
 }
 
 
+TEST_CASE("GUI Generate - page numbers follow the Preferences page setup")
+{
+    ensureQApplication() ;
+
+    tocindextest::cScratchDir dir("guipagesetup") ;
+    REQUIRE(dir.IsValid()) ;
+    std::string sourcePath = dir.File("book.ws") ;
+    {
+        cEditorCtrl writer ;
+        cDocument *doc = writer.GetDocument() ;
+        doc->Clear() ;
+        for (int loop = 1 ; loop <= 150 ; loop++)
+        {
+            doc->Insert("Line " + std::to_string(loop) + "\r") ;
+        }
+        doc->Insert(".tc End #\r") ;
+        writer.GetLayout()->LayoutDocument(doc) ;
+        cWordstarFile file(&writer) ;
+        REQUIRE(file.SaveFile(sourcePath, doc->GetTextSize())) ;
+    }
+
+    sPageSetup setup ;
+    setup.topMargin = 4320 ;
+
+    // the page the entry prints on, with and without the page setup
+    auto shownPage = [&sourcePath](const sPageSetup &pageSetup)
+    {
+        cEditorCtrl editor ;
+        editor.SetFont("Monospace|12.0|0|0|0|0|0") ;
+        editor.SetPageSetup(pageSetup) ;
+        REQUIRE(editor.LoadFile(sourcePath)) ;
+        cLayoutBase *layout = editor.GetLayout() ;
+        layout->SetShowControl(SHOW_NONE) ;
+        layout->SetActiveParagraph(-1) ;
+        layout->SetMarkersVisible(false) ;
+        layout->SetPrintLayout(true) ;
+        editor.LayoutWholeDocument() ;
+        PARAGRAPH_T heading = tocindextest::FindParagraph(editor, ".tc End #") ;
+        REQUIRE(heading != NOT_SET) ;
+        return editor.GetLayout()->GetParagraphLayout(heading)->endPage ;
+    } ;
+    PAGE_T shown = shownPage(setup) ;
+    REQUIRE(shown != shownPage(sPageSetup())) ;
+
+    cGenerateTestEditor editor ;
+    editor.SetFont("Monospace|12.0|0|0|0|0|0") ;
+    editor.SetPageSetup(setup) ;
+    editor.mChooserAnswer = sourcePath ;
+    editor.GenerateTOCFromFile() ;
+    REQUIRE(editor.mMessages.size() == 1) ;
+
+    cEditorCtrl reader ;
+    CHECK(tocindextest::Join(tocindextest::LoadGenerated(reader, dir.File("book") + ".TOC")) == "End " + std::to_string(shown)) ;
+}
+
+
 TEST_CASE("TOC/Index generator - .tc and .ix after a .cp that starts a new page get the new page")
 {
     ensureQApplication() ;

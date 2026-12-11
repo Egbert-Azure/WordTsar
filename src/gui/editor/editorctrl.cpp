@@ -8344,7 +8344,7 @@ void cEditorCtrl::GenerateFromFile(bool index)
         generator.GetLayout()->SetHyphenationLanguage(mSpellCheckLanguage);
         if (mLayout != nullptr)
         {
-            generator.SetPaperSize(mLayout->GetStartPaperWidth(), mLayout->GetStartPaperHeight());
+            generator.SetPageSetup(mLayout->GetPageSetup());
             generator.GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, mLayout->GetNoteFont(NOTE_KIND_FOOTNOTE));
             generator.GetLayout()->SetNoteFont(NOTE_KIND_ENDNOTE, mLayout->GetNoteFont(NOTE_KIND_ENDNOTE));
         }
