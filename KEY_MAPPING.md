@@ -346,6 +346,8 @@ It's the same class of macOS platform quirk as the F1/F3/F11 caveat under
 Function Keys above, just for Option/Alt instead of function keys, and TUI
 instead of GUI.
 
+**Option keys in WordTsar.app.** Option+K, Q, O, P, - and = keep their WordTsar meaning. Option+M does too in WordStar mode. Every other Option key types the macOS character, so Option+S types ß and, in Modern mode, Option+M types µ. Option+U then o gives ö. Nothing is typed while a ^K, ^Q, ^O or ^P command is pending. Redo on the Option key is Ctrl+Option+U.
+
 ---
 
 ## Menu Mapping

@@ -2,6 +2,58 @@
 
 Release history for WordTsar, in reverse chronological order.
 
+## Unreleased
+
+### Merged from upstream WordTsar 0.5.1893
+
+This brings in the fixes and features from Gerald Brandt's WordTsar 0.5.1893, adapted to the macOS builds.
+
+**Additions**
+
+- Crash recovery. Every autosave also writes a recovery file for the document, untitled documents included. The files are in ~/Library/Application Support/WordTsar, one per open document. A recovery file is removed after a clean save, close or quit. When the app runs out of memory or is killed, logged out or loses its terminal, the save writes the same file. ws now exits with that save when the terminal is lost. At the next start both apps list the recovery files left behind and offer Recover, Discard or Later.
+- Saving or opening a file in another format asks first when something would be lost. A save as text, RTF or Word lists what the format leaves out and asks "Save anyway?". After an RTF or Word file opens, the apps list what the reader left out.
+- .pw n sets the paper width, in portrait. It affects printing only. Print, preview, RTF and Word export use it. The screen layout does not.
+- .cw n sets the character width in 1/120 inch. It applies to fixed-pitch fonts only; proportional fonts keep their own widths. .cw alone goes back to the font's widths. The Word export does not take .cw yet, and lists it as not taken.
+- Strikethrough (^PX) is drawn on screen and in print and preview, in both apps. ws uses the terminal's strikethrough attribute where it has one, and the strikethrough colours otherwise.
+- In WordTsar.app, copy and cut put the block on the pasteboard as RTF as well as plain text, and paste reads RTF with its formatting. A copy made in WordTsar.app pastes back with all its codes. A column block still copies plain text. ws is unchanged.
+- In WordTsar.app, Option+key types its macOS character. Option+S types ß. Option+U then o gives ö. These Option keys keep their WordTsar meaning: K, Q, O, P, M (WordStar mode only), - and =.
+- ws shows CJK characters, emoji and flags in two cells.
+- ws starts faster. It reads the terminal capabilities from one infocmp run.
+- The ws ruler keeps the marker under the caret column.
+- The reveal codes pane shows the key help for ^K, ^Q, ^O and ^P.
+
+**Changes**
+
+- Changed: Preferences page setup is now used for the layout. The margins, the page offsets, landscape and the header and footer margins were stored but only the paper size was applied. A document's own dot commands still override them.
+- Changed: header and footer margins come from Preferences. The default is 0.33 in, where the built-in value was 0.5 in. Headers and footers on documents without .hm or .fm move 0.17 in. Relative values, such as .hm +0.1i, count from the Preferences value in the same way.
+- Changed: .pl follows WordStar 7. It is the length of the paper, and the text ends at .pl minus .mb, never past the paper. Before, the text ended at .mt plus .pl. Documents with .pl 66 on Letter do not change. A .pl shorter than the paper ends the text early on the same paper: .pl 60 on Letter ends the text at 9 in instead of 10 in. A .pl longer than the paper ends the text at the paper. +n and -n count from the page length in force, which is the paper height until a .pl sets it.
+- Changed: Generate Table of Contents and Generate Index use the whole page setup of the document, so their page numbers follow the same margins, offsets and orientation as the printed pages.
+- Changed: cpp_unicodelib is fetched at a pinned commit, the one 0.20.0 was built with, instead of master.
+
+**Fixes**
+
+- Fixed: ws built shell commands for printing, opening the PDF viewer and the thesaurus with the file name, printer name or word pasted in, so a file name like x$(touch pwned).ws could run a command. These programs now start without a shell, and each name reaches the program as one argument.
+- Fixed: ws kept polling and spun when the terminal was lost. It now quits with the recovery save.
+- Fixed: a WordStar file that ends with an ESC and one character, with no closing mark, lost that character.
+- Fixed: DOS picture characters in a WordStar file under Windows-1252 were inserted as formatting codes. They now load as glyphs.
+- Fixed: a WordTsar font record of another size ate the text after it. It is now skipped, and a record without a printable name, or with a size of 0 or over 999 points, adds no font.
+- Fixed: a text save dropped variables, non-breaking spaces and line feeds. Variables are written as their &X& text, a non-breaking space as U+00A0 and a line feed as the document's line ending.
+- Fixed: a UTF-8 text file whose 8192-byte sample ended inside a character was read with a legacy code page. The sample now ends before the cut character.
+- Fixed: a UTF-16 or UTF-32 text file with a byte order mark loaded the mark as a character and could lose text. The mark is now skipped.
+- Fixed: a text file that starts with "MZ" was refused as a program. Now a zero byte in the first 64 bytes is also needed.
+- Fixed: the code page of a text file is guessed by high bytes between ASCII letters. Each of Windows-1252, CP437 and CP850 that reads such a byte as a letter gets a vote, and the most votes win. A Windows-1252 "KÄSE" was read as CP850 and now reads right.
+- Fixed: File > Save and Close did nothing on an unmodified document. It now closes it.
+- Fixed: after a dot command was hidden, typing before the idle layout finished could leave the lines below one line off. The pending layout of the rest is kept.
+- Fixed: spell check replace in overwrite mode overwrote the text after the word.
+- Fixed: an RTF \upr group gave its ANSI fallback. It now gives the Unicode text.
+
+**Known**
+
+- The GUI scroll fix for the page scale right after a view or paper change is not included: it broke three scrolling tests. The other upstream changes not listed above are not included.
+- DOS picture characters under Windows-1252 load as glyphs. They are dropped on save with the Unicode warning.
+- A recovery file keeps the text in the current code page. Characters outside it are lost, as in a .ws save.
+- "Ärger über Öl." in Windows-1252 still guesses CP850, because no byte has letters on both sides.
+
 ## 0.20.0 (2026-12-07)
 
 **Additions**
