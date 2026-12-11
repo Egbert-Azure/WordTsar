@@ -41,7 +41,7 @@ This brings in the fixes and features from Gerald Brandt's WordTsar 0.5.1893, ad
 - Fixed: a UTF-8 text file whose 8192-byte sample ended inside a character was read with a legacy code page. The sample now ends before the cut character.
 - Fixed: a UTF-16 or UTF-32 text file with a byte order mark loaded the mark as a character and could lose text. The mark is now skipped.
 - Fixed: a text file that starts with "MZ" was refused as a program. Now a zero byte in the first 64 bytes is also needed.
-- Fixed: the code page of a text file is guessed by high bytes next to an ASCII letter. Each of Windows-1252, CP437 and CP850 that reads such a byte as an upper or lower case letter gets a vote, and the most votes win. A tie between CP437 and CP850 goes to the box-drawing rule. A Windows-1252 "KÄSE" and "Ärger über Öl." were read as CP850 and now read right.
+- Fixed: the code page of a text file is guessed by votes. A high byte next to an ASCII letter votes for each of Windows-1252, CP437 and CP850 that reads it as an upper or lower case letter. Curly quotes and dashes at word edges vote for Windows-1252 only, a run of three or more box drawing bytes votes for CP437 and CP850, and a tie with Windows-1252 goes to Windows-1252. A Windows-1252 "KÄSE", "Ärger über Öl." and "He said “Hello” to me" and a CP437 "Menu═══════" were read with the wrong code page and now read right.
 - Fixed: File > Save and Close did nothing on an unmodified document. It now closes it.
 - Fixed: after a dot command was hidden, typing before the idle layout finished could leave the lines below one line off. The pending layout of the rest is kept.
 - Fixed: spell check replace in overwrite mode overwrote the text after the word.
@@ -51,6 +51,7 @@ This brings in the fixes and features from Gerald Brandt's WordTsar 0.5.1893, ad
 
 - The GUI scroll fix for the page scale right after a view or paper change is not included: it broke three scrolling tests. The other upstream changes not listed above are not included.
 - DOS picture characters under Windows-1252 load as glyphs. They are dropped on save with the Unicode warning.
+- The code page guess can still be wrong for short text. DOS text with only ß, Ä or Ü as its high letters, such as "Straße", reads as Windows-1252. Windows-1252 text with an apostrophe after a capital ("I’m", "DON’T"), a dash straight between letters, "…" or "€" after a letter, or French "l’école" can read as DOS. DOS text with ô, æ or Æ at the start or end of a word counts as quotes. A DOS box line with one or two bytes next to a letter reads as Windows-1252. Three or more accented capitals in a row in Windows-1252 count as a box line, and a CP437 table that mixes single and double lines reads as CP850.
 - A recovery file keeps the text in the current code page. Characters outside it are lost, as in a .ws save.
 
 ## 0.20.0 (2026-12-07)
