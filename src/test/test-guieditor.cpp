@@ -14284,6 +14284,49 @@ TEST_CASE("The recovery file keeps an untouched open footnote without text")
 }
 
 
+TEST_CASE("Recovery keeps place markers and the block on their characters after a new open footnote")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("note-markers");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cEditorCtrl earlier;
+        cDocument* doc = earlier.GetDocument();
+        doc->Clear();
+        doc->Insert("One two three\r");
+        doc->mSavePosition[2] = 6;                          // 'o' of two
+        doc->mStartBlock = 4;                               // 't' of two
+        doc->mEndBlock = 8;                                 // 't' of three
+        doc->mBlockSet = true;
+        doc->SetPosition(3);
+
+        earlier.FeedKey(CharKeyStroke('\x0F'));
+        earlier.FeedKey(TextKeyStroke("n"));
+        earlier.FeedKey(TextKeyStroke("f"));
+        REQUIRE(earlier.IsNoteOpen());
+        earlier.GetNoteEditor()->FeedKey(TextKeyStroke("Typed"));
+        REQUIRE(earlier.EmergencyRecoverySave());
+        earlier.CloseNote(false, true);
+    }
+
+    cEditorCtrl editor;
+    editor.mRecoveryAnswer = recoveryfile::ACTION_RECOVER;
+    REQUIRE(editor.StartupRecovery());
+    cDocument* doc = editor.GetDocument();
+    sNote note{};
+    REQUIRE(doc->GetNote(3, note));
+    CHECK(doc->GetChar(doc->mSavePosition[2]) == "o");
+    CHECK(doc->mSavePosition[2] == 7);
+    CHECK(doc->mStartBlock == 5);
+    CHECK(doc->mEndBlock == 9);
+    editor.RemoveRecoveryFile();
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
 TEST_CASE("Start-up recovery reopens a document left behind with its note and markers")
 {
     ensureQApplication();

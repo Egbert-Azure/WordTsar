@@ -1835,7 +1835,7 @@ bool cEditorBase::WriteRecoveryFile(void)
 
     cWordstarFile writer(this) ;
     writer.SetSilent(true) ;
-    AddOpenNote(writer) ;
+    int noteChange = AddOpenNote(writer) ;
     std::string bytes ;
     if (writer.BuildRange(0, mDocument->GetTextSize(), bytes) == false)
     {
@@ -1852,13 +1852,26 @@ bool cEditorBase::WriteRecoveryFile(void)
     fields["textfile"] = mDocument->IsTextFile() ? "1" : "0" ;
     fields["lineending"] = mDocument->GetLineEnding() ;
     fields["wordstarname"] = mNeedsWordStarName ? "1" : "0" ;
-    fields["cursor"] = std::to_string(mDocument->GetPosition()) ;
+    // Positions in the file: the open note's marker added or taken away moves the text after it
+    auto position = [this, noteChange](POSITION_T pos)
+    {
+        if ((noteChange == cWordstarFile::NOTE_CHANGE_INSERT) && (pos >= mNotePosition))
+        {
+            return std::to_string(pos + 1) ;
+        }
+        if ((noteChange == cWordstarFile::NOTE_CHANGE_REMOVE) && (pos > mNotePosition))
+        {
+            return std::to_string(pos - 1) ;
+        }
+        return std::to_string(pos) ;
+    } ;
+    fields["cursor"] = position(mDocument->GetPosition()) ;
     for (int loop = 0; loop < 10; loop++)
     {
-        fields["save" + std::to_string(loop + 1)] = std::to_string(mDocument->mSavePosition[loop]) ;
+        fields["save" + std::to_string(loop + 1)] = position(mDocument->mSavePosition[loop]) ;
     }
-    fields["blockstart"] = std::to_string(mDocument->mStartBlock) ;
-    fields["blockend"] = std::to_string(mDocument->mEndBlock) ;
+    fields["blockstart"] = position(mDocument->mStartBlock) ;
+    fields["blockend"] = position(mDocument->mEndBlock) ;
     fields["blockactive"] = mDocument->mBlockSet ? "1" : "0" ;
     fields["blockhidden"] = mDocument->mBlockHidden ? "1" : "0" ;
 
@@ -1877,12 +1890,14 @@ bool cEditorBase::WriteRecoveryFile(void)
 ///
 /// @param  writer [in,out] the recovery file's writer
 ///
+/// @return the change set (cWordstarFile::eNoteChange)
+///
 /// @brief
 /// Sets the open note on writer (cWordstarFile::SetNoteChange()) as
 /// CloseNote() would write it (OpenNoteChange()).
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cEditorBase::AddOpenNote(cWordstarFile& writer)
+int cEditorBase::AddOpenNote(cWordstarFile& writer)
 {
     sNote note ;
     int change = OpenNoteChange(note) ;
@@ -1891,6 +1906,7 @@ void cEditorBase::AddOpenNote(cWordstarFile& writer)
         writer.SetNoteChange(static_cast<cWordstarFile::eNoteChange>(change), mNotePosition, note,
                              mNoteKind == NOTE_KIND_ENDNOTE) ;
     }
+    return change ;
 }
 
 
