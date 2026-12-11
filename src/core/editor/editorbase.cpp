@@ -1921,22 +1921,64 @@ void cEditorBase::AddOpenNote(cWordstarFile& writer)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @return true when the document or an open note of it differs from its
-///         saved state
+/// @param  note [out] the open note as CloseNote() would write it
+///
+/// @return what CloseNote() would write for the open note: the note in
+///         place of its marker, the marker removed, a new note inserted,
+///         or nothing
+///
+/// @brief
+/// CloseNote()'s rule: a note whose text cannot be encoded or did not
+/// change writes nothing, nor does a new note without text, nor a note
+/// whose marker is no longer where it was opened. Changes no document.
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cEditorBase::RecoveryModified(void) const
+int cEditorBase::OpenNoteChange(sNote& note)
+{
+    if ((mNoteEditor == nullptr) || (mNoteEditor->GetDocument() == nullptr) || (mDocument == nullptr))
+    {
+        return cWordstarFile::NOTE_CHANGE_NONE ;
+    }
+
+    note = mNoteOriginal ;
+    if ((cWordstarFile::EncodeNote(*mNoteEditor->GetDocument(), note, this) == false) ||
+        (note.raw == mNoteOriginal.raw))
+    {
+        return cWordstarFile::NOTE_CHANGE_NONE ;
+    }
+    bool empty = std::all_of(note.text.begin(), note.text.end(),
+                             [](char ch) { return static_cast<unsigned char>(ch) <= ' ' ; }) ;
+
+    if (mNoteIsNew == true)
+    {
+        return ((empty == false) && (mNotePosition <= mDocument->GetTextSize())) ?
+            cWordstarFile::NOTE_CHANGE_INSERT : cWordstarFile::NOTE_CHANGE_NONE ;
+    }
+
+    sNote marker ;
+    if ((mDocument->GetNote(mNotePosition, marker) == false) ||
+        (marker.kind != mNoteOriginal.kind) || (marker.raw != mNoteOriginal.raw))
+    {
+        return cWordstarFile::NOTE_CHANGE_NONE ;
+    }
+    return empty ? cWordstarFile::NOTE_CHANGE_REMOVE : cWordstarFile::NOTE_CHANGE_REPLACE ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true when the document differs from its saved state, or closing
+///         its open note would change it (OpenNoteChange())
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::RecoveryModified(void)
 {
     if (mDocument == nullptr)
     {
         return false ;
     }
-    if ((mNoteEditor != nullptr) && (mNoteEditor->GetDocument() != nullptr) &&
-        (mNoteEditor->GetDocument()->IsModified() == true))
-    {
-        return true ;
-    }
-    return mDocument->IsModified() ;
+    sNote note ;
+    return (mDocument->IsModified() == true) || (OpenNoteChange(note) != cWordstarFile::NOTE_CHANGE_NONE) ;
 }
 
 

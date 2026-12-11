@@ -275,7 +275,8 @@ public:
     bool EmergencyRecoverySave(void);                         // Out of memory or termination: write it and keep it after the editor ends
     void RemoveRecoveryFile(void);                            // After a clean save, close or quit
     const std::string& GetRecoveryPath(void) const;           // The recovery file written; empty when there is none
-    bool RecoveryModified(void) const;                        // The document or its open note is modified
+    bool RecoveryModified(void);                              // The document is modified, or closing its open note would change it
+    int OpenNoteChange(sNote& note);                          // What CloseNote() would write for the open note (cWordstarFile::eNoteChange)
     void AddOpenNote(cWordstarFile& writer);                  // Write the open note as closing it would
     bool StartupRecovery(void);                               // Offer the recovery files left behind; true when one was opened
     bool RecoverFromFile(recoveryfile::sEntry& entry);        // Open a recovery file as the document; it becomes the document's recovery file

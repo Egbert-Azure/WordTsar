@@ -14205,6 +14205,44 @@ TEST_CASE("Autosave writes the text typed into an open footnote to the recovery 
 }
 
 
+TEST_CASE("Autosave writes no recovery file for an unmodified document with an untouched open footnote")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("untouched-note");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        doc->Clear();
+        doc->Insert("One");
+        cDocument noteText;
+        REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), noteText));
+        noteText.SetPosition(2);
+        noteText.Insert("Kept note");
+        doc->InsertNote(NOTE_KIND_FOOTNOTE, noteText);      // 3
+        doc->Insert(" two\r");
+        REQUIRE(editor.SaveFile((dir / "doc.ws").string()));
+        editor.MarkDocumentSaved();
+        REQUIRE(doc->IsModified() == false);
+
+        doc->SetPosition(3);
+        REQUIRE(editor.OpenNoteAtCursor());
+        REQUIRE(editor.IsNoteOpen());
+
+        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        CHECK(editor.GetRecoveryPath().empty());
+
+        editor.CloseNote(true, true);
+        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        CHECK(editor.GetRecoveryPath().empty());
+    }
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
 TEST_CASE("Start-up recovery reopens a document left behind with its note and markers")
 {
     ensureQApplication();
