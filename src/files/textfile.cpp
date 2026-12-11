@@ -1035,15 +1035,17 @@ bool cTextFile::LoadFile(std::string filename)
 
     if (encoding == eTextEncoding::UTF32LE || encoding == eTextEncoding::UTF32BE)
     {
-        // Convert UTF-32 to UTF-8
+        // Convert UTF-32 after the BOM to UTF-8
         bool littleEndian = (encoding == eTextEncoding::UTF32LE);
-        utf8Content = ConvertUTF32ToUTF8(buffer, buffer.size() - bomSize, littleEndian);
+        buffer.erase(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(bomSize));
+        utf8Content = ConvertUTF32ToUTF8(buffer, buffer.size(), littleEndian);
     }
     else if (encoding == eTextEncoding::UTF16LE || encoding == eTextEncoding::UTF16BE)
     {
-        // Convert UTF-16 to UTF-8
+        // Convert UTF-16 after the BOM to UTF-8
         bool littleEndian = (encoding == eTextEncoding::UTF16LE);
-        utf8Content = ConvertUTF16ToUTF8(buffer, buffer.size() - bomSize, littleEndian);
+        buffer.erase(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(bomSize));
+        utf8Content = ConvertUTF16ToUTF8(buffer, buffer.size(), littleEndian);
     }
     else if (encoding == eTextEncoding::UTF8)
     {

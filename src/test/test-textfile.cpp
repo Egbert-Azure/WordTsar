@@ -644,3 +644,11 @@ TEST_CASE("cTextFile::LoadFile - a UTF-8 character across the end of the 8192-by
     std::string text = std::string(8191, 'a') + "\xC3\xA9\n";
     CHECK(LoadedText(text).substr(8191) == "\xC3\xA9\n");
 }
+
+TEST_CASE("cTextFile::LoadFile - a UTF-16 or UTF-32 BOM is not text and the last character is kept")
+{
+    CHECK(LoadedText(std::string("\xFF\xFE" "A\0B\0", 6)) == "AB");
+    CHECK(LoadedText(std::string("\xFE\xFF" "\0A\0B", 6)) == "AB");
+    CHECK(LoadedText(std::string("\xFF\xFE\0\0" "A\0\0\0" "B\0\0\0", 12)) == "AB");
+    CHECK(LoadedText(std::string("\0\0\xFE\xFF" "\0\0\0A" "\0\0\0B", 12)) == "AB");
+}
