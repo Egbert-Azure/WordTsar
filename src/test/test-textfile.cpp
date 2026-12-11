@@ -723,3 +723,19 @@ TEST_CASE("cTextFile::LoadFile - German text in Windows-1252 CP437 and CP850 and
         "\xE2\x94\x94\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\xB4\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x98\n";
     CHECK(LoadedText(box437) == boxUtf8);
 }
+
+TEST_CASE("cTextFile::LoadFile - typographic quotes and box lines vote for their code page")
+{
+    // Windows-1252 quotes: “ 0x93, ” 0x94, „ 0x84
+    CHECK(LoadedText("He said \x93Hello\x94 to me\n") == "He said \xE2\x80\x9CHello\xE2\x80\x9D to me\n");
+    CHECK(LoadedText("\x84Hallo\x93\n") == "\xE2\x80\x9EHallo\xE2\x80\x9C\n");
+
+    // ═ is 0xCD in CP437 and CP850
+    const std::string menu = "Menu\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\n";
+    CHECK(LoadedText("Menu\xCD\xCD\xCD\xCD\xCD\xCD\xCD\n") == menu);                // CP437
+    CHECK(LoadedText("Menu\xCD\xCD\xCD\xCD\xCD\xCD\xCD\n") == menu);                // CP850
+
+    const std::string door = "Er will die T\xC3\xBCr \xC3\xB6" "ffnen, sch\xC3\xB6n.\n";
+    CHECK(LoadedText("Er will die T\x81r \x94" "ffnen, sch\x94n.\n") == door);     // CP437
+    CHECK(LoadedText("Er will die T\xFCr \xF6" "ffnen, sch\xF6n.\n") == door);     // Windows-1252
+}

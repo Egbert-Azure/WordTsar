@@ -496,17 +496,25 @@ bool cTextFile::IsBinaryFile(const std::vector<unsigned char>& buffer, size_t le
 /// @return LATIN1, DOS_CP850, or DOS_CP437
 ///
 /// @brief
-/// Guess the legacy code page when UTF-8 validation fails. A high byte
-/// with an ASCII letter before or after it is one vote for each of
-/// Windows-1252, CP437 and CP850 that decodes it as a cased letter
-/// (Unicode Lu or Ll); most votes wins. Without votes
-/// the box-drawing rule decides: bytes 0x81, 0x8D, 0x8F, 0x90 (undefined
-/// in CP1252) or box-drawing bytes (0xB0-0xCF) over a quarter of the high
-/// bytes mean DOS; within DOS, more 0xE0-0xEF bytes (Greek/math in CP437)
-/// than 0xD0-0xDF bytes means CP437, else CP850; otherwise LATIN1
-/// (treated as CP1252). On a tie of votes the box-drawing rule chooses
-/// among the tied pages; if it picks none of them, Windows-1252 if tied,
-/// else CP437, then CP850.
+/// Guess the legacy code page when UTF-8 validation fails, by votes for
+/// Windows-1252, CP437 and CP850; most votes wins.
+/// - A run of three or more bytes 0xB0-0xDF is a box line: one vote for
+///   CP437 and one for CP850.
+/// - A Windows-1252 quote or dash is one vote for Windows-1252: 0x91, 0x92
+///   or 0x93 with a letter on one side and an edge on the other; 0x94 after
+///   a letter with an edge after it; 0x92 between two lower case letters;
+///   0x96 or 0x97 with a space or digit on both sides. An edge is a space,
+///   tab, CR, LF, the start or end of the sample, or ASCII punctuation
+///   (!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~).
+/// - Any other high byte with an ASCII letter before or after it is one
+///   vote for each page that decodes it as a cased letter (Unicode Lu or Ll).
+/// Without votes the box-drawing rule decides: bytes 0x81, 0x8D, 0x8F, 0x90
+/// (undefined in CP1252) or box-drawing bytes (0xB0-0xCF) over a quarter of
+/// the high bytes mean DOS; within DOS, more 0xE0-0xEF bytes (Greek/math in
+/// CP437) than 0xD0-0xDF bytes means CP437, else CP850; otherwise LATIN1
+/// (treated as CP1252). A tie that includes Windows-1252 goes to
+/// Windows-1252; a tie of CP437 and CP850 goes to the box-drawing rule, or
+/// CP437 if that rule picks neither.
 ///
 /////////////////////////////////////////////////////////////////////////////
 eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer, size_t length)
@@ -577,18 +585,36 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
         }
     }
 
-    // Letter votes: a high byte next to an ASCII letter is one vote for
-    // each code page that decodes it as a cased letter (Lu or Ll)
+    // Votes: box lines, Windows-1252 quotes and dashes, cased letters
     cCodePageWin1252 cp1252;
     cCodePage437 cp437;
     cCodePage850 cp850;
-    const eTextEncoding pages[3] = { eTextEncoding::LATIN1, eTextEncoding::DOS_CP437, eTextEncoding::DOS_CP850 };
-    int votes[3] = { 0, 0, 0 };
-    auto asciiLetter = [](unsigned char ch)
+    int votes1252 = 0;
+    int votes437 = 0;
+    int votes850 = 0;
+    auto asciiLetter = [](int ch)
     {
         return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
     };
-    auto letter = [](unsigned long codepoint)
+    auto lowerLetter = [](int ch)
+    {
+        return ch >= 'a' && ch <= 'z';
+    };
+    auto space = [](int ch)
+    {
+        return ch == ' ' || ch == '\t';
+    };
+    auto edge = [&space](int ch)
+    {
+        return ch < 0 || space(ch) || ch == '\r' || ch == '\n' ||
+               (ch >= '!' && ch <= '/') || (ch >= ':' && ch <= '@') ||
+               (ch >= '[' && ch <= '`') || (ch >= '{' && ch <= '~');
+    };
+    auto spaceOrDigit = [&space](int ch)
+    {
+        return space(ch) || (ch >= '0' && ch <= '9');
+    };
+    auto casedLetter = [](unsigned long codepoint)
     {
         if (codepoint == UINT32_MAX)
         {
@@ -597,49 +623,87 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
         unicode::GeneralCategory category = unicode::general_category(static_cast<char32_t>(codepoint));
         return category == unicode::GeneralCategory::Lu || category == unicode::GeneralCategory::Ll;
     };
+    auto boxByte = [](unsigned char ch)
+    {
+        return ch >= 0xB0 && ch <= 0xDF;
+    };
+
     for (size_t i = 0; i < length; i++)
     {
         unsigned char byte = buffer[i];
-        bool letterBefore = (i > 0) && asciiLetter(buffer[i - 1]);
-        bool letterAfter = (i + 1 < length) && asciiLetter(buffer[i + 1]);
-        if (byte >= 0x80 && (letterBefore || letterAfter))
+        if (byte < 0x80)
         {
-            votes[0] += letter(cp1252.toUTF8(byte)) ? 1 : 0;
-            votes[1] += letter(cp437.toUTF8(byte)) ? 1 : 0;
-            votes[2] += letter(cp850.toUTF8(byte)) ? 1 : 0;
+            continue;
+        }
+
+        // a box line: three or more bytes 0xB0-0xDF in a row
+        if (boxByte(byte))
+        {
+            size_t runEnd = i;
+            while (runEnd < length && boxByte(buffer[runEnd]))
+            {
+                runEnd++;
+            }
+            if (runEnd - i >= 3)
+            {
+                votes437++;
+                votes850++;
+                i = runEnd - 1;
+                continue;
+            }
+        }
+
+        // neighbours, -1 outside the sample
+        int before = (i > 0) ? buffer[i - 1] : -1;
+        int after = (i + 1 < length) ? buffer[i + 1] : -1;
+
+        // Windows-1252 quotes and dashes
+        bool quote = false;
+        if (byte == 0x91 || byte == 0x92 || byte == 0x93)
+        {
+            quote = (asciiLetter(before) && edge(after)) || (edge(before) && asciiLetter(after));
+        }
+        if (byte == 0x94)
+        {
+            quote = asciiLetter(before) && edge(after);
+        }
+        if (byte == 0x92 && lowerLetter(before) && lowerLetter(after))
+        {
+            quote = true;
+        }
+        if (byte == 0x96 || byte == 0x97)
+        {
+            quote = spaceOrDigit(before) && spaceOrDigit(after);
+        }
+        if (quote)
+        {
+            votes1252++;
+            continue;
+        }
+
+        // cased letters next to an ASCII letter
+        if (asciiLetter(before) || asciiLetter(after))
+        {
+            votes1252 += casedLetter(cp1252.toUTF8(byte)) ? 1 : 0;
+            votes437 += casedLetter(cp437.toUTF8(byte)) ? 1 : 0;
+            votes850 += casedLetter(cp850.toUTF8(byte)) ? 1 : 0;
         }
     }
 
-    int most = std::max({ votes[0], votes[1], votes[2] });
+    int most = std::max({ votes1252, votes437, votes850 });
     if (most == 0)
     {
         return boxRule;
     }
-
-    // Most votes wins. On a tie the box-drawing rule chooses among the tied
-    // pages; if it picks none of them, Windows-1252 if tied, else CP437, CP850.
-    bool tied[3];
-    int tiedCount = 0;
-    for (int page = 0; page < 3; page++)
+    if (votes1252 == most)
     {
-        tied[page] = (votes[page] == most);
-        tiedCount += tied[page] ? 1 : 0;
+        return eTextEncoding::LATIN1;
     }
-    for (int page = 0; page < 3; page++)
+    if (votes437 == most && votes850 == most)
     {
-        if (tied[page] && (tiedCount == 1 || pages[page] == boxRule))
-        {
-            return pages[page];
-        }
+        return (boxRule == eTextEncoding::DOS_CP850) ? eTextEncoding::DOS_CP850 : eTextEncoding::DOS_CP437;
     }
-    for (int page = 0; page < 3; page++)
-    {
-        if (tied[page])
-        {
-            return pages[page];
-        }
-    }
-    return boxRule;
+    return (votes437 == most) ? eTextEncoding::DOS_CP437 : eTextEncoding::DOS_CP850;
 }
 
 /////////////////////////////////////////////////////////////////////////////
