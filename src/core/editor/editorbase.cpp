@@ -1879,42 +1879,17 @@ bool cEditorBase::WriteRecoveryFile(void)
 ///
 /// @brief
 /// Sets the open note on writer (cWordstarFile::SetNoteChange()) as
-/// CloseNote() would write it: an edited note replaces its marker, or
-/// removes it when the note has no text; a new note with text goes in
-/// at its position. Nothing is set when no note is open, its text cannot
-/// be encoded, or its marker is no longer where the note was opened.
+/// CloseNote() would write it (OpenNoteChange()).
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::AddOpenNote(cWordstarFile& writer)
 {
-    if ((mNoteEditor == nullptr) || (mNoteEditor->GetDocument() == nullptr))
+    sNote note ;
+    int change = OpenNoteChange(note) ;
+    if (change != cWordstarFile::NOTE_CHANGE_NONE)
     {
-        return ;
-    }
-
-    sNote note = mNoteOriginal ;
-    if (cWordstarFile::EncodeNote(*mNoteEditor->GetDocument(), note, this) == false)
-    {
-        return ;
-    }
-    bool empty = std::all_of(note.text.begin(), note.text.end(),
-                             [](char ch) { return static_cast<unsigned char>(ch) <= ' ' ; }) ;
-
-    if (mNoteIsNew == true)
-    {
-        if ((empty == false) && (mNotePosition <= mDocument->GetTextSize()))
-        {
-            writer.SetNoteChange(cWordstarFile::NOTE_CHANGE_INSERT, mNotePosition, note, mNoteKind == NOTE_KIND_ENDNOTE) ;
-        }
-        return ;
-    }
-
-    sNote marker ;
-    if ((mDocument->GetNote(mNotePosition, marker) == true) &&
-        (marker.kind == mNoteOriginal.kind) && (marker.raw == mNoteOriginal.raw))
-    {
-        writer.SetNoteChange(empty ? cWordstarFile::NOTE_CHANGE_REMOVE : cWordstarFile::NOTE_CHANGE_REPLACE,
-                             mNotePosition, note, mNoteKind == NOTE_KIND_ENDNOTE) ;
+        writer.SetNoteChange(static_cast<cWordstarFile::eNoteChange>(change), mNotePosition, note,
+                             mNoteKind == NOTE_KIND_ENDNOTE) ;
     }
 }
 

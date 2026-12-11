@@ -14243,6 +14243,47 @@ TEST_CASE("Autosave writes no recovery file for an unmodified document with an u
 }
 
 
+TEST_CASE("The recovery file keeps an untouched open footnote without text")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("blank-note");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        doc->Clear();
+        doc->Insert("One");
+        sNote blank{};
+        blank.kind = NOTE_KIND_FOOTNOTE;
+        blank.raw = std::string("\0\0\0\0\x33", 5);
+        doc->InsertFootnote(blank);                         // 3
+        doc->Insert(" two\r");
+        REQUIRE(doc->GetNote(3, blank));
+        REQUIRE(doc->IsModified());
+
+        doc->SetPosition(3);
+        REQUIRE(editor.OpenNoteAtCursor());
+        REQUIRE(editor.WriteRecoveryFile());
+        CHECK(editor.IsNoteOpen());
+
+        cDocument loaded;
+        loaded.Clear();
+        cWordstarFile loader(&editor);
+        loader.mDocument = &loaded;
+        REQUIRE(loader.LoadFile(editor.GetRecoveryPath()));
+        sNote note{};
+        CHECK(loaded.GetNote(3, note));
+        CHECK(loaded.GetParagraphText(0).find(" two") == 4);
+
+        editor.CloseNote(false, true);
+    }
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
 TEST_CASE("Start-up recovery reopens a document left behind with its note and markers")
 {
     ensureQApplication();
