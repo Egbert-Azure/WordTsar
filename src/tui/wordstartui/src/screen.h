@@ -58,6 +58,7 @@ private:
     sRect Intersect(const sRect& first, const sRect& second) const;
     sCell MakeBlankCell(const sStyle& style) const;
     void SetCell(int row, int col, const sCell& cell);
+    void BlankWideHalves(int row, int col, int width);
     bool CellsEqual(const sCell& first, const sCell& second) const;
 
     // =================================================================

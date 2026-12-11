@@ -462,6 +462,7 @@ void cTerminalDriverPosix::Present(const std::vector<sCellRun>& runs)
         WriteString(MoveSequence(run.row, run.col));
 
         bool previousWidePrinted = false;
+        int col = run.col;
 
         for (const sCell& cell : run.cells)
         {
@@ -478,14 +479,7 @@ void cTerminalDriverPosix::Present(const std::vector<sCellRun>& runs)
             }
             else
             {
-                if (cell.textUtf8.empty() == true)
-                {
-                    WriteString(" ");
-                }
-                else
-                {
-                    WriteString(cell.textUtf8);
-                }
+                WriteString(CellText(cell, col));
 
                 if (cell.width > 1)
                 {
@@ -496,6 +490,7 @@ void cTerminalDriverPosix::Present(const std::vector<sCellRun>& runs)
                     previousWidePrinted = false;
                 }
             }
+            col++;
         }
     }
 

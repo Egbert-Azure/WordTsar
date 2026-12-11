@@ -27,6 +27,37 @@
 namespace wordstartui
 {
 
+namespace
+{
+
+cUtf8Helper::tSplitFunction gSplitFunction = nullptr;   ///< the application's grapheme split, or nullptr
+cUtf8Helper::tWidthFunction gWidthFunction = nullptr;   ///< the application's grapheme width, or nullptr
+
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  split [in] splits UTF-8 text into graphemes, or nullptr for the
+///                    toolkit's own rule
+/// @param  width [in] the terminal cells of one grapheme (1 or 2), or
+///                    nullptr for the toolkit's own rule
+///
+/// @return nothing
+///
+/// @brief
+/// Sets the grapheme split and width rules SplitGraphemes() and
+/// GraphemeWidth() use, so the toolkit draws text with the same cells as the
+/// application.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cUtf8Helper::SetGraphemeFunctions(tSplitFunction split, tWidthFunction width)
+{
+    gSplitFunction = split;
+    gWidthFunction = width;
+}
+
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @class cUtf8Helper
@@ -164,7 +195,8 @@ std::string cUtf8Helper::Encode(char32_t codepoint)
 /// @return vector of UTF-8 grapheme clusters
 ///
 /// @brief
-/// Split UTF-8 text into simple grapheme clusters.
+/// Split UTF-8 text into simple grapheme clusters; the application's rule
+/// when one is set (SetGraphemeFunctions()).
 ///
 /// @note
 /// This implements the common terminal cases: base characters followed by
@@ -174,6 +206,11 @@ std::string cUtf8Helper::Encode(char32_t codepoint)
 /////////////////////////////////////////////////////////////////////////////
 std::vector<std::string> cUtf8Helper::SplitGraphemes(const std::string& text)
 {
+    if (gSplitFunction != nullptr)
+    {
+        return gSplitFunction(text);
+    }
+
     std::vector<std::string> graphemes;
     std::string current;
     char32_t lastCodepoint = 0;
@@ -236,16 +273,57 @@ std::vector<std::string> cUtf8Helper::SplitGraphemes(const std::string& text)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  const std::string& text [in] UTF-8 text
+///
+/// @return true when the text is valid UTF-8 and holds no C0, DEL or C1
+///         control character
+///
+/// @brief
+/// Tell printable text apart from text the screen shows as "?".
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cUtf8Helper::IsPrintable(const std::string& text)
+{
+    size_t index = 0;
+    size_t start = 0;
+    char32_t codepoint = 0;
+
+    while (DecodeNext(text, index, codepoint) == true)
+    {
+        const bool invalid = (codepoint == 0xFFFDU) &&
+                             (text.compare(start, index - start, "\xEF\xBF\xBD") != 0);
+
+        if ((invalid == true) || (IsControl(codepoint) == true) ||
+            ((codepoint >= 0x80U) && (codepoint <= 0x9FU)))
+        {
+            return false;
+        }
+
+        start = index;
+    }
+
+    return true;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  const std::string& text [in] UTF-8 grapheme cluster
 ///
 /// @return terminal column width for the grapheme
 ///
 /// @brief
-/// Calculate the terminal cell width used by a grapheme cluster.
+/// Calculate the terminal cell width used by a grapheme cluster; the
+/// application's rule when one is set (SetGraphemeFunctions()) and the
+/// grapheme is valid UTF-8 without control characters.
 ///
 /////////////////////////////////////////////////////////////////////////////
 int cUtf8Helper::GraphemeWidth(const std::string& text)
 {
+    if ((gWidthFunction != nullptr) && (IsPrintable(text) == true))
+    {
+        return gWidthFunction(text);
+    }
+
     int width = 0;
     size_t index = 0;
 

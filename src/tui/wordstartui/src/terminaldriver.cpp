@@ -20,6 +20,8 @@
 
 #include "terminaldriver.h"
 
+#include <string>
+
 namespace wordstartui
 {
 
@@ -73,6 +75,59 @@ void cTerminalDriver::SetCursorShape(eCursorShape shape)
 bool cTerminalDriver::LastReadTimedOut(void) const
 {
     return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  col [in] zero-based column
+///
+/// @return std::string - the sequence that moves the cursor to that column
+///         of the current row
+///
+/// @brief
+/// Cursor horizontal absolute (CHA).
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string ColumnSequence(int col)
+{
+    return "\x1b[" + std::to_string(col + 1) + "G";
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  cell [in] a cell that is not the tail of a wide cell
+/// @param  col [in] its zero-based column; the cursor is there
+///
+/// @return std::string - the bytes that draw it
+///
+/// @brief
+/// The bytes for one cell. Plain ASCII is written as is. A wide cell blanks
+/// its tail first, then is written at its column. After anything other than
+/// plain ASCII the cursor is moved to the next cell, so a terminal that
+/// draws the grapheme at another width moves no other cell.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cTerminalDriver::CellText(const sCell& cell, int col)
+{
+    if (cell.textUtf8.empty() == true)
+    {
+        return " ";
+    }
+
+    bool plain = (cell.textUtf8.size() == 1) && (static_cast<unsigned char>(cell.textUtf8[0]) < 0x80U);
+    if (plain == true)
+    {
+        return cell.textUtf8;
+    }
+
+    if (cell.width > 1)
+    {
+        return ColumnSequence(col + 1) + " " + ColumnSequence(col) + cell.textUtf8 + ColumnSequence(col + cell.width);
+    }
+
+    return cell.textUtf8 + ColumnSequence(col + 1);
 }
 
 }

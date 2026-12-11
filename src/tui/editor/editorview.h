@@ -49,6 +49,7 @@ class cWSEditorView
 
 public:
     cWSEditorView(cWSEditorCtrl* editor);
+    ~cWSEditorView(void);
 
     void SetBounds(const wordstartui::sRect& bounds);
     void SetShowScrollbar(bool show);

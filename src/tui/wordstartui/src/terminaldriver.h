@@ -53,6 +53,9 @@ public:
     virtual bool LastReadTimedOut(void) const;
 
     virtual void Flush(void) = 0;
+
+protected:
+    static std::string CellText(const sCell& cell, int col);   // the bytes that draw a cell at a column
 };
 
 }

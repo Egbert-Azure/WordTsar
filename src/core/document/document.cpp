@@ -4833,6 +4833,69 @@ size_t cDocument::GraphemeCount(const std::string &text, std::vector<POSITION_T>
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text [in] UTF-8 text
+///
+/// @return std::vector<std::string> - the text's graphemes, in order, cut
+///         at the GraphemeCount() boundaries; no bytes are left out
+///
+/// @brief
+/// Splits UTF-8 text into graphemes.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::vector<std::string> cDocument::SplitGraphemes(const std::string& text)
+{
+    if(text.empty() == true)
+    {
+        return std::vector<std::string>() ;
+    }
+
+    // text that starts with a combining mark keeps it as its first piece
+    std::vector<POSITION_T> starts ;
+    GraphemeCount(text, starts) ;
+    if(starts.empty() == true || starts.front() != 0)
+    {
+        starts.insert(starts.begin(), 0) ;
+    }
+
+    // each grapheme ends where the next one starts, the last at the end
+    std::vector<POSITION_T> ends(starts.begin() + 1, starts.end()) ;
+    ends.push_back(static_cast<POSITION_T>(text.size())) ;
+
+    std::vector<std::string> graphemes(starts.size()) ;
+    std::transform(starts.begin(), starts.end(), ends.begin(), graphemes.begin(),
+                   [&text](POSITION_T start, POSITION_T end)
+    {
+        return text.substr(static_cast<size_t>(start), static_cast<size_t>(end - start)) ;
+    }) ;
+
+    return graphemes ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  grapheme [in] one grapheme, UTF-8
+///
+/// @return int - the terminal cells it takes: 2 for wide East Asian
+///         characters, emoji, flags, joined emoji (ZWJ), skin tones and
+///         emoji presentation (VS16); 1 for everything else, also for an
+///         empty grapheme, a control or a lone combining mark
+///
+/// @brief
+/// The terminal cell width of a grapheme.
+///
+/////////////////////////////////////////////////////////////////////////////
+int cDocument::GraphemeColumns(const std::string& grapheme)
+{
+    std::u32string text32 = unicode::utf8::decode(grapheme) ;
+    int width = unicode::width(text32.data(), text32.length()) ;
+
+    return std::clamp(width, 1, 2) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  text     [IN]  the buffer we are getting codepoints for
 ///  @param codepoints  [OUT] array of codepoints
 ///

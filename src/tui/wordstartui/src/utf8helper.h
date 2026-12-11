@@ -37,6 +37,10 @@ class cUtf8Helper
 public:
     static bool DecodeNext(const std::string& text, size_t& index, char32_t& codepoint);
     static std::string Encode(char32_t codepoint);
+    typedef std::vector<std::string> (*tSplitFunction)(const std::string& text);
+    typedef int (*tWidthFunction)(const std::string& grapheme);
+
+    static void SetGraphemeFunctions(tSplitFunction split, tWidthFunction width);   // the application's split and width rules
     static std::vector<std::string> SplitGraphemes(const std::string& text);
     static int GraphemeWidth(const std::string& text);
     static int TextWidth(const std::string& text);
@@ -44,6 +48,7 @@ public:
     static std::string FitWidthTail(const std::string& text, int cols);
     static bool IsCombining(char32_t codepoint);
     static bool IsControl(char32_t codepoint);
+    static bool IsPrintable(const std::string& text);
     static char32_t FirstCodepoint(const std::string& text);
 
 private:

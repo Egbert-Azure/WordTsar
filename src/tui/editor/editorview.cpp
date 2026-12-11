@@ -50,6 +50,8 @@ const unsigned char MARKER = 127;   // MARKER_CHAR
 const unsigned char HARDCR = 13;    // HARD_RETURN
 const unsigned char EOFCH = 26;     // ^Z
 
+int gViewCount = 0;                 // live cWSEditorView objects
+
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -76,6 +78,31 @@ cWSEditorView::cWSEditorView(cWSEditorCtrl* editor)
     mCaretCol = 0;
     mCaretVisible = false;
     mScrolledByBar = false;
+
+    // while a view exists the screen gives cells the document's grapheme widths
+    if (gViewCount == 0)
+    {
+        wordstartui::cUtf8Helper::SetGraphemeFunctions(nullptr, cDocument::GraphemeColumns);
+    }
+    gViewCount++;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Destroy the editor view; the last one gives the screen back its own
+/// grapheme widths.
+///
+/////////////////////////////////////////////////////////////////////////////
+cWSEditorView::~cWSEditorView(void)
+{
+    gViewCount--;
+    if (gViewCount == 0)
+    {
+        wordstartui::cUtf8Helper::SetGraphemeFunctions(nullptr, nullptr);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -509,9 +536,11 @@ int cWSEditorView::LineEndCol(const sLineLayout* line, COORD_T twipsPerCol) cons
 /// @return number of display columns the grapheme occupies
 ///
 /// @brief
-/// Most graphemes are one column. A marker (font tag, visible control code)
-/// expands via GetDisplayCharacter to a multi-character string -- e.g. a font
-/// tag renders as "<name size>" -- and occupies that many columns. Used by
+/// A grapheme takes its terminal width (cDocument::GraphemeColumns(): 2 for
+/// wide East Asian characters and emoji, else 1). A marker (font tag,
+/// visible control code) expands via GetDisplayCharacter to a
+/// multi-character string -- e.g. a font tag renders as "<name size>" -- and
+/// takes the width of that string. Used by
 /// Draw() and the column helpers so rendering, click mapping, caret scrolling,
 /// and overflow detection all agree on a line's width.
 ///
@@ -528,7 +557,7 @@ int cWSEditorView::GraphemeColumns(POSITION_T docPos, const std::string& graphem
 
     if (isMarker == false && isSoftHyphen == false)
     {
-        return 1;
+        return cDocument::GraphemeColumns(grapheme);
     }
 
     cLayoutBase* layout = mEditor->GetLayout();
@@ -553,7 +582,11 @@ int cWSEditorView::GraphemeColumns(POSITION_T docPos, const std::string& graphem
         return isSoftHyphen ? 0 : 1;
     }
 
-    int width = static_cast<int>(wordstartui::cUtf8Helper::SplitGraphemes(disp).size());
+    std::vector<std::string> cells = cDocument::SplitGraphemes(disp);
+    int width = std::accumulate(cells.begin(), cells.end(), 0, [](int total, const std::string& cell)
+    {
+        return total + cDocument::GraphemeColumns(cell);
+    });
     if (width < 1)
     {
         width = isSoftHyphen ? 0 : 1;
@@ -1003,7 +1036,12 @@ POSITION_T cWSEditorView::PositionInLine(const sLineLayout* line, int targetScre
             {
                 return docPos;
             }
-            col += GraphemeColumns(docPos, graphemes[gi], line->pagenumber);
+            int width = GraphemeColumns(docPos, graphemes[gi], line->pagenumber);
+            if (targetCol < (col + width))
+            {
+                return docPos;
+            }
+            col += width;
             docPos++;
         }
     }
@@ -1562,7 +1600,7 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
                     {
                         disp = " ";
                     }
-                    cells = wordstartui::cUtf8Helper::SplitGraphemes(disp);
+                    cells = cDocument::SplitGraphemes(disp);
                     if (cells.empty() == true)
                     {
                         cells.push_back(" ");
@@ -1583,6 +1621,7 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
                     cells.push_back(g);
                 }
 
+                // A wide cell cut by the left or right edge shows as blanks
                 for (size_t ci = 0; ci < cells.size(); ++ci)
                 {
                     int sc = col - hs;
@@ -1590,12 +1629,20 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
                     {
                         break;
                     }
-                    if (sc >= 0)
+                    int width = cDocument::GraphemeColumns(cells[ci]);
+                    if ((sc >= 0) && ((sc + width) <= textCols))
                     {
                         screen.PutCell(screenRow, mBounds.col + sc, cells[ci],
                                        StyleFor(gFg, gBg, attrs));
                     }
-                    col++;
+                    else
+                    {
+                        for (int part = std::max(sc, 0); part < std::min(sc + width, textCols); ++part)
+                        {
+                            screen.PutCell(screenRow, mBounds.col + part, " ", StyleFor(gFg, gBg, attrs));
+                        }
+                    }
+                    col += width;
                 }
 
                 docPos++;

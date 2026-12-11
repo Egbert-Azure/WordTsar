@@ -223,6 +223,7 @@ void cScreen::PutCell(int row, int col, const std::string& graphemeUtf8, const s
     cell.width = (substituted == true) ? 1 : width;
     cell.wideTail = false;
 
+    BlankWideHalves(row, col, width);
     SetCell(row, col, cell);
 
     if (width == 2)
@@ -605,6 +606,40 @@ void cScreen::SetCell(int row, int col, const sCell& cell)
     }
 
     mBackBuffer[Index(row, col)] = cell;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  int row [in] zero-based row
+/// @param  int col [in] zero-based column of the cell about to be written
+/// @param  int width [in] columns the new cell takes (1 or 2)
+///
+/// @return nothing
+///
+/// @brief
+/// Blank the other half of every wide cell the new cell covers only in part:
+/// the head before a covered tail, and the tail after a covered head.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cScreen::BlankWideHalves(int row, int col, int width)
+{
+    if ((row < 0) || (row >= mRows))
+    {
+        return;
+    }
+
+    const int last = col + width - 1;
+
+    if ((col > 0) && (col < mCols) && (mBackBuffer[Index(row, col)].wideTail == true))
+    {
+        SetCell(row, col - 1, MakeBlankCell(mBackBuffer[Index(row, col - 1)].style));
+    }
+
+    if ((last >= 0) && ((last + 1) < mCols) && (mBackBuffer[Index(row, last)].width == 2) &&
+        (mBackBuffer[Index(row, last)].wideTail == false) && (mBackBuffer[Index(row, last + 1)].wideTail == true))
+    {
+        SetCell(row, last + 1, MakeBlankCell(mBackBuffer[Index(row, last + 1)].style));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

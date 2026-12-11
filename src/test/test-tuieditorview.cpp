@@ -2525,3 +2525,146 @@ TEST_CASE("cWSEditorCtrl - opening an RTF file names the picture and the footnot
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+// CJK, emoji, flags and emoji sequences take two cells: drawn whole with a
+// tail cell, the caret and clicks count two columns, a wide grapheme cut by
+// the edge of the text area shows as blanks, and a cell written over either
+// half of a wide cell blanks the other half
+TEST_CASE("cWSEditorView - wide graphemes take two cells")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayoutBase* layout = editor.GetLayout();
+    REQUIRE(layout != nullptr);
+    layout->SetShowControl(SHOW_NONE);
+
+    // A0 世1 😀2 flag3 heart+VS16 4 family(ZWJ)5 b6 \r7
+    const std::string world = "\xE4\xB8\x96";
+    const std::string smile = "\xF0\x9F\x98\x80";
+    const std::string flag = "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6";
+    const std::string heart = "\xE2\x9D\xA4\xEF\xB8\x8F";
+    const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7";
+    doc->Insert("A" + world + smile + flag + heart + family + "b\r");
+    editor.LayoutDocument(true);
+
+    cWSEditorView view(&editor);
+    view.SetBounds({0, 0, 60, 200});
+
+    int start = CaretColumnAt(editor, view, 0);
+    int row = view.GetCaretRow();
+
+    SUBCASE("the cells and the caret")
+    {
+        std::vector<int> expected = {0, 1, 3, 5, 7, 9, 11, 12};
+        for (size_t pos = 0; pos < expected.size(); ++pos)
+        {
+            CAPTURE(pos);
+            CHECK(CaretColumnAt(editor, view, static_cast<POSITION_T>(pos)) == start + expected[pos]);
+        }
+
+        doc->SetPosition(0);
+        wordstartui::cScreen screen;
+        screen.Resize(60, 200);
+        view.Draw(screen);
+        std::vector<std::string> heads = {"A", world, smile, flag, heart, family, "b"};
+        int col = start;
+        for (const std::string& head : heads)
+        {
+            CAPTURE(col);
+            const wordstartui::sCell* cell = screen.GetCell(row, col);
+            REQUIRE(cell != nullptr);
+            CHECK(cell->textUtf8 == head);
+            CHECK(cell->wideTail == false);
+            if (head.size() > 1)
+            {
+                CHECK(cell->width == 2);
+                const wordstartui::sCell* tail = screen.GetCell(row, col + 1);
+                REQUIRE(tail != nullptr);
+                CHECK(tail->wideTail == true);
+                col += 2;
+            }
+            else
+            {
+                CHECK(cell->width == 1);
+                col += 1;
+            }
+        }
+
+        // x on the tail of 世 blanks 世; y on the head of 😀 blanks its tail
+        wordstartui::sStyle style = screen.GetCell(row, start)->style;
+        screen.PutCell(row, start + 2, "x", style);
+        screen.PutCell(row, start + 3, "y", style);
+        CHECK(screen.GetCell(row, start + 1)->textUtf8 == " ");
+        CHECK(screen.GetCell(row, start + 1)->width == 1);
+        CHECK(screen.GetCell(row, start + 2)->textUtf8 == "x");
+        CHECK(screen.GetCell(row, start + 3)->textUtf8 == "y");
+        CHECK(screen.GetCell(row, start + 4)->textUtf8 == " ");
+        CHECK(screen.GetCell(row, start + 4)->wideTail == false);
+    }
+
+    SUBCASE("a click on either half picks the grapheme")
+    {
+        std::vector<POSITION_T> clicked = {0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6};
+        for (size_t cell = 0; cell < clicked.size(); ++cell)
+        {
+            CAPTURE(cell);
+            wordstartui::sInputEvent click{};
+            click.type = wordstartui::INPUT_TYPE_MOUSE;
+            click.mouseButton = wordstartui::MOUSE_BUTTON_LEFT;
+            click.mouseAction = wordstartui::MOUSE_ACTION_PRESS;
+            click.mouseRow = row;
+            click.mouseCol = start + static_cast<int>(cell);
+            view.HandleEvent(click);
+            CHECK(doc->GetPosition() == clicked[cell]);
+        }
+    }
+
+    SUBCASE("cut by the edge of the text area: blanks, never half")
+    {
+        for (const std::string& lead : {std::string("a"), std::string("ab")})
+        {
+            CAPTURE(lead);
+            doc->Clear();
+            std::string line = lead;
+            for (int i = 0; i < 40; ++i)
+            {
+                line += world;
+            }
+            doc->Insert(line + "\r");
+            editor.LayoutDocument(true);
+
+            for (int width : {30, 31})
+            {
+                CAPTURE(width);
+                cWSEditorView narrow(&editor);
+                narrow.SetBounds({0, 0, 20, width});
+                for (POSITION_T caret : {POSITION_T(0), static_cast<POSITION_T>(lead.size() + 30)})
+                {
+                    CAPTURE(caret);
+                    doc->SetPosition(caret);
+                    narrow.EnsureCaretVisible();
+                    wordstartui::cScreen screen;
+                    screen.Resize(20, width);
+                    narrow.Draw(screen);
+                    REQUIRE(narrow.CaretVisible());
+                    int caretRow = narrow.GetCaretRow();
+                    for (int c = 0; c < width; ++c)
+                    {
+                        CAPTURE(c);
+                        const wordstartui::sCell* cell = screen.GetCell(caretRow, c);
+                        REQUIRE(cell != nullptr);
+                        if (cell->wideTail == true)
+                        {
+                            CHECK((c > 0 && screen.GetCell(caretRow, c - 1)->width == 2));
+                        }
+                        if (cell->width == 2)
+                        {
+                            CHECK((c + 1 < width && screen.GetCell(caretRow, c + 1)->wideTail == true));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

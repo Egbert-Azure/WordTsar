@@ -470,8 +470,10 @@ public:
     void RemoveListener(cDocumentListener* listener) ;
 
     // --- Unicode / Grapheme ---
-    size_t GraphemeCount(const std::string& text, std::vector<POSITION_T>& offsets);
+    static size_t GraphemeCount(const std::string& text, std::vector<POSITION_T>& offsets);
     size_t GetCodePoints(const std::string &text, std::u32string &codepoints);
+    static std::vector<std::string> SplitGraphemes(const std::string& text);    // UTF-8 text split into graphemes
+    static int GraphemeColumns(const std::string& grapheme);                    // terminal cells of one grapheme: 1 or 2
 
     // --- Word Navigation ---
     size_t GetWordPositions(PARAGRAPH_T para, std::vector<POSITION_T> &wordstarts) ;
