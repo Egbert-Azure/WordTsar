@@ -657,3 +657,64 @@ TEST_CASE("cTextFile::LoadFile - a text file starting with MZ is text")
 {
     CHECK(LoadedText("MZ is where the notes start.\n") == "MZ is where the notes start.\n");
 }
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// Helper: UTF-8 text with Ä Ö Ü ä ö ü ß as bytes of a code page; the
+/// bytes are given in that order.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string GermanBytes(const std::string &utf8, const std::vector<int> &codes)
+{
+    const std::vector<std::string> letters = { "\xC3\x84", "\xC3\x96", "\xC3\x9C", "\xC3\xA4", "\xC3\xB6", "\xC3\xBC", "\xC3\x9F" };
+    std::string result;
+    for (size_t i = 0; i < utf8.size(); )
+    {
+        bool found = false;
+        for (size_t letter = 0; letter < letters.size(); letter++)
+        {
+            if (utf8.compare(i, 2, letters[letter]) == 0)
+            {
+                result += static_cast<char>(codes[letter]);
+                i += 2;
+                found = true;
+                break;
+            }
+        }
+        if (found == false)
+        {
+            result += utf8[i];
+            i++;
+        }
+    }
+    return result;
+}
+
+TEST_CASE("cTextFile::LoadFile - German text in Windows-1252 CP437 and CP850 and a CP437 box table are read right")
+{
+    const std::vector<int> win1252 = { 0xC4, 0xD6, 0xDC, 0xE4, 0xF6, 0xFC, 0xDF };
+    const std::vector<int> dos = { 0x8E, 0x99, 0x9A, 0x84, 0x94, 0x81, 0xE1 };      // the same in CP437 and CP850
+
+    const std::string sentence = "\xC3\x84pfel, \xC3\x96l und \xC3\x9C" "bel: der B\xC3\xA4r gr\xC3\xBC\xC3\x9Ft die Gr\xC3\xB6\xC3\x9F" "e.\n";
+    CHECK(LoadedText(GermanBytes(sentence, win1252)) == sentence);
+    CHECK(LoadedText(GermanBytes(sentence, dos)) == sentence);                      // CP437
+    CHECK(LoadedText(GermanBytes(sentence, dos)) == sentence);                      // CP850
+
+    const std::string cheese = "K\xC3\x84SE\n";
+    CHECK(LoadedText(GermanBytes(cheese, win1252)) == cheese);
+
+    // ┌──────┬────┐ │ Name │ Nr │ ├──────┼────┤ │ Bob  │ 12 │ └──────┴────┘
+    const std::string box437 =
+        "\xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC2\xC4\xC4\xC4\xC4\xBF\n"
+        "\xB3 Name \xB3 Nr \xB3\n"
+        "\xC3\xC4\xC4\xC4\xC4\xC4\xC4\xC5\xC4\xC4\xC4\xC4\xB4\n"
+        "\xB3 Bob  \xB3 12 \xB3\n"
+        "\xC0\xC4\xC4\xC4\xC4\xC4\xC4\xC1\xC4\xC4\xC4\xC4\xD9\n";
+    const std::string boxUtf8 =
+        "\xE2\x94\x8C\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\xAC\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x90\n"
+        "\xE2\x94\x82 Name \xE2\x94\x82 Nr \xE2\x94\x82\n"
+        "\xE2\x94\x9C\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\xBC\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\xA4\n"
+        "\xE2\x94\x82 Bob  \xE2\x94\x82 12 \xE2\x94\x82\n"
+        "\xE2\x94\x94\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\xB4\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x98\n";
+    CHECK(LoadedText(box437) == boxUtf8);
+}

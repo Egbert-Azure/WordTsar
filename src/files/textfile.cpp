@@ -86,6 +86,7 @@
 #include "src/core/codepage/cp1252.h"
 #include "src/core/editor/editorbase.h"
 #include "src/core/utils/safefile.h"
+#include "third-party/cpp-unicodelib/unicodelib.h"
 #include "third-party/cpp-unicodelib/unicodelib_encodings.h"
 
 /// @ingroup Editor
@@ -495,15 +496,16 @@ bool cTextFile::IsBinaryFile(const std::vector<unsigned char>& buffer, size_t le
 /// @return LATIN1, DOS_CP850, or DOS_CP437
 ///
 /// @brief
-/// Guess the legacy code page when UTF-8 validation fails. Examines
-/// high bytes (0x80-0xFF) to distinguish Windows-1252 text from DOS
-/// code page text. Bytes 0x81, 0x8D, 0x8F, 0x90 are undefined in
-/// CP1252, so their presence suggests a DOS code page. Box-drawing
-/// characters (0xB0-0xDF) also suggest DOS. Within DOS code pages,
-/// bytes 0xE0-0xEF map to Greek/math symbols in CP437 but to Latin
-/// accented characters in CP850. Defaults to LATIN1 (treated as
-/// CP1252) since it is the most common legacy encoding on modern
-/// systems.
+/// Guess the legacy code page when UTF-8 validation fails. A high byte
+/// between two ASCII letters is one vote for each of Windows-1252, CP437
+/// and CP850 that decodes it as a letter; most votes wins. Without votes
+/// the box-drawing rule decides: bytes 0x81, 0x8D, 0x8F, 0x90 (undefined
+/// in CP1252) or box-drawing bytes (0xB0-0xCF) over a quarter of the high
+/// bytes mean DOS; within DOS, more 0xE0-0xEF bytes (Greek/math in CP437)
+/// than 0xD0-0xDF bytes means CP437, else CP850; otherwise LATIN1
+/// (treated as CP1252). On a tie of votes the box-drawing rule chooses
+/// among the tied pages; if it picks none of them, Windows-1252 if tied,
+/// else CP437, then CP850.
 ///
 /////////////////////////////////////////////////////////////////////////////
 eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer, size_t length)
@@ -556,8 +558,8 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
         return eTextEncoding::UTF8;
     }
 
-    // If we see undefined CP1252 bytes or significant box-drawing,
-    // this is a DOS code page file
+    // Box-drawing rule
+    eTextEncoding boxRule = eTextEncoding::LATIN1;
     if (cp1252Undefined > 0 || boxDrawing > highByteCount / 4)
     {
         // Distinguish CP437 from CP850:
@@ -566,15 +568,70 @@ eTextEncoding cTextFile::GuessCodePage(const std::vector<unsigned char>& buffer,
         // If Greek/math bytes dominate over Latin accented bytes, choose CP437
         if (greekMath > latinAccented && greekMath > 0)
         {
-            return eTextEncoding::DOS_CP437;
+            boxRule = eTextEncoding::DOS_CP437;
         }
-
-        // Default DOS code page is CP850 (broader Western European coverage)
-        return eTextEncoding::DOS_CP850;
+        else
+        {
+            boxRule = eTextEncoding::DOS_CP850;
+        }
     }
 
-    // Default to Latin-1/CP1252 (most common legacy encoding)
-    return eTextEncoding::LATIN1;
+    // Letter votes: a high byte between two ASCII letters is one vote for
+    // each code page that decodes it as a letter
+    cCodePageWin1252 cp1252;
+    cCodePage437 cp437;
+    cCodePage850 cp850;
+    const eTextEncoding pages[3] = { eTextEncoding::LATIN1, eTextEncoding::DOS_CP437, eTextEncoding::DOS_CP850 };
+    int votes[3] = { 0, 0, 0 };
+    auto asciiLetter = [](unsigned char ch)
+    {
+        return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+    };
+    auto letter = [](unsigned long codepoint)
+    {
+        return codepoint != UINT32_MAX && unicode::is_letter(static_cast<char32_t>(codepoint));
+    };
+    for (size_t i = 1; i + 1 < length; i++)
+    {
+        unsigned char byte = buffer[i];
+        if (byte >= 0x80 && asciiLetter(buffer[i - 1]) && asciiLetter(buffer[i + 1]))
+        {
+            votes[0] += letter(cp1252.toUTF8(byte)) ? 1 : 0;
+            votes[1] += letter(cp437.toUTF8(byte)) ? 1 : 0;
+            votes[2] += letter(cp850.toUTF8(byte)) ? 1 : 0;
+        }
+    }
+
+    int most = std::max({ votes[0], votes[1], votes[2] });
+    if (most == 0)
+    {
+        return boxRule;
+    }
+
+    // Most votes wins. On a tie the box-drawing rule chooses among the tied
+    // pages; if it picks none of them, Windows-1252 if tied, else CP437, CP850.
+    bool tied[3];
+    int tiedCount = 0;
+    for (int page = 0; page < 3; page++)
+    {
+        tied[page] = (votes[page] == most);
+        tiedCount += tied[page] ? 1 : 0;
+    }
+    for (int page = 0; page < 3; page++)
+    {
+        if (tied[page] && (tiedCount == 1 || pages[page] == boxRule))
+        {
+            return pages[page];
+        }
+    }
+    for (int page = 0; page < 3; page++)
+    {
+        if (tied[page])
+        {
+            return pages[page];
+        }
+    }
+    return boxRule;
 }
 
 /////////////////////////////////////////////////////////////////////////////
