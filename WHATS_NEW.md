@@ -2,7 +2,7 @@
 
 Release history for WordTsar, in reverse chronological order.
 
-## Unreleased
+## 0.21.0 (2026-12-11) Upstream merge
 
 ### Merged from upstream WordTsar 0.5.1893
 
