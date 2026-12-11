@@ -1348,26 +1348,7 @@ bool cWordStarInput::HandleSpecialKey(eSpecialKey key, bool shift, bool ctrl, bo
 
         case SPECIAL_ESCAPE:
         {
-            // Cancel any active chord mode. See the identical guard in
-            // HandleKey's ch==27 branch for why the display restore is
-            // conditional -- mOldHelpStatus is only meaningful once a real
-            // chord has actually been entered.
-            bool hadActiveChord = mControlMMode || mControlKMode || mControlOMode
-                                || mControlPMode || mControlQMode || mControlKZMode ;
-
-            mControlMMode = false ;
-            mControlKMode = false ;
-            mControlOMode = false ;
-            mControlPMode = false ;
-            mControlQMode = false ;
-            mControlKZMode = false ;
-            mControlONMode = false ;
-            mWaitingForHelpTarget = false ;
-            mWaitingForHelpChordTarget = false ;
-            if(hadActiveChord == true)
-            {
-                mEditor->mHelpDisplay = mOldHelpStatus ;
-            }
+            CancelPrefix() ;
             break ;
         }
 
@@ -1446,6 +1427,38 @@ bool cWordStarInput::HandleSpecialKey(eSpecialKey key, bool shift, bool ctrl, bo
 eHelpDisplay cWordStarInput::GetHelpStatus(void)
 {
         return mEditor->mHelpDisplay ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Cancels any active chord mode and its help menu, as Escape does. See
+/// the identical guard in HandleKey's ch==27 branch for why the display
+/// restore is conditional: mOldHelpStatus is only meaningful once a real
+/// chord has been entered.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWordStarInput::CancelPrefix(void)
+{
+    bool hadActiveChord = mControlMMode || mControlKMode || mControlOMode
+                        || mControlPMode || mControlQMode || mControlKZMode ;
+
+    mControlMMode = false ;
+    mControlKMode = false ;
+    mControlOMode = false ;
+    mControlPMode = false ;
+    mControlQMode = false ;
+    mControlKZMode = false ;
+    mControlONMode = false ;
+    mWaitingForHelpTarget = false ;
+    mWaitingForHelpChordTarget = false ;
+    if(hadActiveChord == true)
+    {
+        mEditor->mHelpDisplay = mOldHelpStatus ;
+    }
 }
 
 

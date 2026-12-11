@@ -262,6 +262,10 @@ public:
     void SetInputMode(eInputMode mode);
     eInputMode GetInputMode(void) const;
 
+    // --- Reveal codes pane: pending prefix and help menu ---
+    void CancelPrefix(void);
+    eHelpDisplay GetFocusedHelp(void);
+
     // --- Key path (see cEditorBase::FeedKey) ---
     IInputHandler* GetInput(void) const override;
     void BeforeKey(const sKeyStroke& key) override;

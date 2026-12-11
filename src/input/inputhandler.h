@@ -116,6 +116,9 @@ public:
 
     // Get the current help display status for the active command mode.
     virtual eHelpDisplay GetHelpStatus(void) = 0;
+
+    // Cancel a pending command sequence, as Escape does.
+    virtual void CancelPrefix(void) = 0;
 };
 
 /// @}

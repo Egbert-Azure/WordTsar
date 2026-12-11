@@ -112,6 +112,7 @@ public:
     bool HandleSpecialKey(eSpecialKey key, bool shift = false,
                           bool ctrl = false, bool alt = false) override ;
     eHelpDisplay GetHelpStatus(void) override ;
+    void CancelPrefix(void) override ;
 
 //private:
     void OnControlMChar(char key) ;

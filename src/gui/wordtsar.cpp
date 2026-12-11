@@ -875,6 +875,7 @@ void cWordTsar::UpdateStatus(cEditorCtrl *editor)
 
     sStatus cstatus ;
     editor->GetStatus(cstatus) ;
+    cstatus.help = editor->GetFocusedHelp() ;
 
     // Help level gates whether the delayed ^K/^Q/^O/^P/^M submenus ever
     // appear (WordStar 7 manual, "Change Help Level": submenus show only at

@@ -19054,3 +19054,66 @@ TEST_CASE("Main window - startup applies the Preferences margins and page offset
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+TEST_CASE("Main window - reveal codes pane shows its key help and a pane switch cancels its command")
+{
+    ensureQApplication();
+
+    std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-revealhelp-XXXXXX").string();
+    REQUIRE(mkdtemp(dir.data()) != nullptr);
+    const std::string oldHome = std::getenv("HOME");
+    const char* oldXdgEnv = std::getenv("XDG_CONFIG_HOME");
+    const std::string oldXdg = oldXdgEnv != nullptr ? oldXdgEnv : "";
+    setenv("HOME", dir.c_str(), 1);
+    setenv("XDG_CONFIG_HOME", (dir + "/.config").c_str(), 1);
+    REQUIRE(cConfig::GetConfigFilePath().find(dir) == 0);
+
+    static char name[] = "WordTsar";
+    static char* args[] = {name, nullptr};
+    auto* window = new cWordTsar(1, args);
+    cEditorCtrl* editor = window->GetEditorCtrl();
+    editor->mHelpLevel = 3;
+    window->ToggleRevealCodes();
+    cEditorCtrl* codes = nullptr;
+    for (cEditorCtrl* candidate : window->findChildren<cEditorCtrl*>())
+    {
+        if (candidate != editor)
+        {
+            codes = candidate;
+        }
+    }
+    REQUIRE(codes != nullptr);
+    codes->mHelpLevel = 3;
+
+    // ^K typed in the reveal codes pane, which has the focus
+    editor->mHasFocusDim = false;
+    codes->mHasFocusDim = true;
+    codes->mInput->HandleKey(CTRL_K, false);
+    REQUIRE(codes->mInput->CheckControlMode() == true);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+        window->UpdateStatus(editor);
+    }
+    QLabel* helpK = window->findChild<QLabel*>("mHelpKCtrl");
+    REQUIRE(helpK != nullptr);
+    CHECK_FALSE(helpK->isHidden());
+
+    // the page view gets the focus: the pending ^K is cancelled
+    QFocusEvent focusIn(QEvent::FocusIn, Qt::MouseFocusReason);
+    QApplication::sendEvent(editor, &focusIn);
+    CHECK(codes->mInput->CheckControlMode() == false);
+
+    delete window;
+    setenv("HOME", oldHome.c_str(), 1);
+    if (oldXdgEnv != nullptr)
+    {
+        setenv("XDG_CONFIG_HOME", oldXdg.c_str(), 1);
+    }
+    else
+    {
+        unsetenv("XDG_CONFIG_HOME");
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}

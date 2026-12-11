@@ -798,6 +798,23 @@ eHelpDisplay cModernInput::GetHelpStatus(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return nothing
+///
+/// @brief
+/// Cancels a pending Alt+K, Alt+Q, Alt+O or Alt+P sequence.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cModernInput::CancelPrefix(void)
+{
+    mAltKMode = false ;
+    mAltQMode = false ;
+    mAltOMode = false ;
+    mAltPMode = false ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  char key  [in] the follow-up key after Alt+K
 ///
 /// @return nothing

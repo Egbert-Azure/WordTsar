@@ -4215,8 +4215,52 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
 void cEditorCtrl::focusInEvent(QFocusEvent* event)
 {
     mHasFocusDim = true;
+
+    // A command waiting in the other pane is cancelled
+    if (mSiblingEditor != nullptr)
+    {
+        static_cast<cEditorCtrl*>(mSiblingEditor)->CancelPrefix();
+    }
+
     update();
     QWidget::focusInEvent(event);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Cancels a pending command sequence (^K, ^O, ... or Alt+K, ...) and its
+/// help menu, as Escape does.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::CancelPrefix(void)
+{
+    if (mInput != nullptr)
+    {
+        mInput->CancelPrefix();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return eHelpDisplay - the help menu to show
+///
+/// @brief
+/// Returns the help state of the pane with keyboard focus: the sibling
+/// (reveal codes) editor's when it has focus, else this editor's.
+///
+/////////////////////////////////////////////////////////////////////////////
+eHelpDisplay cEditorCtrl::GetFocusedHelp(void)
+{
+    if ((mSiblingEditor != nullptr) && (static_cast<cEditorCtrl*>(mSiblingEditor)->mHasFocusDim == true))
+    {
+        return mSiblingEditor->mHelpDisplay;
+    }
+    return mHelpDisplay;
 }
 
 
