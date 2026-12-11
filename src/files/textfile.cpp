@@ -1147,16 +1147,51 @@ bool cTextFile::LoadFile(std::string filename)
 ///
 /// @brief
 /// Save document as UTF-8 plain text with the document's line ending.
-/// Uses cDocument::GetPlainText(): a tab marker is written as a tab, other
-/// markers and the end-of-file marker are not written. The document's text
-/// tail (cDocument::GetTextTail) is written after the text. Writes
-/// through safefile::Write().
+/// Text, tabs and raw bytes as cDocument::GetPlainText() writes them; a line
+/// feed marker is a line ending, a non-breaking space marker U+00A0 and a
+/// variable its &X& text. Other markers and the end-of-file marker are not
+/// written. The document's text tail (cDocument::GetTextTail) is written
+/// after the text. Writes through safefile::Write().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cTextFile::SaveFile(std::string filename, POSITION_T length)
 {
-    return safefile::Write(filename,
-                           mDocument->GetPlainText(0, length, mDocument->GetLineEnding()) + mDocument->GetTextTail());
+    const std::string lineEnding = mDocument->GetLineEnding();
+    std::string text;
+    POSITION_T start = 0;
+    for (POSITION_T pos = 0; pos < length; pos++)
+    {
+        std::string ch = mDocument->GetCharNoAdvance(pos);
+        if (ch.length() != 1 || static_cast<unsigned char>(ch[0]) != MARKER_CHAR)
+        {
+            continue;
+        }
+
+        std::string code;
+        switch (mDocument->GetControlChar(pos))
+        {
+            case STYLE_LINEFEED:
+                code = lineEnding;
+                break;
+
+            case STYLE_NOBREAK_SPACE:
+                code = "\xC2\xA0";
+                break;
+
+            case STYLE_VARIABLE:
+                code = std::string("&") + VariableCharFromType(mDocument->GetVariable(pos)) + "&";
+                break;
+
+            default:
+                continue;
+        }
+
+        text += mDocument->GetPlainText(start, pos, lineEnding) + code;
+        start = pos + 1;
+    }
+    text += mDocument->GetPlainText(start, length, lineEnding);
+
+    return safefile::Write(filename, text + mDocument->GetTextTail());
 }
 
 /////////////////////////////////////////////////////////////////////////////

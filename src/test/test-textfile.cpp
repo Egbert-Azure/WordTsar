@@ -238,7 +238,7 @@ static std::string TextRoundTrip(const std::string &bytes)
 }
 
 
-TEST_CASE("cTextFile::SaveFile - a tab marker is a tab, other markers are nothing")
+TEST_CASE("cTextFile::SaveFile - codes plain text can hold are written and other markers are nothing")
 {
     std::filesystem::path dir = MakeTempDir();
     std::filesystem::path path = dir / "markers.txt";
@@ -295,11 +295,15 @@ TEST_CASE("cTextFile::SaveFile - a tab marker is a tab, other markers are nothin
     doc.InsertFootnote(comment);
     doc.InsertEndnote(endnote);
     doc.Insert("D");
+    doc.Insert(static_cast<CHAR_T>(STYLE_NOBREAK_SPACE));
+    doc.Insert("E");
+    doc.Insert(static_cast<CHAR_T>(STYLE_LINEFEED));
+    doc.Insert("F");
 
     cTextFile file;
     file.mDocument = &doc;
     REQUIRE(file.SaveFile(path.string(), doc.GetTextSize()));
-    CHECK(ReadFileBytes(path) == "A\tBCD");
+    CHECK(ReadFileBytes(path) == "A\tBC&@&D\xC2\xA0" "E\nF");
 
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
