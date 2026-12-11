@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include <csignal>
 #include <unistd.h>
 
 
@@ -909,6 +910,12 @@ std::vector<wordstartui::sInputEvent> DriverEvents(const std::string& bytes)
     REQUIRE(dup2(fds[0], STDIN_FILENO) == STDIN_FILENO);
     close(fds[0]);
 
+    // The end of the pipe reads as a lost terminal, which raises SIGHUP
+    struct sigaction ignore {};
+    struct sigaction previous {};
+    ignore.sa_handler = SIG_IGN;
+    sigaction(SIGHUP, &ignore, &previous);
+
     std::vector<wordstartui::sInputEvent> events;
     {
         wordstartui::cTerminalDriverPosix driver;
@@ -922,9 +929,17 @@ std::vector<wordstartui::sInputEvent> DriverEvents(const std::string& bytes)
         }
     }
 
+    sigaction(SIGHUP, &previous, nullptr);
     dup2(savedStdin, STDIN_FILENO);
     close(savedStdin);
     return events;
+}
+
+volatile sig_atomic_t gHangupSeen = 0;
+
+void RecordHangup(int /*sig*/)
+{
+    gHangupSeen = 1;
 }
 
 bool IsEscapeEvent(const wordstartui::sInputEvent& event)
@@ -932,6 +947,38 @@ bool IsEscapeEvent(const wordstartui::sInputEvent& event)
     return (event.type == wordstartui::INPUT_TYPE_SPECIAL) && (event.special == wordstartui::SPECIAL_KEY_ESCAPE);
 }
 
+}
+
+
+TEST_CASE("TUI terminal driver - a lost terminal raises SIGHUP")
+{
+    int fds[2];
+    REQUIRE(pipe(fds) == 0);
+    close(fds[1]);
+    int savedStdin = dup(STDIN_FILENO);
+    REQUIRE(savedStdin >= 0);
+    REQUIRE(dup2(fds[0], STDIN_FILENO) == STDIN_FILENO);
+    close(fds[0]);
+
+    struct sigaction record {};
+    struct sigaction previous {};
+    record.sa_handler = RecordHangup;
+    sigaction(SIGHUP, &record, &previous);
+    gHangupSeen = 0;
+
+    bool read = true;
+    {
+        wordstartui::cTerminalDriverPosix driver;
+        wordstartui::sInputEvent event{};
+        read = driver.ReadEvent(event, 0);
+    }
+
+    sigaction(SIGHUP, &previous, nullptr);
+    dup2(savedStdin, STDIN_FILENO);
+    close(savedStdin);
+
+    CHECK(read == false);
+    CHECK(gHangupSeen == 1);
 }
 
 

@@ -69,8 +69,9 @@ using wordstartui::sColor;
 namespace
 {
 
-// Set by the SIGTERM/SIGHUP/SIGINT handler. The frame loop polls it and runs
-// the emergency save in normal context (the handler stays async-signal-safe).
+// Set by the SIGTERM/SIGHUP/SIGINT handler; the terminal driver raises SIGHUP
+// when the terminal is lost. The frame loop and the modal loops poll it; the
+// emergency save runs in normal context (the handler stays async-signal-safe).
 volatile sig_atomic_t gShutdownPending = 0;
 
 void EmergencySignalHandler(int /*sig*/)
@@ -521,6 +522,7 @@ bool cWSWordTsar::HostCanRunModal(void)
 ///
 /// @brief
 /// Run a plain dialog modally over the editor until it reports a result.
+/// A termination signal or a lost terminal ends it and the application.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::HostRunModal(wordstartui::cDialog& dialog)
@@ -548,6 +550,10 @@ void cWSWordTsar::HostRunModal(wordstartui::cDialog& dialog)
     RunModalLoop(
         [this, &dialog](cScreen& screen, const cTheme& theme)
         {
+            if (gShutdownPending != 0)
+            {
+                Quit();
+            }
             Draw(screen, theme);
             dialog.Draw(screen, theme);
         },
@@ -566,7 +572,8 @@ void cWSWordTsar::HostRunModal(wordstartui::cDialog& dialog)
 /// @return nothing
 ///
 /// @brief
-/// Run a custom modal (non-cDialog) over the editor.
+/// Run a custom modal (non-cDialog) over the editor. A termination signal
+/// or a lost terminal ends it and the application.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::HostRunModalRaw(
@@ -593,6 +600,10 @@ void cWSWordTsar::HostRunModalRaw(
     RunModalLoop(
         [this, &draw](cScreen& screen, const cTheme& theme)
         {
+            if (gShutdownPending != 0)
+            {
+                Quit();
+            }
             Draw(screen, theme);
             draw(screen, theme);
         },

@@ -635,6 +635,7 @@ void cTerminalDriverPosix::InitializeEvent(sInputEvent& event) const
 ///
 /// @brief
 /// Read one byte using poll so resize and idle redraws can be processed.
+/// A hangup, an error, the end of input or a failed read raises SIGHUP.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cTerminalDriverPosix::ReadByte(uint8_t& byte, int timeoutMs)
@@ -653,6 +654,10 @@ bool cTerminalDriverPosix::ReadByte(uint8_t& byte, int timeoutMs)
 
     if ((descriptor.revents & POLLIN) == 0)
     {
+        if ((descriptor.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0)
+        {
+            raise(SIGHUP);
+        }
         return false;
     }
 
@@ -661,6 +666,12 @@ bool cTerminalDriverPosix::ReadByte(uint8_t& byte, int timeoutMs)
     if (readResult == 1)
     {
         return true;
+    }
+
+    // Terminal gone (end of file or read error): reported as a hangup
+    if ((readResult == 0) || ((errno != EINTR) && (errno != EAGAIN)))
+    {
+        raise(SIGHUP);
     }
 
     return false;
