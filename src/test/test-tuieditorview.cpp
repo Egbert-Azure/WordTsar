@@ -1107,6 +1107,34 @@ TEST_CASE("cWSEditorCtrl - spell check Replace with a suggestion that ends in th
 }
 
 
+TEST_CASE("cWSEditorCtrl - spell check Replace in overwrite mode keeps the text after the word")
+{
+    const std::string language = "en_US";
+    cSpellChecker checker(language);
+    REQUIRE(checker.CheckWord("subjct") == false);
+    std::vector<std::string> suggestions = checker.suggestions("subjct");
+    REQUIRE(suggestions.empty() == false);
+
+    cWSEditorCtrl editor;
+    cSpellScriptHost host;
+    editor.SetDialogHost(&host);
+    editor.mSpellCheckLanguage = language;
+    editor.mInsertMode = false;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("subjct cat sat");
+    editor.LayoutDocument(true);
+    doc->SetPosition(0);
+
+    host.QueueText("1");
+    editor.SpellCheckDocument();
+
+    std::string text = doc->GetText();
+    text = text.substr(0, text.find('\x1A'));
+    text = text.substr(0, text.find('\x7F'));
+    CHECK(text == suggestions[0] + " cat sat");
+}
+
+
 TEST_CASE("cWSEditorCtrl - ^KS on an opened Word file saves NAME.ws, Save As .docx writes a Word file")
 {
     std::string pattern =

@@ -558,7 +558,12 @@ void cSpellCheck::ReplaceWord(POSITION_T docWordStart, POSITION_T docWordEnd, co
 
     mEditor->DeleteBlock() ;
     doc->SetPosition(docWordStart) ;
+
+    // the replacement is inserted, also in overwrite mode
+    bool insertMode = mEditor->mInsertMode ;
+    mEditor->mInsertMode = true ;
     mEditor->InsertWordStarString(replacement) ;
+    mEditor->mInsertMode = insertMode ;
 
     doc->AdjustSavedBlocks(replacedEnd, doc->GetTextSize() - sizeBefore) ;
 }

@@ -212,6 +212,37 @@ TEST_CASE("cSpellCheck - Document check after an em dash and a curly apostrophe 
     CHECK(text == "He said \xE2\x80\x94 don\xE2\x80\x99t doubt the " + suggestions[0] + ", ok.");
 }
 
+TEST_CASE("cSpellCheck - Replacing a word in overwrite mode keeps the text after it")
+{
+    ensureQApplication();
+
+    const std::string language = "en_US";
+    cSpellChecker checker(language);
+    REQUIRE(checker.CheckWord("subjct") == false);
+    std::vector<std::string> suggestions = checker.suggestions("subjct");
+    REQUIRE(suggestions.empty() == false);
+
+    cEditorCtrl editor;
+    editor.mSpellCheckLanguage = language;
+    editor.mInsertMode = false;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("subjct cat sat");
+    editor.GetLayout()->LayoutDocument(doc);
+    doc->SetPosition(0);
+    editor.CalculateCaretPosition();
+    doc->MarkSaved();
+
+    cScriptedSpellCheck dialog(&editor, SPELLCHECKDOCUMENT);
+    dialog.mDoc = doc;
+    dialog.mCodes.push_back(1);
+    dialog.CheckDocument();
+
+    std::string text = doc->GetText();
+    text = text.substr(0, text.find('\x1A'));
+    text = text.substr(0, text.find('\x7F'));
+    CHECK(text == suggestions[0] + " cat sat");
+}
+
 TEST_CASE("cSpellCheck - Picking a suggestion replaces the word and keeps the punctuation after it")
 {
     ensureQApplication();

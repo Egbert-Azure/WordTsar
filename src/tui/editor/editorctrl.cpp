@@ -3572,7 +3572,12 @@ void cWSEditorCtrl::SpellCheckDocument(void)
                         POSITION_T sizeBefore = mDocument->GetTextSize();
                         mDocument->SetPosition(pos);
                         Delete(pos, static_cast<POSITION_T>(wordGraphemeCount + trailingCount));
+
+                        // the replacement is inserted, also in overwrite mode
+                        bool insertMode = mInsertMode;
+                        mInsertMode = true;
                         InsertText(replacement);
+                        mInsertMode = insertMode;
                         mDocument->AdjustSavedBlocks(replacedEnd, mDocument->GetTextSize() - sizeBefore);
                         LayoutDocument(false);
                         resume = wordStart;
