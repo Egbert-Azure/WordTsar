@@ -301,12 +301,13 @@ void cGUIPDFPrintout::RenderHeaderFooterLine(CGContextRef ctx, const sHeaderFoot
             graphemeIndex++;
         }
 
-        // Draw underline for this segment if its font descriptor has the
-        // underline flag set. Core Text has no per-font underline attribute
-        // akin to Qt's, so draw manually -- same as the TUI renderer.
+        // Draw underline (font descriptor flag) and strikethrough (segment
+        // flag). Core Text has no per-font underline or strike-out attribute
+        // akin to Qt's, so draw manually: underline below the baseline,
+        // strikethrough through the middle of the letters.
         {
             QFont qfont = FontUtils::FontFromDescriptor(segment.font);
-            if (qfont.underline() && !segment.position.empty())
+            if ((qfont.underline() || segment.isStrikethrough) && !segment.position.empty())
             {
                 double pointSize = qfont.pointSizeF();
                 if (pointSize <= 0)
@@ -336,9 +337,14 @@ void cGUIPDFPrintout::RenderHeaderFooterLine(CGContextRef ctx, const sHeaderFoot
                 {
                     baselineY = pageHeightPt - TwipsToPoints(line.pagey + segment.segmentheight);
                 }
-                double lineDrawY = baselineY - underlineOffset;
-
-                DrawUnderline(ctx, segment.textcolor, startX, endX, lineDrawY, underlineThickness);
+                if (qfont.underline())
+                {
+                    DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY - underlineOffset, underlineThickness);
+                }
+                if (segment.isStrikethrough)
+                {
+                    DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY + pointSize * 0.3, underlineThickness);
+                }
             }
         }
 
@@ -489,12 +495,13 @@ void cGUIPDFPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segm
         DrawGrapheme(ctx, ctFont, segment.textcolor, "-", pdfX, pdfY);
     }
 
-    // Draw underline if the font descriptor has the underline flag set.
-    // Core Text has no per-font underline attribute akin to Qt's, so draw
-    // manually -- same as the TUI renderer.
+    // Draw underline (font descriptor flag) and strikethrough (segment flag).
+    // Core Text has no per-font underline or strike-out attribute akin to
+    // Qt's, so draw manually: underline below the baseline, strikethrough
+    // through the middle of the letters.
     {
         QFont qfont = FontUtils::FontFromDescriptor(segment.font);
-        if (qfont.underline() && !segment.position.empty())
+        if ((qfont.underline() || segment.isStrikethrough) && !segment.position.empty())
         {
             double pointSize = qfont.pointSizeF();
             if (pointSize <= 0)
@@ -522,9 +529,14 @@ void cGUIPDFPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segm
             {
                 baselineY = pageHeightPt - TwipsToPoints(lineY + segment.segmentheight);
             }
-            double lineDrawY = baselineY - underlineOffset;
-
-            DrawUnderline(ctx, segment.textcolor, startX, endX, lineDrawY, underlineThickness);
+            if (qfont.underline())
+            {
+                DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY - underlineOffset, underlineThickness);
+            }
+            if (segment.isStrikethrough)
+            {
+                DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY + pointSize * 0.3, underlineThickness);
+            }
         }
     }
 }

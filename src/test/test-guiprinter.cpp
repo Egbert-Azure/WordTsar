@@ -87,6 +87,43 @@ namespace
         return pageCount;
     }
 
+    void CountStroke(CGPDFScannerRef, void* info)
+    {
+        ++*static_cast<int*>(info);
+    }
+
+    // Number of stroke operators (S) on the first page of a PDF, or -1.
+    int CountPDFStrokes(const std::string& path)
+    {
+        CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault,
+            reinterpret_cast<const UInt8*>(path.c_str()),
+            static_cast<CFIndex>(path.length()),
+            false);
+        if (!url)
+        {
+            return -1;
+        }
+        CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL(url);
+        CFRelease(url);
+        if (!pdf)
+        {
+            return -1;
+        }
+
+        int strokes = 0;
+        CGPDFOperatorTableRef table = CGPDFOperatorTableCreate();
+        CGPDFOperatorTableSetCallback(table, "S", CountStroke);
+        CGPDFContentStreamRef stream = CGPDFContentStreamCreateWithPage(CGPDFDocumentGetPage(pdf, 1));
+        CGPDFScannerRef scanner = CGPDFScannerCreate(stream, table, &strokes);
+        CGPDFScannerScan(scanner);
+        CGPDFScannerRelease(scanner);
+        CGPDFContentStreamRelease(stream);
+        CGPDFOperatorTableRelease(table);
+        CGPDFDocumentRelease(pdf);
+        return strokes;
+    }
+
     // Unique temp path for a test's generated PDF, cleaned up by the caller.
     std::string TempPDFPath(const char* label)
     {
@@ -401,4 +438,31 @@ TEST_CASE("Printing a PDF uses paper of the PDF page size")
 
         std::remove(path.c_str());
     }
+}
+
+
+TEST_CASE("GeneratePDF draws a line through ^PX text")
+{
+    ensureQApplication();
+
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayout* layout = dynamic_cast<cLayout*>(editor.GetLayout());
+    layout->SetDocument(doc);
+
+    doc->Insert("Plain ");
+    doc->BeginStrikeThrough();
+    doc->Insert("struck");
+    doc->EndStrikeThrough();
+    doc->Insert(" plain");
+
+    layout->LayoutDocument(doc);
+
+    cGUIPDFPrintout printout(&editor);
+    std::string path = TempPDFPath("strikethrough");
+
+    REQUIRE(printout.GeneratePDF(path));
+    CHECK(CountPDFStrokes(path) == 1);
+
+    std::remove(path.c_str());
 }
