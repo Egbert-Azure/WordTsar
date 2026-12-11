@@ -28,6 +28,24 @@
 #include "src/core/document/document.h"
 #include "src/files/rtf/read/rtfparser.h"
 
+#include <QApplication>
+
+namespace
+{
+
+int rtfArgc = 0 ;
+char *rtfArgv[] = {nullptr} ;
+
+void EnsureQApplication(void)
+{
+    if (QApplication::instance() == nullptr)
+    {
+        new QApplication(rtfArgc, rtfArgv) ;
+    }
+}
+
+}
+
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -1522,6 +1540,21 @@ TEST_SUITE("RTF Reader")
             }
         }
         CHECK(found) ;
+    }
+
+
+    TEST_CASE("\\upr reads the Unicode text of its \\ud group")
+    {
+        EnsureQApplication() ;
+
+        std::string rtf = "{\\rtf1 a{\\upr{x?y}{\\*\\ud{x\\u955?y}}}b}" ;
+        std::string all ;
+        for(auto &p : ParseRTF(rtf))
+        {
+            all += p ;
+        }
+        CHECK(all.find("ax\xCE\xBByb") != std::string::npos) ;
+        CHECK(all.find("x?y") == std::string::npos) ;
     }
 
 

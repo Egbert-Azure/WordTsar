@@ -885,6 +885,30 @@ void cRTFParser::FormatGroup(cRTFGroup *group)
         mFirstColumn = false ;
     }
 
+    else if(type == "upr")
+    {
+        // \upr{ANSI}{\*\ud{Unicode}}: only the groups inside \ud are read
+        for(size_t loop = 0; loop < group->mChildren.size(); loop++)
+        {
+            if(group->mChildren[loop]->mType != eRTFTypeGroup)
+            {
+                continue ;
+            }
+            cRTFGroup *subgroup = static_cast<cRTFGroup *>(group->mChildren[loop]) ;
+            if(subgroup->IsDestination() == false || subgroup->GetType() != "ud")
+            {
+                continue ;
+            }
+            for(size_t inner = 0; inner < subgroup->mChildren.size(); inner++)
+            {
+                if(subgroup->mChildren[inner]->mType == eRTFTypeGroup)
+                {
+                    FormatGroup(static_cast<cRTFGroup *>(subgroup->mChildren[inner])) ;
+                }
+            }
+        }
+    }
+
     else if(group->IsDestination())
     {
         // Check for known \* destinations
