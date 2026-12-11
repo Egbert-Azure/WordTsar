@@ -259,6 +259,10 @@ cEditorBase::cEditorBase(void)
 /////////////////////////////////////////////////////////////////////////////
 cEditorBase::~cEditorBase(void)
 {
+    if (mRecoveryKeep == false)
+    {
+        RemoveRecoveryFile();
+    }
     delete mMacro;
 }
 
@@ -1447,13 +1451,15 @@ std::string cEditorBase::SaveAsSuggestion(void) const
 /// @return nothing
 ///
 /// @brief
-/// For a damaged file, protects the file and its -bak.ws, if that exists,
-/// from every later backup, and picks a backup name in the temp folder
+/// Removes the recovery file of the document the load replaced. For a
+/// damaged file, protects the file and its -bak.ws, if that exists, from
+/// every later backup, and picks a backup name in the temp folder
 /// that does not exist yet. Any other load protects nothing.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::NoteLoadedFile(const std::string& path, bool damaged)
 {
+    RemoveRecoveryFile() ;
     mBackupProtected.clear() ;
     mSafeBackupFileName.clear() ;
     if (damaged == false)
@@ -1672,11 +1678,12 @@ std::string cEditorBase::KeptBackupMessage(const std::string& kept) const
 ///
 /// @brief
 /// Sets mBackupFileName to the untitled document's backup in the temp
-/// folder.
+/// folder and removes the recovery file of the document that was closed.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::ResetBackupName(void)
 {
+    RemoveRecoveryFile() ;
     mBackupFileName = (std::filesystem::temp_directory_path() /
         ("WordTsar-" + mBackupUuid + "-bak.ws")).string() ;
 }
@@ -1708,6 +1715,153 @@ void cEditorBase::NoteBackupWritten(void)
     {
         mBackupChangeCount = mDocument->GetChangeCount() ;
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the recovery file now holds the document
+///
+/// @brief
+/// Writes the document as a WordStar file with the trailer fields: the
+/// document's file, code page, text file state, line ending, Word or RTF
+/// name, cursor, place markers and block. The first write takes the lock
+/// of recoveryfile::PathFor(mBackupUuid). Shows no dialog. Note editors
+/// and editors that share another editor's document write nothing.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::WriteRecoveryFile(void)
+{
+    if ((mDocument == nullptr) || (mOwnsDocument == false) || (mNoteOwner != nullptr))
+    {
+        return false ;
+    }
+
+    if (mRecoveryLock.IsHeld() == false)
+    {
+        std::string path = recoveryfile::PathFor(mBackupUuid) ;
+        std::error_code ec ;
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec) ;
+        if (mRecoveryLock.Acquire(recoveryfile::LockPathFor(path)) == false)
+        {
+            return false ;
+        }
+        mRecoveryPath = path ;
+    }
+
+    cWordstarFile writer(this) ;
+    writer.SetSilent(true) ;
+    std::string bytes ;
+    if (writer.BuildRange(0, mDocument->GetTextSize(), bytes) == false)
+    {
+        return false ;
+    }
+
+    recoveryfile::tFields fields ;
+    if (mFileSet == true)
+    {
+        std::error_code ec ;
+        fields["original"] = std::filesystem::absolute(std::filesystem::path(mFileDir) / mFileName, ec).string() ;
+    }
+    fields["codepage"] = std::to_string(static_cast<int>(mCodePage)) ;
+    fields["textfile"] = mDocument->IsTextFile() ? "1" : "0" ;
+    fields["lineending"] = mDocument->GetLineEnding() ;
+    fields["wordstarname"] = mNeedsWordStarName ? "1" : "0" ;
+    fields["cursor"] = std::to_string(mDocument->GetPosition()) ;
+    for (int loop = 0; loop < 10; loop++)
+    {
+        fields["save" + std::to_string(loop + 1)] = std::to_string(mDocument->mSavePosition[loop]) ;
+    }
+    fields["blockstart"] = std::to_string(mDocument->mStartBlock) ;
+    fields["blockend"] = std::to_string(mDocument->mEndBlock) ;
+    fields["blockactive"] = mDocument->mBlockSet ? "1" : "0" ;
+    fields["blockhidden"] = mDocument->mBlockHidden ? "1" : "0" ;
+
+    if (recoveryfile::Write(mRecoveryPath, bytes, fields) == false)
+    {
+        return false ;
+    }
+    mRecoveryChangeCount = mDocument->GetChangeCount() ;
+    return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the recovery file was written
+///
+/// @brief
+/// The autosave part of crash recovery: writes the recovery file of a
+/// modified document that changed since the last one, and removes it once
+/// the document is unmodified.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::AutoSaveRecovery(void)
+{
+    if ((mDocument == nullptr) || (mOwnsDocument == false) || (mNoteOwner != nullptr))
+    {
+        return false ;
+    }
+    if (mDocument->IsModified() == false)
+    {
+        RemoveRecoveryFile() ;
+        return false ;
+    }
+    if ((mRecoveryPath.empty() == false) && (mDocument->GetChangeCount() == mRecoveryChangeCount))
+    {
+        return false ;
+    }
+    return WriteRecoveryFile() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the recovery file was written
+///
+/// @brief
+/// The out-of-memory and termination save: writes the recovery file of a
+/// modified document; the destructor then leaves it for the next start.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::EmergencyRecoverySave(void)
+{
+    if ((mDocument == nullptr) || (mDocument->IsModified() == false))
+    {
+        return false ;
+    }
+    if (WriteRecoveryFile() == false)
+    {
+        return false ;
+    }
+    mRecoveryKeep = true ;
+    return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Deletes the recovery file and its lock file and releases the lock.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::RemoveRecoveryFile(void)
+{
+    if (mRecoveryLock.IsHeld() == true)
+    {
+        mRecoveryLock.DeleteWith({ mRecoveryPath }) ;
+    }
+    mRecoveryLock.Release() ;
+    mRecoveryPath.clear() ;
+    mRecoveryKeep = false ;
+}
+
+
+const std::string& cEditorBase::GetRecoveryPath(void) const
+{
+    return mRecoveryPath ;
 }
 
 

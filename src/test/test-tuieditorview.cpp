@@ -176,6 +176,33 @@ TEST_CASE("cWSEditorCtrl - ^KD saves, clears and returns to the Opening screen")
 }
 
 
+TEST_CASE("cWSEditorCtrl - autosave writes the recovery file of an untitled document")
+{
+    std::string pattern =
+        (std::filesystem::temp_directory_path() / "wordtsar-recovery-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = pattern;
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cWSEditorCtrl editor;
+        editor.GetDocument()->Insert("unsaved text");
+        REQUIRE(editor.mFileSet == false);
+
+        editor.AutoSaveBackup();
+
+        std::filesystem::path recovery = editor.GetRecoveryPath();
+        REQUIRE(recovery.empty() == false);
+        CHECK(recovery.parent_path() == dir);
+        CHECK(std::filesystem::exists(recovery) == true);
+    }
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+
 TEST_CASE("cWSEditorCtrl - a failed backup marks the status message as an error")
 {
     std::string pattern =

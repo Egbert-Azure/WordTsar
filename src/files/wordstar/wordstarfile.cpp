@@ -1266,13 +1266,36 @@ bool cWordstarFile::ConfirmCodePage(const std::string &text)
 /// @return true if the file was written, false otherwise
 ///
 /// @brief
-/// Writes positions start..end as a WordStar 7 file: the header, the
-/// sequences EncodeRange() gives, then 0x1A up to the next multiple of 128
-/// bytes. The header's style offset is the size of the file. Writes
-/// through safefile::Write().
+/// Writes BuildRange() through safefile::Write().
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWordstarFile::SaveRange(std::string filename, POSITION_T start, POSITION_T end)
+{
+    std::string bytes ;
+    if(BuildRange(start, end, bytes) == false)
+    {
+        return false ;
+    }
+
+    return safefile::Write(filename, bytes) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  start [in]  - first position to write
+/// @param  end   [in]  - position after the last one to write
+/// @param  bytes [out] - the file
+///
+/// @return false if the code page warning was declined, true otherwise
+///
+/// @brief
+/// Positions start..end as a WordStar 7 file: the header, the sequences
+/// EncodeRange() gives, then 0x1A up to the next multiple of 128 bytes.
+/// The header's style offset is the size of the file.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWordstarFile::BuildRange(POSITION_T start, POSITION_T end, std::string &bytes)
 {
     if(ConfirmCodePage(start, end) == false)
     {
@@ -1306,14 +1329,14 @@ bool cWordstarFile::SaveRange(std::string filename, POSITION_T start, POSITION_T
     sprintf(header.driver, "LASERJET") ;
     header.styles = stylecounter ;
 
-    std::string bytes ;
+    bytes.clear() ;
     bytes.reserve(sizeof(sSeqIntro) + sizeof(sWSHeader) + sizeof(sSeqClose) + body.size()) ;
     bytes.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
     bytes.append(reinterpret_cast<const char *>(&header), sizeof(sWSHeader)) ;
     bytes.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
     bytes += body ;
 
-    return safefile::Write(filename, bytes) ;
+    return true ;
 }
 
 

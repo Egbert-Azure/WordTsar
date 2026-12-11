@@ -26,6 +26,7 @@
 #include "src/core/layout/layoutbase.h"
 #include "src/core/document/document.h"
 #include "src/core/document/documentlistener.h"
+#include "src/core/recovery/recoveryfile.h"
 #include <atomic>
 #include <functional>
 #include <thread>
@@ -266,6 +267,13 @@ public:
     void ResetBackupName(void);                               // Untitled backup name in the temp folder
     bool BackupNeeded(void) const;                            // The document changed since the last save, load or backup
     void NoteBackupWritten(void);                             // The document as it is now is in the backup
+
+    // Crash recovery: the document's recovery file (recoveryfile)
+    bool WriteRecoveryFile(void);                             // Write the document's recovery file
+    bool AutoSaveRecovery(void);                              // On autosave: write the recovery file of a document changed since the last one
+    bool EmergencyRecoverySave(void);                         // Out of memory or termination: write it and keep it after the editor ends
+    void RemoveRecoveryFile(void);                            // After a clean save, close or quit
+    const std::string& GetRecoveryPath(void) const;           // The recovery file written; empty when there is none
     bool PlainSaveNeeded(void) const;                         // Modified, or still named after a Word or RTF original
     void ResetAfterFailedLoad(void);                          // Empty untitled document after a failed load
     virtual bool CloseEvent(void) = 0;                        // Handle close (confirm save)
@@ -667,6 +675,10 @@ public:
     std::string mBackupUuid;            // Unique ID for untitled document temp backups
     bool mCheckNewerBackup = true;      // KeepNewerBackup() looks at the backup
     uint64_t mBackupChangeCount = 0;    // Document change count at the last save, load or backup
+    std::string mRecoveryPath;          // The recovery file written; empty when there is none
+    cFileLock mRecoveryLock;            // Held while mRecoveryPath is set
+    uint64_t mRecoveryChangeCount = 0;  // Document change count in the recovery file
+    bool mRecoveryKeep = false;         // The destructor leaves the recovery file
     bool mInsertMode;                   // Insert vs overwrite mode
     std::string mShortName;             // User's short name (config [user])
     std::string mLongName;              // User's long name (config [user])

@@ -14120,6 +14120,35 @@ TEST_CASE("GUI editor - OnAutoSaveTimer for an untitled document writes to the t
 }
 
 
+TEST_CASE("GUI editor - autosave writes an owner-only recovery file for an untitled document")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("recovery");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cEditorCtrl editor;
+        editor.GetDocument()->Insert("unsaved text\r");
+        REQUIRE(editor.mFileSet == false);
+
+        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+
+        std::filesystem::path recovery = editor.GetRecoveryPath();
+        REQUIRE(recovery.empty() == false);
+        CHECK(recovery.parent_path() == dir);
+        REQUIRE(std::filesystem::exists(recovery));
+        CHECK(std::filesystem::status(recovery).permissions() ==
+              (std::filesystem::perms::owner_read | std::filesystem::perms::owner_write));
+
+        REQUIRE(editor.SaveFile((dir / "saved.ws").string()));
+        CHECK(std::filesystem::exists(recovery) == false);
+    }
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
 TEST_CASE("GUI editor - OnAutoSaveTimer repeated invocations are stable")
 {
     ensureQApplication();

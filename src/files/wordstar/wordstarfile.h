@@ -113,6 +113,7 @@ public:
     const std::string& GetDamage(void) const ;  // Why the last load found the file damaged; empty when intact
     bool SaveFile(std::string filename, POSITION_T size) ;
     bool SaveRange(std::string filename, POSITION_T start, POSITION_T end) ;
+    bool BuildRange(POSITION_T start, POSITION_T end, std::string &bytes) ;
     bool ConfirmCodePage(POSITION_T start, POSITION_T end) ;
     bool ConfirmCodePage(const std::string &text) ;
     std::string EncodeRange(POSITION_T start, POSITION_T end, uint32_t &stylecounter) ;

@@ -3370,6 +3370,7 @@ bool cEditorCtrl::WriteBackup(void)
 /// @brief
 /// Timer callback to auto-save backup file.
 /// Called every AUTO_SAVE_INTERVAL_MS (60 seconds) to save backup.
+/// Writes the recovery file first (AutoSaveRecovery()).
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::OnAutoSaveTimer(void)
@@ -3379,6 +3380,8 @@ void cEditorCtrl::OnAutoSaveTimer(void)
     {
         return;
     }
+
+    AutoSaveRecovery();
 
     // Only save if we have a filename and backup filename and a change to back up
     if (mFileName.empty() || mBackupFileName.empty() || (BackupNeeded() == false))
@@ -7272,6 +7275,8 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
         {
             mWordTsar->SetStatus("File saved", false, 0);
         }
+
+        RemoveRecoveryFile();
 
         // Store filename and wire to layout for variable expansion
         QFileInfo saveInfo(qfilename);
