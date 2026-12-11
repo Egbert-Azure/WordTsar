@@ -543,7 +543,7 @@ TEST_CASE("DOCX writer - .tb right and decimal stops become paragraph tab stops"
 }
 
 
-TEST_CASE("RTF and DOCX - .pw writes the paper width and reads back as .pw")
+TEST_CASE("RTF and DOCX - .pw writes the paper width and an import adds no .pw")
 {
     ensureQApplication() ;
     std::filesystem::path dir = std::filesystem::temp_directory_path() / "wordtsar_pw_roundtrip" ;
@@ -557,19 +557,25 @@ TEST_CASE("RTF and DOCX - .pw writes the paper width and reads back as .pw")
 
     for (const char *name : { "pw.rtf", "pw.docx" })
     {
+        INFO(std::string(name)) ;
         std::string path = (dir / name).string() ;
         bool rtf = std::string(name).find(".rtf") != std::string::npos ;
         if (rtf)
         {
             cRTFFile writer(&editor) ;
             REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+            std::ifstream in(path, std::ios::binary) ;
+            std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) ;
+            CHECK(written.find("\\paperw11905") != std::string::npos) ;
         }
         else
         {
             cDOCXFile writer(&editor) ;
             REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+            CHECK(ExtractDocumentXml(path).find("w:w=\"11905\"") != std::string::npos) ;
         }
 
+        // reading the A4 file back gives no .pw line
         cEditorCtrl target ;
         target.GetDocument()->Clear() ;
         if (rtf)
@@ -587,13 +593,13 @@ TEST_CASE("RTF and DOCX - .pw writes the paper width and reads back as .pw")
         cDocument *loaded = target.GetDocument() ;
         for (ssize_t i = 0 ; i < loaded->GetNumberofParagraphs() ; i++)
         {
-            if (loaded->GetParagraphText(i).rfind(".pw 8.27i", 0) == 0)
+            std::string text = loaded->GetParagraphText(i) ;
+            if (text.rfind(".pw", 0) == 0 || text.rfind(".PW", 0) == 0)
             {
                 found++ ;
             }
         }
-        INFO(std::string(name)) ;
-        CHECK(found >= 1) ;
+        CHECK(found == 0) ;
     }
     std::filesystem::remove_all(dir) ;
 }

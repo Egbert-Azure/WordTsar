@@ -1774,22 +1774,6 @@ void cDOCXFile::HandleSection(pugi::xml_node node)
 //        height = atoi(temp.c_str()) ;
     }
 
-    // Paper width other than Letter: .pw, the portrait width
-    if(width > 0)
-    {
-        int paperWidth = width ;
-        int height = atoi(node.child("w:pgSz").attribute("w:h").value()) ;
-        if(height > 0)
-        {
-            paperWidth = std::min(width, height) ;
-        }
-        if(paperWidth != 12240)
-        {
-            std::string out = string_sprintf(".pw %.2fi\n", static_cast<double>(paperWidth) / TWIPSPERINCH) ;
-            mDocument->Insert(out) ;
-        }
-    }
-
     temp = node.child("w:pgMar").attribute("w:left").value() ;
     if(!temp.empty())
     {

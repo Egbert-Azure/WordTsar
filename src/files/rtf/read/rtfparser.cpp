@@ -74,7 +74,6 @@
 
 #include "rtfparser.h"
 
-#include <algorithm>
 #include <cstdint>
 
 #include "src/core/include/utils.h"
@@ -194,7 +193,6 @@ void cRTFParser::Init(cDocument *doc, cRTFFile *rtffile)
     mColumnsEmitted = false ;
     mPageNumberEmitted = false ;
     mLandscapeEmitted = false ;
-    mPaperWidthEmitted = false ;
 
     // Tab stop state
     mTabStops.clear() ;
@@ -717,7 +715,6 @@ void cRTFParser::ApplySectionProperties(void)
 
     // Reset emit-once flags so section properties are emitted for this section
     mLandscapeEmitted = false ;
-    mPaperWidthEmitted = false ;
     mHeaderMarginEmitted = false ;
     mFooterMarginEmitted = false ;
     mGutterEmitted = false ;
@@ -2317,21 +2314,6 @@ void cRTFParser::CollectHeaderFooterContent(cRTFGroup *group,
 /////////////////////////////////////////////////////////////////////////////
 void cRTFParser::EmitPageSetup(void)
 {
-    // Paper width other than Letter: .pw, the portrait width
-    if(!mPaperWidthEmitted)
-    {
-        mPaperWidthEmitted = true ;
-        int width = mLandscape ? std::min(mPaperwidth, mPaperHeight) : mPaperwidth ;
-        if(width > 0 && width != 12240)
-        {
-            CheckFirstChar() ;
-            double in = static_cast<double>(width) / TWIPSPERINCH ;
-            std::string out = string_sprintf(".pw %.2fi\n", in) ;
-            mDocument->Insert(out) ;
-            mFirstColumn = true ;
-        }
-    }
-
     // Landscape
     if(mLandscape && !mLandscapeEmitted)
     {
