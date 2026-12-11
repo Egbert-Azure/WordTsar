@@ -2809,6 +2809,18 @@ TEST_CASE("cWordstarFile - ESC FS without a closing FS loads the glyph of the st
 }
 
 
+TEST_CASE("cWordstarFile - ESC x as the last bytes of a file without 0x1A keeps x")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument *doc = editor.GetDocument();
+
+    std::string bytes = WordStar7File("").substr(0, 128) + "ab\x1B" "c";
+    EditorRoundTrip(editor, bytes);
+    CHECK(Hex(ParagraphTexts(doc), 0, 3) == Hex("abc"));
+}
+
+
 namespace
 {
 

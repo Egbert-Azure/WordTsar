@@ -886,6 +886,7 @@ bool cWordstarFile::LoadFile(std::string filename)
 
         // WordStar is a 7 bit format, so that's what we read in here.
         // Sequences read their own bytes, so the end of the file ends the loop, not readloop.
+        int64_t lastHandled = -1 ;
         for(int64_t readloop = 0; ; readloop++)
         {
             int percent =  static_cast<int>(static_cast<double>(readloop) / static_cast<double>(filesize) * 100.0) ;
@@ -914,6 +915,21 @@ bool cWordstarFile::LoadFile(std::string filename)
             unsigned char c = static_cast<unsigned char>(inchar) ;
 
             HandleChar(c, static_cast<size_t>(readloop)) ;
+            lastHandled = readloop ;
+        }
+
+        // ESC x as the last bytes of the file: x is handled as after any ESC x without FS
+        if((mExtendedChar == true) && (lastHandled > static_cast<int64_t>(mExtStartPosition)))
+        {
+            mExtendedChar = false ;
+            if(mLastChar == STYLE_EXTEND)
+            {
+                InsertExtendedChar(mExtStartChar) ;
+            }
+            else
+            {
+                HandleChar(mLastChar, mExtStartPosition + 1) ;
+            }
         }
 
         fclose(mFile) ;
