@@ -671,6 +671,25 @@ void cWordTsar::RunCommand(const std::function<void()>& handler)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return true if a document was recovered
+///
+/// @brief
+/// Offers the recovery files left behind (cEditorBase::StartupRecovery()).
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWordTsar::StartupRecovery(void)
+{
+    if (mEditor->StartupRecovery() == false)
+    {
+        return false ;
+    }
+    UpdateStatus(mEditor) ;
+    return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  name [in] file to open
 ///
 /// @brief

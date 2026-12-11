@@ -381,6 +381,8 @@ void cWSWordTsar::StartSession(int argc, char* argv[])
         mHaveFileArg = true;
     }
 
+    mPendingRecovery = (recoveryfile::List().empty() == false);
+
     BuildMenus();
 
     if (mShowStartupScreen == true)
@@ -426,12 +428,22 @@ void cWSWordTsar::TickStartupScreen(void)
 ///
 /// @brief
 /// Leave the startup screen: open the command-line file in the editor, or
-/// show the Opening screen. After a startup screen, input that follows
-/// the file opening without a pause is dropped.
+/// show the Opening screen. With recovery files to offer, the Opening
+/// screen shows and OnAfterDraw() opens the file after the offer. After a
+/// startup screen, input that follows the file opening without a pause is
+/// dropped.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSWordTsar::EndStartupScreen(void)
 {
+    // The recovery dialog needs the terminal: OnAfterDraw() offers the
+    // recovery files, then opens the command-line file
+    if (mPendingRecovery == true)
+    {
+        SetMode(APP_OPENING);
+        return;
+    }
+
     if (mHaveFileArg == true)
     {
         SetMode(APP_EDITOR);
@@ -442,6 +454,41 @@ void cWSWordTsar::EndStartupScreen(void)
     else
     {
         SetMode(APP_OPENING);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Once the startup screen has ended: offers the recovery files left
+/// behind, then opens the command-line file unless a document was
+/// recovered.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSWordTsar::OfferStartupRecovery(void)
+{
+    if ((mPendingRecovery == false) || (mMode == APP_STARTUP))
+    {
+        return;
+    }
+    mPendingRecovery = false;
+
+    if (mEditor->StartupRecovery() == true)
+    {
+        SetMode(APP_EDITOR);
+        if (mHaveFileArg == true)
+        {
+            mEditor->SetStatusMessage("A document was recovered, so " + mFilename + " was not opened.", false, 300);
+        }
+        mEditor->RelayoutAndRedraw();
+    }
+    else if (mHaveFileArg == true)
+    {
+        SetMode(APP_EDITOR);
+        mEditor->LoadFile(mFilename);
+        mEditor->RelayoutAndRedraw();
     }
 }
 
@@ -4469,6 +4516,8 @@ void cWSWordTsar::OnAfterDraw(cTerminalDriver& driver)
     }
 
     TickStartupScreen();
+
+    OfferStartupRecovery();
 
     // Messages from before the terminal opened, such as a command-line load's
     mEditor->ShowPendingMessages();

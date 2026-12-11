@@ -1712,6 +1712,118 @@ bool ChooseFromListDialog(iWSDialogHost* host, const std::string& title,
     return false;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  host    [in]  dialog host
+/// @param  entries [in]  the recovery files, newest first
+/// @param  index   [out] the entry the answer is for
+///
+/// @return Recover, Discard (confirmed) or Later
+///
+/// @brief
+/// Lists the recovery files (recoveryfile::Describe()) with Recover,
+/// Discard and Later. Discard asks first, with No focused.
+///
+/////////////////////////////////////////////////////////////////////////////
+recoveryfile::eAction RecoveryDialog(iWSDialogHost* host, const std::vector<recoveryfile::sEntry>& entries,
+                                     size_t& index)
+{
+    index = 0;
+    if (entries.empty() == true)
+    {
+        return recoveryfile::ACTION_LATER;
+    }
+
+    int height = std::min(static_cast<int>(entries.size()), 10) + 8;
+    sRect rect = CenteredRect(host, height, 78);
+    cDialog dialog(rect, "Recover Documents");
+
+    sRect labelRect;
+    labelRect.row = rect.row + 2;
+    labelRect.col = rect.col + 2;
+    labelRect.rows = 1;
+    labelRect.cols = rect.cols - 4;
+    dialog.AddWidget(std::make_unique<cLabel>(labelRect, "WordTsar saved these when it had to stop. Recover, discard, or keep for later."));
+
+    sRect listRect;
+    listRect.row = rect.row + 4;
+    listRect.col = rect.col + 2;
+    listRect.rows = std::max(1, rect.rows - 7);
+    listRect.cols = rect.cols - 4;
+    std::vector<std::string> lines;
+    for (const recoveryfile::sEntry& entry : entries)
+    {
+        lines.push_back(recoveryfile::Describe(entry));
+    }
+    auto list = std::make_unique<cListBox>(listRect);
+    list->SetItems(lines);
+    list->SetSelectedIndex(0);
+    cListBox* listPtr = list.get();
+    dialog.AddWidget(std::move(list));
+
+    cDialog* dialogPtr = &dialog;
+    recoveryfile::eAction action = recoveryfile::ACTION_LATER;
+    recoveryfile::eAction* actionPtr = &action;
+    const std::vector<recoveryfile::sEntry>* entriesPtr = &entries;
+
+    int buttonWidth = 11;
+    int buttonRow = rect.row + rect.rows - 2;
+    int startCol = rect.col + ((rect.cols - ((buttonWidth * 3) + 4)) / 2);
+
+    sRect recoverRect;
+    recoverRect.rows = 1;
+    recoverRect.cols = buttonWidth;
+    recoverRect.row = buttonRow;
+    recoverRect.col = startCol;
+    dialog.AddWidget(std::make_unique<cButton>(recoverRect, "Recover", [dialogPtr, actionPtr, listPtr, entriesPtr]()
+    {
+        int selected = listPtr->GetSelectedIndex();
+        if ((selected < 0) || (static_cast<size_t>(selected) >= entriesPtr->size()))
+        {
+            return;
+        }
+        *actionPtr = recoveryfile::ACTION_RECOVER;
+        dialogPtr->SetResult(DIALOG_RESULT_OK);
+    }));
+
+    sRect discardRect = recoverRect;
+    discardRect.col = startCol + buttonWidth + 2;
+    dialog.AddWidget(std::make_unique<cButton>(discardRect, "Discard", [host, dialogPtr, actionPtr, listPtr, entriesPtr]()
+    {
+        int selected = listPtr->GetSelectedIndex();
+        if ((selected < 0) || (static_cast<size_t>(selected) >= entriesPtr->size()))
+        {
+            return;
+        }
+        const recoveryfile::sEntry& entry = (*entriesPtr)[static_cast<size_t>(selected)];
+        std::string name = entry.original.empty() ? std::string("the untitled document")
+                                                  : std::filesystem::path(entry.original).filename().string();
+        if (YesNo(host, "Discard", "Discard the recovered changes to " + name + "? This can't be undone.", true) == true)
+        {
+            *actionPtr = recoveryfile::ACTION_DISCARD;
+            dialogPtr->SetResult(DIALOG_RESULT_OK);
+        }
+    }));
+
+    sRect laterRect = recoverRect;
+    laterRect.col = startCol + (2 * (buttonWidth + 2));
+    dialog.AddWidget(std::make_unique<cButton>(laterRect, "Later", [dialogPtr]()
+    {
+        dialogPtr->SetResult(DIALOG_RESULT_CANCEL);
+    }));
+
+    dialog.FocusFirst();
+    host->HostRunModal(dialog);
+
+    if (dialog.GetResult() != DIALOG_RESULT_OK)
+    {
+        return recoveryfile::ACTION_LATER;
+    }
+    index = static_cast<size_t>(listPtr->GetSelectedIndex());
+    return action;
+}
+
+
 bool SelectFontDialog(iWSDialogHost* host, const std::vector<std::string>& families,
                       const std::string& currentFamily, const std::string& currentSize,
                       std::string& family, std::string& size)

@@ -225,6 +225,9 @@ int main(int argc, char *argv[])
     w.show();
     app.processEvents();
 
+    // The recovery files left behind come before any file to open
+    bool recovered = w.StartupRecovery();
+
     // Register the main window now that it's actually shown and laid out
     // -- see cWordTsarApplication::SetMainWindow() for why this can't
     // happen any earlier. Delivers any FileOpen event (Finder "Open With"
@@ -232,8 +235,13 @@ int main(int argc, char *argv[])
     bool openedFromFinder = app.SetMainWindow(&w);
 
     // filename as argument -- skip if a Finder-delivered file was already
-    // loaded above, so the same file isn't parsed and laid out twice
-    if(argc > 1 && !openedFromFinder)
+    // loaded above, so the same file isn't parsed and laid out twice, or
+    // when a document was recovered
+    if(argc > 1 && !openedFromFinder && recovered)
+    {
+        w.SetStatus(QString("A document was recovered, so ") + QString(argv[1]) + QString(" was not opened.")) ;
+    }
+    else if(argc > 1 && !openedFromFinder)
     {
         QString arg(argv[1]) ;
         app.processEvents() ;

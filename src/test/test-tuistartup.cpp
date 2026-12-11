@@ -526,6 +526,45 @@ TEST_CASE("TUI startup screen - a file name on the command line opens after the 
 }
 
 
+TEST_CASE("TUI startup - a recovery file left behind opens instead of the command-line file")
+{
+    cStartupTempDir dir;
+    std::string recoveryDir = std::filesystem::path(dir.WriteText("x", "")).parent_path() / "recovery";
+    setenv("WORDTSAR_RECOVERY_DIR", recoveryDir.c_str(), 1);
+    std::string letter = dir.WriteText("letter.txt", "dear reader\n");
+    std::string story = dir.WriteText("story.txt", "once\n");
+
+    {
+        cWSEditorCtrl earlier;
+        REQUIRE(earlier.LoadFile(story) == true);
+        earlier.InsertText("upon a time ");
+        REQUIRE(earlier.EmergencyRecoverySave() == true);
+    }
+
+    cConfig config;
+    config.mTuiShowStartupScreen = false;
+    cWSWordTsar app;
+    app.TestApplyConfig(config);
+    app.TestSetSystemInfo(FixedSystem());
+    app.TestGetEditor()->mRecoveryAnswer = recoveryfile::ACTION_RECOVER;
+    char name[] = "ws";
+    char* argv[] = { name, letter.data(), nullptr };
+    app.TestStartSession(2, argv);
+    CHECK(app.TestInOpening() == true);
+
+    app.TestOfferStartupRecovery();
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    CHECK(app.TestInEditor() == true);
+    CHECK(editor->mFileName == "story.txt");
+    CHECK(editor->GetDocument()->GetParagraphText(0).find("upon a time once") == 0);
+    CHECK(editor->GetDocument()->IsModified() == true);
+    CHECK(editor->GetStatusMessage().find("letter.txt was not opened") != std::string::npos);
+
+    editor->RemoveRecoveryFile();
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+}
+
+
 TEST_CASE("TUI About box - shared text with the tagline first and the open-source components")
 {
     cWSWordTsar app;

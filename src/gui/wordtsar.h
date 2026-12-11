@@ -61,6 +61,7 @@ public:
     // File operations
 //    void SetFile(QString filename) ;
     void LoadFile(QString name) ;
+    bool StartupRecovery(void) ;                // offer the recovery files left behind; true when one was opened
 
     // Status bar
     void UpdateStatus(cEditorCtrl *editor) ;

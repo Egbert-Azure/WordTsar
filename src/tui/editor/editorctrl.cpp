@@ -2025,6 +2025,25 @@ void cWSEditorCtrl::ShowPendingMessages(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  entries [in]  the recovery files, newest first
+/// @param  index   [out] the entry the answer is for
+///
+/// @return the start-up recovery dialog's answer; without a dialog host
+///         that can run a modal, the answer of cEditorBase::AskRecovery()
+///
+/////////////////////////////////////////////////////////////////////////////
+recoveryfile::eAction cWSEditorCtrl::AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index)
+{
+    if ((mHost == nullptr) || (mHost->HostCanRunModal() == false))
+    {
+        return cEditorBase::AskRecovery(entries, index);
+    }
+    return wsdialogs::RecoveryDialog(mHost, entries, index);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  title [in] dialog title
 /// @param  question [in] yes/no question
 ///

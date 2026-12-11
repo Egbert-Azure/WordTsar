@@ -124,6 +124,7 @@ public:
     bool InsertFileAtCursor(const std::string& filename) override;
     bool SaveFile(const std::string& filename) override;
     void EmergencySaveFile(char *text) override;
+    recoveryfile::eAction AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index) override;
     void AutoSaveBackup(void);
     std::string PromptForLoadFile(void) override;
     std::string PromptForSaveFile(void) override;

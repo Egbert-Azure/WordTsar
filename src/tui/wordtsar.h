@@ -152,6 +152,7 @@ public:
         Draw(screen, GetTheme());
     }
     void TestTickStartup(void) { TickStartupScreen(); }
+    void TestOfferStartupRecovery(void) { OfferStartupRecovery(); }
     // A read of the terminal that found no input.
     void TestIdle(void) { OnIdle(); }
     std::chrono::milliseconds TestStartupDuration(void) const { return mStartupDuration; }
@@ -197,6 +198,7 @@ private:
     void StartSession(int argc, char* argv[]);
     void TickStartupScreen(void);
     void EndStartupScreen(void);
+    void OfferStartupRecovery(void);       // the recovery dialog, then the command-line file
     void LayoutChrome(void);
     void BuildMenus(void);
     void BuildOpeningMenus(void);
@@ -325,6 +327,7 @@ private:
     };
     cMacroKeySink mMacroSink{ *this };
     bool mHaveFileArg;         // a file was given on the command line
+    bool mPendingRecovery = false;   // recovery files to offer once the terminal is up
     abouttext::sSystemInfo mStartupSystem;   // system values shown on the startup screen
     bool mStartupSystemKnown;                // mStartupSystem has been filled
     bool mShowStartupScreen;                 // [tui.display] showStartupScreen

@@ -46,6 +46,13 @@ namespace recoveryfile
 
 using tFields = std::map<std::string, std::string>;
 
+enum eAction
+{
+    ACTION_LATER,               // keep every file for the next start
+    ACTION_RECOVER,             // open the chosen file
+    ACTION_DISCARD              // delete the chosen file
+};
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @brief

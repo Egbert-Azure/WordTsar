@@ -1867,6 +1867,194 @@ const std::string& cEditorBase::GetRecoveryPath(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  entries [in] the recovery files, newest first
+/// @param  index   [out] the entry the answer is for
+///
+/// @return without a dialog (the front ends override this): mRecoveryAnswer
+///         for entry mRecoveryAnswerIndex
+///
+/////////////////////////////////////////////////////////////////////////////
+recoveryfile::eAction cEditorBase::AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index)
+{
+    (void)entries ;
+    index = mRecoveryAnswerIndex ;
+    return mRecoveryAnswer ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if a document was recovered
+///
+/// @brief
+/// Offers the recovery files no running instance holds (AskRecovery()).
+/// Discard deletes one and offers the rest; Recover opens one; Later keeps
+/// them all.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::StartupRecovery(void)
+{
+    while (true)
+    {
+        std::vector<recoveryfile::sEntry> entries = recoveryfile::List() ;
+        if (entries.empty() == true)
+        {
+            return false ;
+        }
+
+        size_t index = 0 ;
+        recoveryfile::eAction action = AskRecovery(entries, index) ;
+        if ((action == recoveryfile::ACTION_LATER) || (index >= entries.size()))
+        {
+            return false ;
+        }
+
+        if (action == recoveryfile::ACTION_DISCARD)
+        {
+            if (recoveryfile::Discard(entries[index]) == false)
+            {
+                ShowError("Recovery", "The recovery file " + entries[index].path + " could not be deleted.") ;
+                return false ;
+            }
+            continue ;
+        }
+
+        return RecoverFromFile(entries[index]) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  entry [in,out] an entry of recoveryfile::List(); on success its
+///               file and lock become the document's recovery file
+///
+/// @return true if the document was recovered
+///
+/// @brief
+/// Loads the recovery file as a WordStar file and restores its trailer:
+/// the document's file name and folder, code page, text file state, line
+/// ending, Word or RTF name, cursor, place markers and block. The document
+/// stays modified with an empty undo history; nothing is written until it
+/// is saved. A file that cannot be read leaves an empty untitled document
+/// and the file in place.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::RecoverFromFile(recoveryfile::sEntry& entry)
+{
+    if (mDocument == nullptr)
+    {
+        return false ;
+    }
+
+    recoveryfile::tFields fields ;
+    recoveryfile::ReadFields(entry.path, fields) ;
+    auto number = [&fields](const std::string& key, long long fallback)
+    {
+        auto found = fields.find(key) ;
+        if ((found == fields.end()) || (found->second.empty() == true))
+        {
+            return fallback ;
+        }
+        char* end = nullptr ;
+        long long value = std::strtoll(found->second.c_str(), &end, 10) ;
+        return ((end != nullptr) && (*end == '\0')) ? value : fallback ;
+    } ;
+
+    long long codepage = number("codepage", -1) ;
+    if ((codepage == CP437) || (codepage == CP737) || (codepage == CP850) || (codepage == CP1252))
+    {
+        SetCodePage(static_cast<eCodePage>(codepage)) ;
+    }
+
+    mDocument->Clear() ;
+    mDocument->SetLoading(true) ;
+    cWordstarFile reader(this) ;
+    reader.SetSilent(true) ;
+    bool success = reader.LoadFile(entry.path) ;
+    mDocument->SetLoading(false) ;
+    if (success == false)
+    {
+        ResetAfterFailedLoad() ;
+        Repaint() ;
+        ShowError("Recovery", "Cannot open the recovery file " + entry.path) ;
+        return false ;
+    }
+
+    SetScrollOffset(0) ;
+    mDocument->ClearUndoHistory() ;
+    mDocument->SetTextFile(fields["textfile"] == "1") ;
+    if (fields.count("lineending") > 0)
+    {
+        mDocument->SetLineEnding(fields["lineending"]) ;
+    }
+
+    POSITION_T lastPos = mDocument->GetTextSize() - 1 ;
+    auto position = [&number, lastPos](const std::string& key)
+    {
+        POSITION_T value = static_cast<POSITION_T>(number(key, NOT_SET)) ;
+        return ((value < 0) || (value > lastPos)) ? static_cast<POSITION_T>(NOT_SET) : value ;
+    } ;
+    mDocument->ClearMarkers() ;
+    for (int loop = 0; loop < 10; loop++)
+    {
+        mDocument->mSavePosition[loop] = position("save" + std::to_string(loop + 1)) ;
+    }
+    mDocument->mStartBlock = position("blockstart") ;
+    mDocument->mEndBlock = position("blockend") ;
+    mDocument->mBlockSet = (fields["blockactive"] == "1") ;
+    mDocument->mBlockHidden = (fields["blockhidden"] == "1") ;
+    if ((mDocument->mStartBlock == NOT_SET) || (mDocument->mEndBlock <= mDocument->mStartBlock))
+    {
+        mDocument->mBlockSet = false ;
+        mDocument->mBlockHidden = false ;
+    }
+    POSITION_T cursor = position("cursor") ;
+    mDocument->SetPosition((cursor == NOT_SET) ? 0 : cursor) ;
+
+    std::string original = fields["original"] ;
+    if (original.empty() == false)
+    {
+        std::filesystem::path path(original) ;
+        mFileName = path.filename().string() ;
+        mFileDir = path.parent_path().string() ;
+        mFileSet = true ;
+        mBackupFileName = BackupNameFor(original) ;
+    }
+    else
+    {
+        mFileName = "Unknown.ws" ;
+        mFileDir = DefaultFileDir() ;
+        mFileSet = false ;
+        ResetBackupName() ;
+    }
+    mNeedsWordStarName = (fields["wordstarname"] == "1") ;
+    mLoadedDamaged = false ;
+    mBackupProtected.clear() ;
+    mSafeBackupFileName.clear() ;
+    if (GetLayout() != nullptr)
+    {
+        GetLayout()->SetFilename(mFileName) ;
+        GetLayout()->SetFileDir(mFileDir) ;
+    }
+    SetTitle(mFileName) ;
+
+    LayoutDocument(true) ;
+    CalculateCaretPosition() ;
+    ScrollIntoView() ;
+    CalculateCaretPosition() ;
+    Repaint() ;
+
+    RemoveRecoveryFile() ;
+    mRecoveryLock = std::move(entry.lock) ;
+    mRecoveryPath = entry.path ;
+    mRecoveryChangeCount = mDocument->GetChangeCount() ;
+    return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return the message shown after a damaged WordStar file loads
 ///
 /////////////////////////////////////////////////////////////////////////////

@@ -112,6 +112,7 @@
 #include "src/gui/wordtsar.h"
 #include "src/input/keystroke.h"
 #include "src/gui/dialogs/colordialog.h"
+#include "src/gui/dialogs/recoverydialog.h"
 
 // File I/O handlers
 #include "src/files/wordstar/wordstarfile.h"
@@ -7362,6 +7363,25 @@ void cEditorCtrl::EmergencySaveFile(char *text)
     {
         fprintf(stderr, "Crash message: %s\n", text);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  entries [in]  the recovery files, newest first
+/// @param  index   [out] the entry the answer is for
+///
+/// @return the start-up recovery dialog's answer; with QT_TESTING=1 the
+///         answer of cEditorBase::AskRecovery()
+///
+/////////////////////////////////////////////////////////////////////////////
+recoveryfile::eAction cEditorCtrl::AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index)
+{
+    const char* qtTesting = std::getenv("QT_TESTING");
+    if ((qtTesting != nullptr) && (std::strcmp(qtTesting, "1") == 0))
+    {
+        return cEditorBase::AskRecovery(entries, index);
+    }
+    return RecoveryDialog(this, entries, index);
 }
 
 /////////////////////////////////////////////////////////////////////////////

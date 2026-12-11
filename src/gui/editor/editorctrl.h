@@ -246,6 +246,7 @@ public:
 
     // --- File I/O (GUI-specific helpers) ---
     void EmergencySaveFile(char *text) override;
+    recoveryfile::eAction AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index) override;
     void FileIOProgress(int percent) override;
 
     // --- Progress indicator helpers (call cWordTsar::SetStatus) ---

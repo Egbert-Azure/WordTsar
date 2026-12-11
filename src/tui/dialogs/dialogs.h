@@ -21,6 +21,8 @@
 #ifndef WORDTSAR_WSTUI_DIALOGS_H
 #define WORDTSAR_WSTUI_DIALOGS_H
 
+#include "src/core/recovery/recoveryfile.h"
+
 #include <string>
 #include <vector>
 
@@ -57,6 +59,11 @@ bool InputBox(iWSDialogHost* host, const std::string& title, const std::string& 
 // Pick one item from a list. Returns true on OK with selected set to the item.
 bool ChooseFromListDialog(iWSDialogHost* host, const std::string& title,
                           const std::vector<std::string>& items, std::string& selected);
+
+// The start-up recovery dialog: Recover, Discard (confirmed) or Later, with
+// index set to the chosen entry.
+recoveryfile::eAction RecoveryDialog(iWSDialogHost* host, const std::vector<recoveryfile::sEntry>& entries,
+                                     size_t& index);
 
 // File open/save browser. Returns true on OK (result = chosen path), false on cancel.
 // startName fills the save-mode Name field.

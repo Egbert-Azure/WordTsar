@@ -14149,6 +14149,102 @@ TEST_CASE("GUI editor - autosave writes an owner-only recovery file for an untit
 }
 
 
+TEST_CASE("Start-up recovery reopens a document left behind with its note and markers")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("startup-recovery");
+    auto recoveryDir = dir / "recovery";
+    setenv("WORDTSAR_RECOVERY_DIR", recoveryDir.c_str(), 1);
+    auto original = dir / "letter.ws";
+
+    std::string recoveryPath;
+    {
+        cEditorCtrl earlier;
+        cDocument* doc = earlier.GetDocument();
+        doc->Clear();
+        doc->Insert("One");
+        cDocument noteText;
+        REQUIRE(cWordstarFile::DecodeNote(cWordstarFile::NewNote(NOTE_KIND_FOOTNOTE), noteText));
+        noteText.SetPosition(2);
+        noteText.Insert("Kept note");
+        doc->InsertNote(NOTE_KIND_FOOTNOTE, noteText);      // 3
+        doc->Insert(" two three\r");
+        REQUIRE(earlier.SaveFile(original.string()));
+        doc->SetPosition(doc->GetTextSize() - 1);
+        doc->Insert("Unsaved line\r");
+        doc->mSavePosition[4] = 5;
+        doc->mStartBlock = 4;
+        doc->mEndBlock = 8;
+        doc->mBlockSet = true;
+        doc->SetPosition(6);
+        REQUIRE(earlier.EmergencyRecoverySave());
+        recoveryPath = earlier.GetRecoveryPath();
+    }
+    REQUIRE(std::filesystem::exists(recoveryPath));
+
+    cEditorCtrl editor;
+    editor.mRecoveryAnswer = recoveryfile::ACTION_LATER;
+    CHECK(editor.StartupRecovery() == false);
+    CHECK(std::filesystem::exists(recoveryPath));
+
+    editor.mRecoveryAnswer = recoveryfile::ACTION_RECOVER;
+    REQUIRE(editor.StartupRecovery() == true);
+    cDocument* doc = editor.GetDocument();
+    CHECK(editor.mFileName == "letter.ws");
+    CHECK(std::filesystem::path(editor.mFileDir) == dir);
+    CHECK(doc->IsModified());
+    CHECK(doc->GetParagraphText(1) == "Unsaved line\r");
+    sNote note{};
+    REQUIRE(doc->GetNote(3, note));
+    cDocument restoredNote;
+    REQUIRE(cWordstarFile::DecodeNote(note, restoredNote, &editor));
+    CHECK(restoredNote.GetParagraphText(0).find("Kept note") != std::string::npos);
+    CHECK(doc->mSavePosition[4] == 5);
+    CHECK(doc->mStartBlock == 4);
+    CHECK(doc->mEndBlock == 8);
+    CHECK(doc->mBlockSet == true);
+    CHECK(doc->GetPosition() == 6);
+    CHECK(editor.GetRecoveryPath() == recoveryPath);
+
+    REQUIRE(editor.SaveFile(original.string()));
+    CHECK(std::filesystem::exists(recoveryPath) == false);
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
+TEST_CASE("Start-up recovery leaves the recovery file of a running editor alone")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("running-recovery");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    std::string recoveryPath;
+    {
+        cEditorCtrl running;
+        running.GetDocument()->Insert("still open\r");
+        REQUIRE(running.WriteRecoveryFile());
+        recoveryPath = running.GetRecoveryPath();
+
+        cEditorCtrl starting;
+        starting.mRecoveryAnswer = recoveryfile::ACTION_DISCARD;
+        CHECK(starting.StartupRecovery() == false);
+        CHECK(std::filesystem::exists(recoveryPath));
+
+        REQUIRE(running.EmergencyRecoverySave());
+    }
+
+    cEditorCtrl next;
+    next.mRecoveryAnswer = recoveryfile::ACTION_DISCARD;
+    CHECK(next.StartupRecovery() == false);
+    CHECK(std::filesystem::exists(recoveryPath) == false);
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
 TEST_CASE("GUI editor - OnAutoSaveTimer repeated invocations are stable")
 {
     ensureQApplication();
