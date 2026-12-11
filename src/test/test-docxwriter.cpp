@@ -597,3 +597,74 @@ TEST_CASE("RTF and DOCX - .pw writes the paper width and reads back as .pw")
     }
     std::filesystem::remove_all(dir) ;
 }
+
+
+TEST_CASE("RTF writer - a block over bold text and two paragraphs reads back with the same text and bold")
+{
+    ensureQApplication() ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert("Plain one ") ;
+    doc->BeginBold() ;
+    doc->Insert("bold words") ;
+    doc->BeginBold() ;
+    doc->Insert(" end\rSecond para\r") ;
+    editor.GetLayout()->LayoutDocument(doc) ;
+
+    // the block starts inside the bold run and ends inside the second paragraph
+    POSITION_T start = 0 ;
+    while (doc->GetPlainText(0, start, "\n") != "Plain one bold ")
+    {
+        start++ ;
+    }
+    POSITION_T end = start ;
+    while (doc->GetPlainText(start, end, "\n") != "words end\nSecond")
+    {
+        end++ ;
+    }
+
+    cRTFFile file(&editor) ;
+    std::string rtf = file.BlockRTF(start, end) ;
+    REQUIRE(rtf.rfind("{\\rtf", 0) == 0) ;
+
+    cDocument target ;
+    target.Clear() ;
+    cRTFParser parser(rtf, &target, nullptr) ;
+
+    std::string text ;
+    std::string bold ;
+    bool inBold = false ;
+    for (POSITION_T pos = 0 ; pos < target.GetTextSize() ; pos++)
+    {
+        // dot commands the reader makes from the page settings
+        if (target.GetParagraphText(target.GetParagraphFromPosition(pos)).rfind(".", 0) == 0)
+        {
+            continue ;
+        }
+        POSITION_T at = pos ;
+        std::string ch = target.GetChar(at) ;
+        if (ch.size() == 1 && static_cast<unsigned char>(ch[0]) == MARKER_CHAR)
+        {
+            if (target.GetControlChar(pos) == STYLE_BOLD)
+            {
+                inBold = !inBold ;
+            }
+            continue ;
+        }
+        std::string out = (ch.size() == 1 && ch[0] == static_cast<char>(HARD_RETURN)) ? "\n" : ch ;
+        text += out ;
+        if (inBold)
+        {
+            bold += out ;
+        }
+    }
+    while (!text.empty() && text.back() == '\n')
+    {
+        text.pop_back() ;
+    }
+
+    INFO(rtf) ;
+    CHECK(text == "words end\nSecond") ;
+    CHECK(bold == "words") ;
+}

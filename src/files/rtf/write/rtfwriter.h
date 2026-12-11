@@ -61,6 +61,7 @@ public:
     ~cRTFWriter(void);
 
     bool Start(std::string &filename) ;
+    std::string BlockRTF(POSITION_T start, POSITION_T end) ;
 
 private :
     void CreateRTFHeader(void) ;
@@ -70,6 +71,8 @@ private :
     void CreateStyleSheet(void) ;
     void CreateGenerator(void) ;
     void CreateRTF(void) ;
+    void CreateBlock(POSITION_T start, POSITION_T end) ;
+    void BlockFormat(void) ;
     void CreateText(std::string &text, bool endParagraph = true) ;
     void CreateDot(std::string &dot) ;
     void PreScanMargins(void) ;
@@ -105,6 +108,7 @@ private :
     bool mNewLine ;
 
     POSITION_T mCurrentPosition ;
+    long mCurrentColor ;                // last \cf written, 0 for the default colour
 
     int mPaperWidth ;                   // paper width in twips (from layout)
     int mPaperHeight ;                  // paper height in twips (from layout)

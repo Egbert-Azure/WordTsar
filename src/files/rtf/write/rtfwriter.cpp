@@ -336,6 +336,8 @@ cRTFWriter::cRTFWriter(cEditorBase *editor)
     mNewLine = false ;
 
     mNoteNumberPos = -1 ;
+    mCurrentColor = 0 ;
+    mCurrentPosition = 0 ;
 
     mDoIndex = false ;
     mDonefacingp = false ;
@@ -395,6 +397,194 @@ bool cRTFWriter::Start(std::string &infilename)
     CreateRTFClose() ;
 
     return mFile.good() && safefile::Write(infilename, mFile.str()) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  start - [in] first position of the block
+/// @param  end   - [in] position after the block
+///
+/// @return std::string - the block as RTF; empty when the block is empty or
+///         the output is not balanced
+///
+/// @brief
+/// Writes the block from start to end as an RTF string: header, font and
+/// colour tables, the formatting in force at start, then the block.
+/// Headers, footers and note settings are not written.
+/////////////////////////////////////////////////////////////////////////////
+std::string cRTFWriter::BlockRTF(POSITION_T start, POSITION_T end)
+{
+    if (mDocument == nullptr || end <= start)
+    {
+        return std::string() ;
+    }
+
+    paragraph.character.bold = false ;
+    paragraph.character.italics = false ;
+    paragraph.character.underline = false ;
+    paragraph.character.subscript = false ;
+    paragraph.character.superscript = false ;
+    paragraph.character.strikethrough = false ;
+    paragraph.character.smallcaps = false ;
+    paragraph.align = ALIGNLEFT ;
+
+    mFile.str(std::string()) ;
+    mFile.clear() ;
+
+    if (mEditor->GetLayout() != nullptr)
+    {
+        mPaperWidth = static_cast<int>(mEditor->GetLayout()->GetPrintPaperWidth()) ;
+        mPaperHeight = static_cast<int>(mEditor->GetLayout()->GetPrintPaperHeight()) ;
+    }
+
+    CreateRTFHeader() ;
+    CreateFontTable() ;
+    CreateColorTable() ;
+    CreateStyleSheet() ;
+    CreateGenerator() ;
+    NewLine() ;
+
+    PreScanMargins() ;
+    CreateBlock(start, end) ;
+
+    CreateRTFClose() ;
+
+    if (mFile.good() == false || mGroupCount != 0)
+    {
+        return std::string() ;
+    }
+    return mFile.str() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  start - [in] first position of the block
+/// @param  end   - [in] position after the block
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the text before start to find the formatting in force there,
+/// drops that output, writes the formatting with BlockFormat(), then
+/// writes the block. A dot command line is written only when the block
+/// holds all of it.
+/////////////////////////////////////////////////////////////////////////////
+void cRTFWriter::CreateBlock(POSITION_T start, POSITION_T end)
+{
+    POSITION_T size = mDocument->GetTextSize() ;
+    if (end > size)
+    {
+        end = size ;
+    }
+    if (start >= end)
+    {
+        return ;
+    }
+
+    std::string head = mFile.str() ;
+    unsigned long groups = mGroupCount ;
+
+    PARAGRAPH_T first = mDocument->GetParagraphFromPosition(start) ;
+    PARAGRAPH_T last = mDocument->GetParagraphFromPosition(end - 1) ;
+
+    // everything before the block, for its formatting only
+    for (PARAGRAPH_T loop = 0 ; loop <= first ; loop++)
+    {
+        POSITION_T paraStart, paraLast ;
+        mDocument->GetParagraphStartandEnd(loop, paraStart, paraLast) ;
+        POSITION_T stop = (loop == first) ? start : paraLast + 1 ;
+        if (stop <= paraStart)
+        {
+            continue ;
+        }
+        std::string text = mDocument->GetBlockText(paraStart, stop) ;
+        mCurrentPosition = paraStart ;
+        if (text[0] != '.')
+        {
+            CreateText(text, false) ;
+        }
+        else if (stop == paraLast + 1)
+        {
+            CreateDot(text) ;
+        }
+    }
+
+    mFile.str(std::string()) ;
+    mFile.clear() ;
+    mFile << head ;
+    mGroupCount = groups ;
+    mNewLine = true ;
+
+    BlockFormat() ;
+
+    for (PARAGRAPH_T loop = first ; loop <= last ; loop++)
+    {
+        POSITION_T paraStart, paraLast ;
+        mDocument->GetParagraphStartandEnd(loop, paraStart, paraLast) ;
+        POSITION_T from = std::max(start, paraStart) ;
+        POSITION_T to = std::min(end, paraLast + 1) ;
+        if (to <= from)
+        {
+            continue ;
+        }
+        bool whole = (from == paraStart && to == paraLast + 1) ;
+        std::string text = mDocument->GetBlockText(from, to) ;
+        mCurrentPosition = from ;
+        if (from == paraStart && text[0] == '.')
+        {
+            if (whole)
+            {
+                CreateDot(text) ;
+            }
+        }
+        else
+        {
+            bool paragraphEnd = (to == paraLast + 1) ;
+            if (paragraphEnd && text.back() == static_cast<char>(HARD_RETURN))
+            {
+                text.pop_back() ;
+            }
+            CreateText(text, paragraphEnd) ;
+        }
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the formatting in force at the start of a block: paper size and
+/// page margins, styles, font, size, alignment, left and first-line indent
+/// and colour.
+/////////////////////////////////////////////////////////////////////////////
+void cRTFWriter::BlockFormat(void)
+{
+    ControlWord("paperw", mPaperWidth) ;
+    ControlWord("paperh", mPaperHeight) ;
+    ControlWord("margl", mCurrentPageOffset) ;
+    ControlWord("margr", mCurrentMargr) ;
+    ControlWord("margt", mCurrentTopMargin) ;
+    ControlWord("margb", mCurrentBottomMargin) ;
+    NewLine() ;
+
+    ParagraphFormat() ;
+    if (mCurrentLeftMargin != 0)
+    {
+        ControlWord("li", mCurrentLeftMargin) ;
+    }
+    if (mCurrentParagraphMargin != mCurrentLeftMargin)
+    {
+        ControlWord("fi", mCurrentParagraphMargin - mCurrentLeftMargin) ;
+    }
+    if (mCurrentColor != 0)
+    {
+        ControlWord("cf", mCurrentColor) ;
+    }
+    NewLine() ;
 }
 
 
@@ -1414,7 +1604,8 @@ void cRTFWriter::CreateColor(void)
         }
     }
 
-    ControlWord("cf", colorIndex + 1) ;
+    mCurrentColor = colorIndex + 1 ;
+    ControlWord("cf", mCurrentColor) ;
 }
 
 

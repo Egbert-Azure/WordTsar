@@ -48,6 +48,7 @@ public:
     bool LoadRTFString(std::string inpiut) ;
     bool LoadFile(std::string filename) ;
     bool SaveFile(std::string filename, POSITION_T size) ;
+    std::string BlockRTF(POSITION_T start, POSITION_T end) ;
 
     bool CanLoad(void) ;
     bool CanSave(void) ;

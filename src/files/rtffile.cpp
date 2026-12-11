@@ -35,6 +35,7 @@
  * - LoadFromString(): parses RTF content from a string (used for clipboard paste
  *   operations when the clipboard contains RTF-formatted text)
  * - SaveFile(): delegates to cRTFWriter to serialize the document as RTF
+ * - BlockRTF(): a block of the document as an RTF string (for the clipboard)
  *
  * @section rtffile_attribution Attribution
  * The RTF parser design is based on the recursive-descent approach from
@@ -218,6 +219,30 @@ UNUSED_ARGUMENT(length) ;
 
     return retval ;
 
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  start [in] first position of the block
+/// @param  end   [in] position after the block
+///
+/// @return the block as RTF with the formatting in force at its start;
+///         empty for an empty block
+///
+/// @brief
+/// Writes a block of the document as an RTF string for the clipboard.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cRTFFile::BlockRTF(POSITION_T start, POSITION_T end)
+{
+    if (mEditor == nullptr || mEditor->GetDocument() == nullptr)
+    {
+        return std::string() ;
+    }
+
+    cRTFWriter write(mEditor) ;
+    return write.BlockRTF(start, end) ;
 }
 
 
