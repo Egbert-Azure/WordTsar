@@ -318,6 +318,7 @@ private:
     bool mColumnsEmitted ;          ///< true if .co already emitted
     bool mPageNumberEmitted ;       ///< true if .pn already emitted
     bool mLandscapeEmitted ;        ///< true if .pr or=l already emitted
+    bool mPaperWidthEmitted ;       ///< true if .pw already emitted
 
     // Tab stop accumulation state
     struct sTabStop

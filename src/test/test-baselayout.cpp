@@ -8584,6 +8584,30 @@ TEST_CASE("Layout - Page length command .PL affects page breaks")
     CHECK(layout->GetNumberOfPages() >= 2);
 }
 
+TEST_CASE("Layout - .PW sets the printed paper width and leaves the layout alone")
+{
+    ensureQApplication();
+    cEditorCtrl plain;
+    cLayout* plainLayout = dynamic_cast<cLayout*>(plain.GetLayout());
+    plain.GetDocument()->Insert("Text on the page\r");
+    plainLayout->LayoutDocument(plain.GetDocument());
+
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayout* layout = dynamic_cast<cLayout*>(editor.GetLayout());
+    doc->Insert(".pw 210mm\r");
+    doc->Insert("Text on the page\r");
+    layout->LayoutDocument(doc);
+
+    sPageInfo plainInfo = plainLayout->GetPageInfo(1);
+    sPageInfo info = layout->GetPageInfo(1);
+    CHECK(plainInfo.paperwidth == plainLayout->GetPaperWidth());
+    CHECK(std::abs(info.paperwidth - 210 * TWIPSPERMM) < 2);
+    CHECK(info.paperheight == plainInfo.paperheight);
+    CHECK(layout->GetPaperWidth() == plainLayout->GetPaperWidth());
+    CHECK(layout->GetParagraphLayout(0)->dotStatus == DOT_GOOD);
+}
+
 TEST_CASE("Layout - Top margin command .MT changes margin")
 {
     ensureQApplication();

@@ -126,6 +126,7 @@ struct sFormattingCheckpoint
     // Paper dimensions (can be swapped by .PR mLandscape/portrait)
     COORD_T paperWidth;
     COORD_T paperHeight;
+    COORD_T documentPaperWidth;   // .PW in force, 0 when not set
 
     // Equality comparison (ignores paragraph field -- compares formatting state only)
     bool operator==(const sFormattingCheckpoint& other) const
@@ -152,7 +153,8 @@ struct sFormattingCheckpoint
                paragraphSpacingAfter == other.paragraphSpacingAfter &&
                doNewPage == other.doNewPage &&
                subSuperRoll == other.subSuperRoll &&
-               paperWidth == other.paperWidth && paperHeight == other.paperHeight;
+               paperWidth == other.paperWidth && paperHeight == other.paperHeight &&
+               documentPaperWidth == other.documentPaperWidth;
     }
 };
 
@@ -382,6 +384,8 @@ public:
 
     // ----- Query Methods - Paper Size -----
     COORD_T GetPaperWidth(void) const;
+    COORD_T GetPrintPaperWidth(void) const;
+    COORD_T GetPrintPaperHeight(void) const;
     COORD_T GetPaperHeight(void) const;
 
     // ----- Query Methods - Printer Orientation -----

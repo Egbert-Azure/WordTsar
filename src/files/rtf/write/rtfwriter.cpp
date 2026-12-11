@@ -741,8 +741,8 @@ void cRTFWriter::PreScanMargins(void)
 void cRTFWriter::CreateRTF(void)
 {
     // Get paper dimensions from layout (only layout dependency for margins)
-    mPaperWidth = static_cast<int>(mEditor->GetLayout()->GetPaperWidth()) ;
-    mPaperHeight = static_cast<int>(mEditor->GetLayout()->GetPaperHeight()) ;
+    mPaperWidth = static_cast<int>(mEditor->GetLayout()->GetPrintPaperWidth()) ;
+    mPaperHeight = static_cast<int>(mEditor->GetLayout()->GetPrintPaperHeight()) ;
 
     ControlWord("paperw", mPaperWidth) ;
     ControlWord("paperh", mPaperHeight) ;

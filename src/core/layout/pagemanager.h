@@ -109,6 +109,7 @@ private:
     COORD_T mLastBoxTopMargin;
     COORD_T mLastBoxBottomMargin;
     COORD_T mLastBoxPageLength;
+    COORD_T mLastBoxDocumentPaperWidth;
 
     // Current box coordinates
     COORD_T mBoxLeft;

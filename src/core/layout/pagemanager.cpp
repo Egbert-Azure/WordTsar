@@ -83,6 +83,7 @@ cPageManager::cPageManager(cLayoutState* state)
       mLastBoxTopMargin(0),
       mLastBoxBottomMargin(0),
       mLastBoxPageLength(0),
+      mLastBoxDocumentPaperWidth(0),
       mBoxLeft(0),
       mBoxRight(0),
       mBoxTop(0),
@@ -173,6 +174,8 @@ bool cPageManager::CreatePageBox(PAGE_T page)
         }
 
         // Update pageInfo
+        box.pageInfo.paperwidth = mLayoutState->GetPrintPaperWidth();
+        box.pageInfo.paperheight = mLayoutState->GetPrintPaperHeight();
         box.pageInfo.topmargin = mLayoutState->GetTopMargin();
         box.pageInfo.bottommargin = mLayoutState->GetBottomMargin();
         box.pageInfo.leftmargin = mLayoutState->GetLeftMargin();
@@ -193,6 +196,7 @@ bool cPageManager::CreatePageBox(PAGE_T page)
         mLastBoxTopMargin = mLayoutState->GetTopMargin();
         mLastBoxBottomMargin = mLayoutState->GetBottomMargin();
         mLastBoxPageLength = mLayoutState->GetPageLength();
+        mLastBoxDocumentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
         return true;
     }
@@ -240,8 +244,8 @@ bool cPageManager::CreatePageBox(PAGE_T page)
     box.columnGap = 0;
 
     // Capture page info (Phase 1B - for GetPageInfo())
-    box.pageInfo.paperwidth = mLayoutState->GetPaperWidth();
-    box.pageInfo.paperheight = mLayoutState->GetPaperHeight();
+    box.pageInfo.paperwidth = mLayoutState->GetPrintPaperWidth();
+    box.pageInfo.paperheight = mLayoutState->GetPrintPaperHeight();
     box.pageInfo.papertype = PaperLetter;
     box.pageInfo.set = false;
     box.pageInfo.topmargin = mLayoutState->GetTopMargin();
@@ -271,6 +275,7 @@ bool cPageManager::CreatePageBox(PAGE_T page)
     mLastBoxTopMargin = mLayoutState->GetTopMargin();
     mLastBoxBottomMargin = mLayoutState->GetBottomMargin();
     mLastBoxPageLength = mLayoutState->GetPageLength();
+    mLastBoxDocumentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
     // Headers/footers will be inserted after full document layout
     // (moved to end of LayoutDocument to ensure all commands are parsed first)
@@ -337,7 +342,8 @@ bool cPageManager::CheckPageChange(void)
     // Check if page-level margins or page length have changed
     if (!CoordsEqual(mLayoutState->GetTopMargin(), mLastBoxTopMargin) ||
         !CoordsEqual(mLayoutState->GetBottomMargin(), mLastBoxBottomMargin) ||
-        !CoordsEqual(mLayoutState->GetPageLength(), mLastBoxPageLength))
+        !CoordsEqual(mLayoutState->GetPageLength(), mLastBoxPageLength) ||
+        !CoordsEqual(mLayoutState->GetDocumentPaperWidth(), mLastBoxDocumentPaperWidth))
     {
         return true;
     }
@@ -397,6 +403,11 @@ bool cPageManager::UpdatePageBox(void)
     // Update pageInfo on first box
     firstBox.pageInfo.topmargin = mLayoutState->GetTopMargin();
     firstBox.pageInfo.bottommargin = mLayoutState->GetBottomMargin();
+    if (mLayoutState->GetDocumentPaperWidth() > 0 || mLastBoxDocumentPaperWidth > 0)
+    {
+        firstBox.pageInfo.paperwidth = mLayoutState->GetPrintPaperWidth();
+        firstBox.pageInfo.paperheight = mLayoutState->GetPrintPaperHeight();
+    }
 
     // Update stacked boxes on this page (their bottom also changes)
     for (size_t i = 1; i < boxesOnPage.size(); i++)
@@ -416,6 +427,7 @@ bool cPageManager::UpdatePageBox(void)
     mLastBoxTopMargin = mLayoutState->GetTopMargin();
     mLastBoxBottomMargin = mLayoutState->GetBottomMargin();
     mLastBoxPageLength = mLayoutState->GetPageLength();
+    mLastBoxDocumentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
     return true;
 }
@@ -573,8 +585,8 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
         box.currentY = 0;
 
         // Update page info
-        box.pageInfo.paperwidth = mLayoutState->GetPaperWidth();
-        box.pageInfo.paperheight = mLayoutState->GetPaperHeight();
+        box.pageInfo.paperwidth = mLayoutState->GetPrintPaperWidth();
+        box.pageInfo.paperheight = mLayoutState->GetPrintPaperHeight();
         box.pageInfo.topmargin = mLayoutState->GetTopMargin();
         box.pageInfo.bottommargin = mLayoutState->GetBottomMargin();
         box.pageInfo.leftmargin = mLayoutState->GetLeftMargin();
@@ -597,6 +609,7 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
         mLastBoxTopMargin = mLayoutState->GetTopMargin();
         mLastBoxBottomMargin = mLayoutState->GetBottomMargin();
         mLastBoxPageLength = mLayoutState->GetPageLength();
+        mLastBoxDocumentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
         return true;
     }
@@ -628,8 +641,8 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
     box.columnGap = 0;
 
     // Capture page info
-    box.pageInfo.paperwidth = mLayoutState->GetPaperWidth();
-    box.pageInfo.paperheight = mLayoutState->GetPaperHeight();
+    box.pageInfo.paperwidth = mLayoutState->GetPrintPaperWidth();
+    box.pageInfo.paperheight = mLayoutState->GetPrintPaperHeight();
     box.pageInfo.papertype = PaperLetter;
     box.pageInfo.set = false;
     box.pageInfo.topmargin = mLayoutState->GetTopMargin();
@@ -656,6 +669,7 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
     mLastBoxTopMargin = mLayoutState->GetTopMargin();
     mLastBoxBottomMargin = mLayoutState->GetBottomMargin();
     mLastBoxPageLength = mLayoutState->GetPageLength();
+    mLastBoxDocumentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
     return true;
 }
@@ -1148,6 +1162,7 @@ void cPageManager::Reset(void)
     mLastBoxTopMargin = 0;
     mLastBoxBottomMargin = 0;
     mLastBoxPageLength = 0;
+    mLastBoxDocumentPaperWidth = 0;
     mBoxLeft = 0;
     mBoxRight = 0;
     mBoxTop = 0;

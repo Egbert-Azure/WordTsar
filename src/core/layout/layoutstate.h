@@ -68,6 +68,10 @@ public:
     void SetPaperWidth(COORD_T width);
     COORD_T GetPaperHeight(void) const;
     void SetPaperHeight(COORD_T height);
+    COORD_T GetDocumentPaperWidth(void) const;
+    void SetDocumentPaperWidth(COORD_T width);
+    COORD_T GetPrintPaperWidth(void) const;
+    COORD_T GetPrintPaperHeight(void) const;
 
     // Page length and line height
     COORD_T GetPageLength(void) const;
@@ -185,6 +189,7 @@ private:
     COORD_T mFooterMargin;
     COORD_T mPaperWidth;
     COORD_T mPaperHeight;
+    COORD_T mDocumentPaperWidth;     // .PW (portrait), 0 when not set; printing only
     COORD_T mPageLength;
     COORD_T mLineHeight;
     bool mAutoLeading;

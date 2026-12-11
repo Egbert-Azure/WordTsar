@@ -33,7 +33,8 @@
  *
  * @section dotcmd_categories Supported Dot Command Categories
  * - Page geometry: .PL (page length), .MT/.MB (top/bottom margins),
- *   .PO (page offset), .HM/.FM (header/footer margins)
+ *   .PO (page offset), .HM/.FM (header/footer margins), .PW (paper width,
+ *   printing only)
  * - Paragraph formatting: .LM/.RM (left/right margins), .PM (paragraph margin),
  *   .LS (line spacing), .LH (line height), .OJ (justify on/off)
  * - Headers/footers: .HE/.FO (header/footer text), .H1-.H4/.F1-.F4 (levels)
@@ -577,6 +578,10 @@ eDotCommandStatus cDotCommandParser::ParseDotCommand(const std::string& command)
             {
                 return ParsePageLength(upperCmd);
             }
+            if (cmdCode == "PW")  // Paper width (not a WordStar command)
+            {
+                return ParsePaperWidth(upperCmd);
+            }
             if (cmdCode == "PN")
             {
                 return ParsePageNumber(command);  // Use original case for 'i'/'I' detection
@@ -1002,6 +1007,51 @@ eDotCommandStatus cDotCommandParser::ParsePageLength(const std::string& command)
         mLayoutState->SetPageLength(0);
     }
 
+    return DOT_GOOD;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  command [in] full dot command string (.pw 8.27i)
+///
+/// @return DOT_GOOD if parsed successfully, DOT_ERROR otherwise
+///
+/// @brief
+/// Parses .PW, the paper width in portrait. A bare number is in inches;
+/// +n / -n are relative to the width in force (the paper width when no .PW
+/// is set). The layout does not use it: print and preview take the paper
+/// size from it.
+///
+/////////////////////////////////////////////////////////////////////////////
+eDotCommandStatus cDotCommandParser::ParsePaperWidth(const std::string& command)
+{
+    bool incdec;
+    bool hasUnits;
+    double value;
+
+    if (!mDocument->EvaluateMeasurement(command.substr(3), TWIPSPERINCH, value, incdec, &hasUnits))
+    {
+        return DOT_ERROR;
+    }
+
+    COORD_T width = static_cast<COORD_T>(value);
+    if (incdec)
+    {
+        COORD_T current = mLayoutState->GetDocumentPaperWidth();
+        if (current <= 0)
+        {
+            current = mLayoutState->IsLandscapeMode() ? mLayoutState->GetPaperHeight()
+                                                      : mLayoutState->GetPaperWidth();
+        }
+        width = current + width;
+    }
+
+    if (width <= 0)
+    {
+        return DOT_ERROR;
+    }
+
+    mLayoutState->SetDocumentPaperWidth(width);
     return DOT_GOOD;
 }
 

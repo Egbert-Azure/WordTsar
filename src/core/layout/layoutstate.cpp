@@ -90,6 +90,7 @@ cLayoutState::cLayoutState(void)
     // Paper size (US Letter: 8.5" x 11")
     mPaperWidth = 12240;             // 8.5 inches
     mPaperHeight = 15840;            // 11 inches
+    mDocumentPaperWidth = 0;         // no .PW
     mPageLength = 15840;             // 11 inches
     mLineHeight = NOT_SET;           // Use font-based lineSpacing() by default
     mAutoLeading = false;            // Explicit height by default
@@ -309,6 +310,52 @@ COORD_T cLayoutState::GetPaperHeight(void) const
 void cLayoutState::SetPaperHeight(COORD_T height)
 {
     mPaperHeight = height;
+}
+
+// Paper width set with .PW (portrait), or 0. The layout does not use it.
+COORD_T cLayoutState::GetDocumentPaperWidth(void) const
+{
+    return mDocumentPaperWidth;
+}
+
+void cLayoutState::SetDocumentPaperWidth(COORD_T width)
+{
+    mDocumentPaperWidth = width;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return COORD_T - width of the printed paper in twips
+///
+/// @brief
+/// The .PW width in portrait; otherwise the paper width.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutState::GetPrintPaperWidth(void) const
+{
+    if (mDocumentPaperWidth > 0 && !mLandscapeMode)
+    {
+        return mDocumentPaperWidth;
+    }
+    return mPaperWidth;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return COORD_T - height of the printed paper in twips
+///
+/// @brief
+/// The .PW width in landscape, where the portrait width is the height;
+/// otherwise the paper height.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutState::GetPrintPaperHeight(void) const
+{
+    if (mDocumentPaperWidth > 0 && mLandscapeMode)
+    {
+        return mDocumentPaperWidth;
+    }
+    return mPaperHeight;
 }
 
 

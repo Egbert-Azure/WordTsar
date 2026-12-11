@@ -21,6 +21,7 @@
 
 #include "doctest.h"
 
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -30,6 +31,8 @@
 #include "src/core/document/document.h"
 #include "src/gui/editor/editorctrl.h"
 #include "src/files/docxfile.h"
+#include "src/files/rtffile.h"
+#include "src/core/layout/layoutbase.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include <QApplication>
 #include "zip.h"
@@ -537,4 +540,60 @@ TEST_CASE("DOCX writer - .tb right and decimal stops become paragraph tab stops"
     pugi::xml_node tabs = para.child("w:pPr").child("w:tabs") ;
     CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "5040").attribute("w:val").value()) == "right") ;
     CHECK(std::string(tabs.find_child_by_attribute("w:tab", "w:pos", "7200").attribute("w:val").value()) == "decimal") ;
+}
+
+
+TEST_CASE("RTF and DOCX - .pw writes the paper width and reads back as .pw")
+{
+    ensureQApplication() ;
+    std::filesystem::path dir = std::filesystem::temp_directory_path() / "wordtsar_pw_roundtrip" ;
+    std::filesystem::create_directories(dir) ;
+
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".pw 210mm\rText on A4\r") ;
+    editor.GetLayout()->LayoutDocument(doc) ;
+
+    for (const char *name : { "pw.rtf", "pw.docx" })
+    {
+        std::string path = (dir / name).string() ;
+        bool rtf = std::string(name).find(".rtf") != std::string::npos ;
+        if (rtf)
+        {
+            cRTFFile writer(&editor) ;
+            REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+        }
+        else
+        {
+            cDOCXFile writer(&editor) ;
+            REQUIRE(writer.SaveFile(path, doc->GetTextSize())) ;
+        }
+
+        cEditorCtrl target ;
+        target.GetDocument()->Clear() ;
+        if (rtf)
+        {
+            cRTFFile reader(&target) ;
+            reader.LoadFile(path) ;
+        }
+        else
+        {
+            cDOCXFile reader(&target) ;
+            reader.LoadFile(path) ;
+        }
+
+        int found = 0 ;
+        cDocument *loaded = target.GetDocument() ;
+        for (ssize_t i = 0 ; i < loaded->GetNumberofParagraphs() ; i++)
+        {
+            if (loaded->GetParagraphText(i).rfind(".pw 8.27i", 0) == 0)
+            {
+                found++ ;
+            }
+        }
+        INFO(std::string(name)) ;
+        CHECK(found >= 1) ;
+    }
+    std::filesystem::remove_all(dir) ;
 }

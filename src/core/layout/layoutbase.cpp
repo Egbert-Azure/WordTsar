@@ -2150,6 +2150,34 @@ COORD_T cLayoutBase::GetPaperHeight(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return width of the printed paper in twips
+///
+/// @brief
+/// The paper width, or the .PW width in portrait when one is set.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutBase::GetPrintPaperWidth(void) const
+{
+    return mLayoutState->GetPrintPaperWidth();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return height of the printed paper in twips
+///
+/// @brief
+/// The paper height, or the .PW width in landscape when one is set.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutBase::GetPrintPaperHeight(void) const
+{
+    return mLayoutState->GetPrintPaperHeight();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return true if mLandscape mode, false if portrait mode
 ///
 /// @brief
@@ -4750,8 +4778,8 @@ sPageInfo cLayoutBase::GetPageInfo(PAGE_T page)
 
     // Fallback: return current global settings
     sPageInfo info;
-    info.paperwidth = mLayoutState->GetPaperWidth();
-    info.paperheight = mLayoutState->GetPaperHeight();
+    info.paperwidth = mLayoutState->GetPrintPaperWidth();
+    info.paperheight = mLayoutState->GetPrintPaperHeight();
     info.papertype = PaperLetter;
     info.set = false;
     info.topmargin = mLayoutState->GetTopMargin();
@@ -6879,6 +6907,7 @@ void cLayoutBase::ResetFormattingState(void)
     // Reset paper size to document's initial dimensions (before any .PR swaps)
     mLayoutState->SetPaperWidth(mInitialPaperWidth);
     mLayoutState->SetPaperHeight(mInitialPaperHeight);
+    mLayoutState->SetDocumentPaperWidth(0);
 
     // NOTE: Do NOT reset mLastBoxLeftMargin, mLastBoxRightMargin, mLastBoxPageOffset
     // Those are box tracking state, not formatting state
@@ -6944,6 +6973,7 @@ void cLayoutBase::SaveFormattingCheckpoint(PARAGRAPH_T para)
     // Paper dimensions (can be swapped by .PR mLandscape/portrait)
     cp.paperWidth = mLayoutState->GetPaperWidth();
     cp.paperHeight = mLayoutState->GetPaperHeight();
+    cp.documentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
     mFormattingCheckpoints.push_back(cp);
 }
@@ -7006,6 +7036,7 @@ void cLayoutBase::RestoreFormattingCheckpoint(const sFormattingCheckpoint& cp)
     // Paper dimensions
     mLayoutState->SetPaperWidth(cp.paperWidth);
     mLayoutState->SetPaperHeight(cp.paperHeight);
+    mLayoutState->SetDocumentPaperWidth(cp.documentPaperWidth);
 }
 
 
@@ -7068,6 +7099,7 @@ bool cLayoutBase::UpdateCheckpointIfNeeded(PARAGRAPH_T para)
     newCp.subSuperRoll = mLayoutState->GetSubSuperRoll();
     newCp.paperWidth = mLayoutState->GetPaperWidth();
     newCp.paperHeight = mLayoutState->GetPaperHeight();
+    newCp.documentPaperWidth = mLayoutState->GetDocumentPaperWidth();
 
     // Find existing checkpoint at this boundary
     for (size_t i = 0; i < mFormattingCheckpoints.size(); ++i)
