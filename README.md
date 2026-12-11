@@ -19,7 +19,7 @@ WordTsar is still Beta, but stable. I write in it every day. It isn't a project 
 
 Checked against Robert J. Sawyer's archive: 238 of its 259 WordStar files come back identical after saving and loading again. The other 21 are known and on the list for 1.0.
 
-This is version **0.20.0**, macOS only.
+This is version **0.21.0**, macOS only.
 
 ## Install
 
@@ -75,12 +75,14 @@ And, **WordTsar** has simplicity. A quality people miss in our pressured time!
   - **⌘G** (Cmd+G) → Find Again
 
   F1 still works as a bonus for Help if you free it yourself in *System Settings > Keyboard > Keyboard Shortcuts* (Preferences moved fully to ⌘, since F1 now has a real WordStar job). See `KEY_MAPPING.md` for details, or [`docs/QUICKREF.WS`](docs/QUICKREF.WS) for a one-page cheat sheet — it's a WordStar 7 formatted document, so open it in WordTsar (or `ws`) to see it laid out properly; other viewers will just show the raw dot commands.
-- A backup of your file is made every 1 minute. Backups are in WordStar format.
+- While you write, a backup in WordStar format is updated every minute after a change.
+- Every autosave also writes a recovery file to `~/Library/Application Support/WordTsar`. If the app is killed, runs out of memory or loses its terminal, it saves there too. At the next start both apps offer the files left behind: Recover, Discard or Later.
+- Saving as text, RTF or Word asks first when the format leaves something out, and lists what it leaves out.
 - The initial page/paper size is 8.5" x 11"
 - WordTsar uses UTF-8 for all in-memory storage of the document and supports Unicode version 16.
 - File → Print and `^KP` print directly. File → Print Preview shows the pages first.
 - Spell check dictionary language (System Preferences > Editor) is applied on macOS via `NSSpellChecker`, so any installed system dictionary (not just English) works.
-- Word import brings over text, character formatting and basic page setup. Tables come in as rows on tab stops and numbered lists with their numbers as text; images, headers and footers don't come in yet. DOCX export doesn't cover tables or headers/footers either. See `WHATS_NEW.md` for the full state.
+- Word import brings over text, character formatting, footnotes, endnotes and basic page setup. Tables come in as rows on tab stops and numbered lists with their numbers as text; images, headers and footers don't come in yet. DOCX export doesn't cover tables. See `WHATS_NEW.md` for the full state.
 
 ## Credit where it belongs
 
