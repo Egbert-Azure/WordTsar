@@ -46,6 +46,7 @@ public:
     // Page break detection
     bool CheckPageBreak(PARAGRAPH_T paragraphNum, cDocument* doc);
     bool NeedNewPage(COORD_T lineHeight);
+    COORD_T PageTextBottom(void) const;
 
     // Box queries (const)
     const std::vector<sBoxes>& GetGlobalBoxList(void) const;

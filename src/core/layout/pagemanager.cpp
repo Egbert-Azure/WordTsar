@@ -117,7 +117,7 @@ cPageManager::~cPageManager(void)
 ///   left   = pageOffset + GetLeftMargin()
 ///   right  = pageOffset + GetRightMargin()
 ///   top    = GetTopMargin()
-///   bottom = PaperHeight - GetBottomMargin()
+///   bottom = PageTextBottom()
 ///
 /// Note: Header/footer margins do NOT affect the text box. They specify
 /// where headers/footers are rendered within the margin space:
@@ -125,7 +125,6 @@ cPageManager::~cPageManager(void)
 ///   footer Y = (PaperHeight - GetBottomMargin()) + GetFooterMargin() (below bottom margin line)
 ///
 /// For help displays, uses 0 margins and arbitrarily large bounds.
-/// If page length (.PL) is set, bottom is adjusted to not exceed it.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cPageManager::CreatePageBox(PAGE_T page)
@@ -160,17 +159,7 @@ bool cPageManager::CreatePageBox(PAGE_T page)
             box.left = pageOffset + mLayoutState->GetLeftMargin();
             box.right = pageOffset + mLayoutState->GetRightMargin();
             box.top = mLayoutState->GetTopMargin();
-            box.bottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-        }
-
-        // Apply page length if set (.PL command)
-        if (mLayoutState->GetPageLength() > 0)
-        {
-            COORD_T plBottom = box.top + mLayoutState->GetPageLength();
-            if (plBottom < box.bottom)
-            {
-                box.bottom = plBottom;
-            }
+            box.bottom = PageTextBottom();
         }
 
         // Update pageInfo
@@ -226,17 +215,7 @@ bool cPageManager::CreatePageBox(PAGE_T page)
         box.left = pageOffset + mLayoutState->GetLeftMargin();
         box.right = pageOffset + mLayoutState->GetRightMargin();
         box.top = mLayoutState->GetTopMargin();
-        box.bottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-    }
-
-    // Apply page length if set (.PL command)
-    if (mLayoutState->GetPageLength() > 0)
-    {
-        COORD_T plBottom = box.top + mLayoutState->GetPageLength();
-        if (plBottom < box.bottom)
-        {
-            box.bottom = plBottom;
-        }
+        box.bottom = PageTextBottom();
     }
 
     box.currentY = 0;
@@ -382,17 +361,7 @@ bool cPageManager::UpdatePageBox(void)
 
     // Calculate new page-level bounds
     COORD_T newTop = mLayoutState->GetTopMargin();
-    COORD_T newBottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-
-    // Apply page length if set (.PL command)
-    if (mLayoutState->GetPageLength() > 0)
-    {
-        COORD_T plBottom = newTop + mLayoutState->GetPageLength();
-        if (plBottom < newBottom)
-        {
-            newBottom = plBottom;
-        }
-    }
+    COORD_T newBottom = PageTextBottom();
 
     // Update the first box's top (page-level coordinate)
     int firstBoxIdx = boxesOnPage[0];
@@ -483,18 +452,7 @@ bool cPageManager::NeedNewPage(COORD_T lineHeight)
 
     // Calculate available space from page dimensions
     // Header/footer margins don't affect text box - they only position headers/footers
-    COORD_T boxBottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-
-    // Apply page length limit if set (.PL command)
-    // This must match the logic in CreatePageBox() for consistency
-    if (mLayoutState->GetPageLength() > 0)
-    {
-        COORD_T plBottom = currentBox.top + mLayoutState->GetPageLength();
-        if (plBottom < boxBottom)
-        {
-            boxBottom = plBottom;
-        }
-    }
+    COORD_T boxBottom = PageTextBottom();
 
     // Calculate remaining space in box
     COORD_T remainingSpace = boxBottom - (currentBox.top + currentBox.currentY);
@@ -506,6 +464,36 @@ bool cPageManager::NeedNewPage(COORD_T lineHeight)
     }
 
     return false;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return bottom of the page's text area (absolute page Y, twips)
+///
+/// @brief
+/// The page length is .PL when it is set and shorter than the paper,
+/// otherwise the paper height. The text ends at the page length minus the
+/// bottom margin, and at least one line below the top margin.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cPageManager::PageTextBottom(void) const
+{
+    const COORD_T ONE_LINE = TWIPSPERINCH / 6.0;
+
+    COORD_T length = mLayoutState->GetPaperHeight();
+    if (mLayoutState->GetPageLength() > 0 && mLayoutState->GetPageLength() < length)
+    {
+        length = mLayoutState->GetPageLength();
+    }
+
+    COORD_T bottom = length - mLayoutState->GetBottomMargin();
+    COORD_T lowest = mLayoutState->GetTopMargin() + ONE_LINE;
+    if (bottom < lowest)
+    {
+        bottom = lowest;
+    }
+    return bottom;
 }
 
 
@@ -525,9 +513,7 @@ bool cPageManager::NeedNewPage(COORD_T lineHeight)
 ///   left   = pageOffset + GetLeftMargin()
 ///   right  = pageOffset + GetRightMargin()
 ///   top    = previousBox.top + previousBox.currentY
-///   bottom = PaperHeight - GetBottomMargin()
-///
-/// If page length (.PL) is set, bottom is adjusted to not exceed it.
+///   bottom = PageTextBottom()
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cPageManager::CreateMarginBox(PAGE_T page)
@@ -570,17 +556,7 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
         box.left = pageOffset + mLayoutState->GetLeftMargin();
         box.right = pageOffset + mLayoutState->GetRightMargin();
         box.top = prevBox.bottom;
-        box.bottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-
-        // Apply page length if set (.PL command)
-        if (mLayoutState->GetPageLength() > 0)
-        {
-            COORD_T plBottom = mLayoutState->GetTopMargin() + mLayoutState->GetPageLength();
-            if (plBottom < box.bottom)
-            {
-                box.bottom = plBottom;
-            }
-        }
+        box.bottom = PageTextBottom();
 
         box.currentY = 0;
 
@@ -624,17 +600,7 @@ bool cPageManager::CreateMarginBox(PAGE_T page)
     box.left = pageOffset + mLayoutState->GetLeftMargin();
     box.right = pageOffset + mLayoutState->GetRightMargin();
     box.top = prevBox.bottom;
-    box.bottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
-
-    // Apply page length if set (.PL command)
-    if (mLayoutState->GetPageLength() > 0)
-    {
-        COORD_T plBottom = mLayoutState->GetTopMargin() + mLayoutState->GetPageLength();
-        if (plBottom < box.bottom)
-        {
-            box.bottom = plBottom;
-        }
-    }
+    box.bottom = PageTextBottom();
 
     box.currentY = 0;
     box.columnCount = 1;

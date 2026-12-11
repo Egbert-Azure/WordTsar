@@ -1454,11 +1454,8 @@ TEST_CASE("ParseDotCommand parses .PL 66")
     layout.CreatePageBox(1);
 
     // 66 lines * (8/48 inch per line) * 1440 twips/inch = 15840 twips
-    // Box bottom should be: min(top margin + page length, normal bottom)
-    // box.top = 720 (top margin only - header margin positions header, not text)
-    // Normal bottom = paper - bottom = 15840 - 1440 = 14400
-    // With .PL 66 = 15840, plBottom = 720 + 15840 = 16560
-    // min(16560, 14400) = 14400 (paper constraint wins)
+    // Box bottom = min(page length, paper height) - bottom margin
+    //            = min(15840, 15840) - 1440 = 14400
     CHECK(CoordsEqual(layout.GetBoxBottom(), 14400));
 }
 
@@ -1482,8 +1479,8 @@ TEST_CASE("ParseDotCommand parses .PL 30")
     layout.CreatePageBox(1);
 
     // 30 lines * (8/48 inch per line) * 1440 twips/inch = 7200 twips
-    // Box bottom should be: box.top + page length = 1440 + 7200 = 8640
-    CHECK(CoordsEqual(layout.GetBoxBottom(), 8640));
+    // Box bottom = page length - bottom margin = 7200 - 1440 = 5760
+    CHECK(CoordsEqual(layout.GetBoxBottom(), 5760));
 }
 
 
@@ -1509,8 +1506,8 @@ TEST_CASE("ParseDotCommand parses .PL with increment")
     layout.CreatePageBox(1);
 
     // (30 + 6) lines * (8/48) * 1440 = 36 * 240 = 8640 twips
-    // Box bottom = 1440 + 8640 = 10080
-    CHECK(CoordsEqual(layout.GetBoxBottom(), 10080));
+    // Box bottom = 8640 - 1440 = 7200
+    CHECK(CoordsEqual(layout.GetBoxBottom(), 7200));
 }
 
 
@@ -1536,8 +1533,8 @@ TEST_CASE("ParseDotCommand parses .PL with decrement")
     layout.CreatePageBox(1);
 
     // (50 - 10) lines * (8/48) * 1440 = 40 * 240 = 9600 twips
-    // Box bottom = 1440 + 9600 = 11040
-    CHECK(CoordsEqual(layout.GetBoxBottom(), 11040));
+    // Box bottom = 9600 - 1440 = 8160
+    CHECK(CoordsEqual(layout.GetBoxBottom(), 8160));
 }
 
 
@@ -1560,8 +1557,8 @@ TEST_CASE("ParseDotCommand handles .PL decrement below zero")
 
     layout.CreatePageBox(1);
 
-    // pageLength = 8640, box.bottom = box.top(1440) + pageLength(8640) = 10080
-    CHECK(CoordsEqual(layout.GetBoxBottom(), 10080));
+    // pageLength = 8640, box.bottom = pageLength(8640) - bottom margin(1440) = 7200
+    CHECK(CoordsEqual(layout.GetBoxBottom(), 7200));
 }
 
 

@@ -965,16 +965,14 @@ eDotCommandStatus cDotCommandParser::ParsePageNumberColumn(const std::string& co
 /// @return true if parsed successfully, false otherwise
 ///
 /// @brief
-/// Parses .PL (page length) command and sets printable page length in lines.
-/// Standard WordStar assumes 6 lines per inch (8/48 inch per line).
+/// Parses .PL (page length): the full length of the page, margins included.
+/// A bare number is in lines at 6 lines per inch. +n / -n are relative to
+/// the page length in force, which is the paper height until a .PL sets it.
 ///
-/// Formula: mLayoutState->SetPageLength(lines * (8/48 inch) * TWIPSPERINCH
+/// The text ends at the lower of .PL and the paper height, minus .MB
+/// (cPageManager::PageTextBottom()). The paper size does not change.
 ///
-/// When set, page length overrides paper height if smaller:
-///   bottom = min(mLayoutState->GetTopMargin() + mLayoutState->GetHeaderMargin() + mLayoutState->GetPageLength(),
-///                mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin() - mLayoutState->GetFooterMargin())
-///
-/// Example: .pl 66 = 66 lines = 11 inches (standard for 11" paper at 6 lpi)
+/// Example: .pl 66 = 11 inches; .pl 60 with .mb 1i ends the text at 9 inches.
 ///
 /////////////////////////////////////////////////////////////////////////////
 eDotCommandStatus cDotCommandParser::ParsePageLength(const std::string& command)
@@ -992,20 +990,24 @@ eDotCommandStatus cDotCommandParser::ParsePageLength(const std::string& command)
 
     COORD_T twips = static_cast<COORD_T>(value);
 
+    COORD_T length = twips;
     if (incdec)
     {
-        mLayoutState->SetPageLength(mLayoutState->GetPageLength() + twips);
-    }
-    else
-    {
-        mLayoutState->SetPageLength(twips);
+        COORD_T current = mLayoutState->GetPageLength();
+        if (current <= 0)
+        {
+            current = mLayoutState->GetPaperHeight();
+        }
+        length = current + twips;
     }
 
-    // Ensure non-negative
-    if (mLayoutState->GetPageLength() < 0)
+    // At least one line
+    if (length < TWIPS_PER_LINE)
     {
-        mLayoutState->SetPageLength(0);
+        length = TWIPS_PER_LINE;
     }
+
+    mLayoutState->SetPageLength(length);
 
     return DOT_GOOD;
 }

@@ -8584,6 +8584,64 @@ TEST_CASE("Layout - Page length command .PL affects page breaks")
     CHECK(layout->GetNumberOfPages() >= 2);
 }
 
+TEST_CASE("Layout - .PL is the page length: text ends at the lower of .PL and the paper height minus .MB")
+{
+    ensureQApplication();
+
+    struct sResult
+    {
+        PAGE_T pages = 0;
+        int firstPageLines = 0;
+        COORD_T firstPageBottom = 0;
+    };
+
+    // 100 lines at 1/6 inch; .mt and .mb stay 1 inch
+    auto run = [](COORD_T paperWidth, COORD_T paperHeight, const char* pl)
+    {
+        cDocument doc;
+        cLayout layout;
+        sPageSetup setup;
+        setup.paperWidth = paperWidth;
+        setup.paperHeight = paperHeight;
+        layout.SetPageSetup(setup);
+        doc.Insert(std::string(pl) + "\r.lh 8\r");
+        for (int i = 0; i < 100; i++)
+        {
+            doc.Insert("Line " + std::to_string(i) + "\r");
+        }
+        layout.LayoutDocument(&doc);
+
+        sResult result;
+        result.pages = layout.GetNumberOfPages();
+        for (PARAGRAPH_T para = 0; para < doc.GetNumberofParagraphs(); para++)
+        {
+            const sParagraphLayout* layoutPara = layout.GetParagraphLayout(para);
+            REQUIRE(layoutPara != nullptr);
+            for (const sLineLayout& line : layoutPara->lines)
+            {
+                if (line.isPrintable && line.pagenumber == 1)
+                {
+                    result.firstPageLines++;
+                    result.firstPageBottom = std::max(result.firstPageBottom, line.pagey + line.lineheight);
+                }
+            }
+        }
+        return result;
+    };
+
+    // .pl 11in on 6 x 9 in paper: the paper is shorter, text ends at 9 - 1 = 8 in
+    sResult book = run(6 * 1440, 9 * 1440, ".pl 11in");
+    CHECK(book.firstPageLines == 42);
+    CHECK(CoordsEqual(book.firstPageBottom, 8 * 1440));
+    CHECK(book.pages == 3);
+
+    // .pl 60 (10 in) on Letter: text ends at 10 - 1 = 9 in
+    sResult letter = run(12240, 15840, ".pl 60");
+    CHECK(letter.firstPageLines == 48);
+    CHECK(CoordsEqual(letter.firstPageBottom, 9 * 1440));
+    CHECK(letter.pages == 3);
+}
+
 TEST_CASE("Layout - .CW 12 spaces fixed-pitch text at 12/120 inch and leaves proportional text alone")
 {
     ensureQApplication();
