@@ -23,9 +23,9 @@
 
 //Standard Version Type
 static const long MAJOR  = 0;
-static const long MINOR  = 20;
+static const long MINOR  = 21;
 static const long BUILD  = 0;
 
-static const char FULLVERSION_STRING [] = "0.20.0";
+static const char FULLVERSION_STRING [] = "0.21.0";
 
 #endif //VERSION_H
