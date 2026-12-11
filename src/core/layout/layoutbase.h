@@ -287,6 +287,8 @@ public:
     void SetHyphenationLanguage(const std::string& language);
     void SetDocument(cDocument* doc);
     bool SetPaperSize(COORD_T width, COORD_T height);
+    bool SetPageSetup(const sPageSetup& setup);
+    sPageSetup GetPageSetup(void) const;
     COORD_T GetStartPaperWidth(void) const { return mStartPaperWidth; }
     COORD_T GetStartPaperHeight(void) const { return mStartPaperHeight; }
     std::string GetDefaultFont(void) const { return mLayoutState->GetDefaultFont(); }
@@ -634,6 +636,10 @@ private:
     // Paper size every LayoutDocument() starts with, 0 when not set
     COORD_T mStartPaperWidth;
     COORD_T mStartPaperHeight;
+
+    // Orientation, page offsets and margins every layout starts with
+    // (the page setup preferences); the paper size is mStartPaperWidth/Height
+    sPageSetup mPageSetup;
 
     // ----- Performance Timing -----
 

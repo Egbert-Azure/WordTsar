@@ -974,7 +974,7 @@ bool cEditorBase::OpenNoteEditor(const sNote& note, eNoteKind kind, POSITION_T p
     mNoteEditor = pane ;
     if (mLayout != nullptr)
     {
-        pane->SetPaperSize(mLayout->GetStartPaperWidth(), mLayout->GetStartPaperHeight()) ;
+        pane->SetPageSetup(mLayout->GetPageSetup()) ;
     }
     mNoteKind = kind ;
     mNotePosition = position ;
@@ -2451,7 +2451,7 @@ void cEditorBase::SetSiblingEditor(cEditorBase* sibling)
     mSiblingEditor = sibling ;
     if (sibling != nullptr && mLayout != nullptr)
     {
-        sibling->SetPaperSize(mLayout->GetStartPaperWidth(), mLayout->GetStartPaperHeight()) ;
+        sibling->SetPageSetup(mLayout->GetPageSetup()) ;
     }
 }
 
@@ -6876,6 +6876,40 @@ void cEditorBase::SetPaperSize(COORD_T width, COORD_T height)
         if (other != nullptr)
         {
             other->SetPaperSize(width, height);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  setup [in] page setup (the page setup preferences)
+///
+/// @return nothing
+///
+/// @brief
+/// Set the page setup every layout of the document starts with (paper size,
+/// orientation, page offsets, margins) and lay the document out again when
+/// it changed. The document's dot commands still override it. The reveal
+/// codes editor, the note editor and the note's owner follow.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::SetPageSetup(const sPageSetup& setup)
+{
+    if (mLayout == nullptr || !mLayout->SetPageSetup(setup))
+    {
+        return;
+    }
+
+    if (mDocument != nullptr)
+    {
+        LayoutDocument(true);
+    }
+
+    for (cEditorBase* other : {mSiblingEditor, mNoteEditor, mNoteOwner})
+    {
+        if (other != nullptr)
+        {
+            other->SetPageSetup(setup);
         }
     }
 }

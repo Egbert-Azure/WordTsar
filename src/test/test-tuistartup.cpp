@@ -1431,3 +1431,24 @@ TEST_CASE("TUI Opening status - free disk space in decimal GB")
     CHECK(cWSWordTsar::TestFreeSpaceText(20000000000ULL) == "20.0 GB free");
     CHECK(cWSWordTsar::TestFreeSpaceText(18849999999ULL) == "18.8 GB free");
 }
+
+
+TEST_CASE("TUI startup - the Preferences margins and page offset and landscape reach the layout")
+{
+    cConfig config;
+    config.mTuiShowStartupScreen = false;
+    config.mTopMargin = 2880;
+    config.mPageOffsetOdd = 2160;
+    config.mLandscape = true;
+
+    cWSWordTsar app;
+    app.TestApplyConfig(config);
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    editor->GetDocument()->Insert("Text\r");
+    editor->LayoutDocument(true);
+    cLayoutBase* layout = editor->GetLayout();
+    CHECK(layout->GetTopMargin() == doctest::Approx(2880));
+    CHECK(layout->GetPageOffsetOdd() == doctest::Approx(2160));
+    CHECK(layout->GetPaperWidth() > layout->GetPaperHeight());
+    CHECK(layout->GetParagraphLayout(0)->lines.front().pagey == doctest::Approx(2880));
+}

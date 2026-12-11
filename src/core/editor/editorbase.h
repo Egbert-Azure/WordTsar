@@ -487,6 +487,7 @@ public:
     bool GetShowDot(void) const;
     void SetMeasurement(const std::string& measure);
     void SetPaperSize(COORD_T width, COORD_T height);
+    void SetPageSetup(const sPageSetup& setup);
     std::string GetMeasurement(void) const;
 
     // Codepage

@@ -1367,6 +1367,30 @@ std::optional<std::string> cConfig::GetDefaultFontDescriptor(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return sPageSetup - the page setup preferences ([editor.pageSetup]):
+///         paper size, orientation, page offsets and margins, in twips
+///
+/////////////////////////////////////////////////////////////////////////////
+sPageSetup cConfig::GetPageSetup(void) const
+{
+    sPageSetup setup;
+    setup.paperWidth = mPaperWidth;
+    setup.paperHeight = mPaperHeight;
+    setup.landscape = mLandscape;
+    setup.pageOffsetOdd = mPageOffsetOdd;
+    setup.pageOffsetEven = mPageOffsetEven;
+    setup.leftMargin = mLeftMargin;
+    setup.rightMargin = mRightMargin;
+    setup.topMargin = mTopMargin;
+    setup.bottomMargin = mBottomMargin;
+    setup.headerMargin = mHeaderMargin;
+    setup.footerMargin = mFooterMargin;
+    return setup;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return std::optional<std::string> - the Preferences footnote font as a
 ///         layout font descriptor; no value when none is set
 ///

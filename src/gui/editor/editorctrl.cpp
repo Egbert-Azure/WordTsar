@@ -9334,7 +9334,7 @@ void cEditorCtrl::SystemPreferences(void)
         mHelpLevel = std::clamp(config.mGuiShowHelp, 0, 4);
         mHelpDisplay = (mHelpLevel == 3) ? HELP_MAIN : HELP_NONE;
         SetMeasurement(config.mMeasurement);
-        SetPaperSize(config.mPaperWidth, config.mPaperHeight);
+        SetPageSetup(config.GetPageSetup());
         SetCodePage(static_cast<eCodePage>(config.mCodePage));
         mSpellCheckLanguage = config.mSpellCheckLanguage;
         if (mLayout != nullptr)

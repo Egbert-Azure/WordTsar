@@ -147,6 +147,7 @@ public:
 
     // --- Default font ---
     std::optional<std::string> GetDefaultFontDescriptor(void) const;
+    sPageSetup GetPageSetup(void) const;
     std::optional<std::string> GetFootnoteFontDescriptor(void) const;
     std::optional<std::string> GetEndnoteFontDescriptor(void) const;
 

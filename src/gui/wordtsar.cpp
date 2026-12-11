@@ -1348,8 +1348,8 @@ void cWordTsar::ReadConfig(void)
     // Measurement units
     mEditor->SetMeasurement(config.mMeasurement) ;
 
-    // Paper size every layout starts with
-    mEditor->SetPaperSize(config.mPaperWidth, config.mPaperHeight) ;
+    // Page setup every layout starts with
+    mEditor->SetPageSetup(config.GetPageSetup()) ;
 
     // Display flags
     mEditor->mDispRuler = config.mGuiShowRuler ;

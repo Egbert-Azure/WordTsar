@@ -191,6 +191,29 @@ enum eVariableType
 
 
 ///////////////////////////////////////////////////////////////////////
+/// @struct sPageSetup
+///
+/// @note the page setup a document starts with, before its dot commands
+///       (the page setup preferences); all values in twips, portrait
+///
+///////////////////////////////////////////////////////////////////////
+struct sPageSetup
+{
+    COORD_T paperWidth = 12240;         ///< 8.5 inches
+    COORD_T paperHeight = 15840;        ///< 11 inches
+    bool landscape = false;             ///< start in landscape (width and height swapped)
+    COORD_T pageOffsetOdd = 1440;       ///< 1 inch
+    COORD_T pageOffsetEven = 1440;      ///< 1 inch
+    COORD_T leftMargin = 0;             ///< from the page offset
+    COORD_T rightMargin = 9360;         ///< 6.5 inches from the page offset
+    COORD_T topMargin = 1440;           ///< 1 inch
+    COORD_T bottomMargin = 1440;        ///< 1 inch
+    COORD_T headerMargin = 720;         ///< 0.5 inch
+    COORD_T footerMargin = 720;         ///< 0.5 inch
+};
+
+
+///////////////////////////////////////////////////////////////////////
 /// The character between the ampersands for each variable type. Typing,
 /// loading and saving all read this table.
 ///////////////////////////////////////////////////////////////////////

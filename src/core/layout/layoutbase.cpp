@@ -408,8 +408,10 @@ void cLayoutBase::LayoutDocument(cDocument* doc, std::function<void(int)> progre
 
     if (mStartPaperWidth > 0 && mStartPaperHeight > 0)
     {
-        mLayoutState->SetPaperWidth(mStartPaperWidth);
-        mLayoutState->SetPaperHeight(mStartPaperHeight);
+        // landscape page setup: width and height swapped
+        bool swap = mPageSetup.landscape && mStartPaperWidth < mStartPaperHeight;
+        mLayoutState->SetPaperWidth(swap ? mStartPaperHeight : mStartPaperWidth);
+        mLayoutState->SetPaperHeight(swap ? mStartPaperWidth : mStartPaperHeight);
     }
 
     // Save initial paper dimensions before any dot commands modify them (.PR can swap)
@@ -2696,6 +2698,52 @@ bool cLayoutBase::SetPaperSize(COORD_T width, COORD_T height)
     mStartPaperWidth = width;
     mStartPaperHeight = height;
     return changed;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  setup [in] page setup (paper size, orientation, page offsets and
+///                    margins, in twips)
+///
+/// @return true if the page setup differs from the one set before
+///
+/// @brief
+/// Sets the page setup every LayoutDocument() starts with, before the
+/// document's dot commands. The paper size goes through SetPaperSize().
+/// The caller lays the document out again.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cLayoutBase::SetPageSetup(const sPageSetup& setup)
+{
+    bool changed = SetPaperSize(setup.paperWidth, setup.paperHeight);
+    changed = changed ||
+              setup.landscape != mPageSetup.landscape ||
+              !CoordsEqual(setup.pageOffsetOdd, mPageSetup.pageOffsetOdd) ||
+              !CoordsEqual(setup.pageOffsetEven, mPageSetup.pageOffsetEven) ||
+              !CoordsEqual(setup.leftMargin, mPageSetup.leftMargin) ||
+              !CoordsEqual(setup.rightMargin, mPageSetup.rightMargin) ||
+              !CoordsEqual(setup.topMargin, mPageSetup.topMargin) ||
+              !CoordsEqual(setup.bottomMargin, mPageSetup.bottomMargin) ||
+              !CoordsEqual(setup.headerMargin, mPageSetup.headerMargin) ||
+              !CoordsEqual(setup.footerMargin, mPageSetup.footerMargin);
+    mPageSetup = setup;
+    return changed;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return sPageSetup - the page setup every layout starts with; the paper
+///         size is the one SetPaperSize() set
+///
+/////////////////////////////////////////////////////////////////////////////
+sPageSetup cLayoutBase::GetPageSetup(void) const
+{
+    sPageSetup setup = mPageSetup;
+    setup.paperWidth = mStartPaperWidth;
+    setup.paperHeight = mStartPaperHeight;
+    return setup;
 }
 
 
@@ -6756,15 +6804,15 @@ void cLayoutBase::FinalizeLine(sLineLayout& line, COORD_T maxLineWidth, bool isF
 /////////////////////////////////////////////////////////////////////////////
 void cLayoutBase::ResetFormattingState(void)
 {
-    // Reset margins to defaults
-    mLayoutState->SetLeftMargin(0);
-    mLayoutState->SetRightMargin(9360);  // 6.5 inches
-    mLayoutState->SetPageOffsetOdd(1440);   // 1 inch
-    mLayoutState->SetPageOffsetEven(1440);  // 1 inch
-    mLayoutState->SetTopMargin(1440);       // 1 inch (matches layoutstate.cpp constructor)
-    mLayoutState->SetBottomMargin(1440);    // 1 inch
-    mLayoutState->SetHeaderMargin(720);     // 0.5 inch
-    mLayoutState->SetFooterMargin(720);     // 0.5 inch
+    // Margins and page offsets from the page setup
+    mLayoutState->SetLeftMargin(mPageSetup.leftMargin);
+    mLayoutState->SetRightMargin(mPageSetup.rightMargin);
+    mLayoutState->SetPageOffsetOdd(mPageSetup.pageOffsetOdd);
+    mLayoutState->SetPageOffsetEven(mPageSetup.pageOffsetEven);
+    mLayoutState->SetTopMargin(mPageSetup.topMargin);
+    mLayoutState->SetBottomMargin(mPageSetup.bottomMargin);
+    mLayoutState->SetHeaderMargin(mPageSetup.headerMargin);
+    mLayoutState->SetFooterMargin(mPageSetup.footerMargin);
 
     // Reset paragraph margin
     mLayoutState->SetParagraphMargin(0);
@@ -6813,7 +6861,7 @@ void cLayoutBase::ResetFormattingState(void)
     mLayoutState->SetPageNumFormat(PAGE_NUM_ARABIC);
     mLayoutState->SetPrintPageNumbers(true);
     mLayoutState->SetSuppressBlankLines(false);
-    mLayoutState->SetLandscapeMode(false);
+    mLayoutState->SetLandscapeMode(mPageSetup.landscape);
     mLayoutState->SetPageLength(0);
 
     // Reset paragraph spacing

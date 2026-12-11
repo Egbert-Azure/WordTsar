@@ -19005,3 +19005,52 @@ TEST_CASE("GUI editor - Save and Close closes a document with no changes")
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+TEST_CASE("Main window - startup applies the Preferences margins and page offset and landscape")
+{
+    ensureQApplication();
+
+    std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-pagesetup-XXXXXX").string();
+    REQUIRE(mkdtemp(dir.data()) != nullptr);
+    const std::string oldHome = std::getenv("HOME");
+    const char* oldXdgEnv = std::getenv("XDG_CONFIG_HOME");
+    const std::string oldXdg = oldXdgEnv != nullptr ? oldXdgEnv : "";
+    setenv("HOME", dir.c_str(), 1);
+    setenv("XDG_CONFIG_HOME", (dir + "/.config").c_str(), 1);
+    REQUIRE(cConfig::GetConfigFilePath().find(dir) == 0);
+
+    {
+        cConfig config;
+        config.Load();
+        config.mTopMargin = 2880;
+        config.mPageOffsetOdd = 2160;
+        config.mLandscape = true;
+        config.Save();
+    }
+
+    static char name[] = "WordTsar";
+    static char* args[] = {name, nullptr};
+    auto* window = new cWordTsar(1, args);
+    cEditorCtrl* editor = window->GetEditorCtrl();
+    editor->GetDocument()->Insert("Text\r");
+    editor->LayoutDocument(true);
+    cLayoutBase* layout = editor->GetLayout();
+    CHECK(layout->GetTopMargin() == doctest::Approx(2880));
+    CHECK(layout->GetPageOffsetOdd() == doctest::Approx(2160));
+    CHECK(layout->GetPaperWidth() > layout->GetPaperHeight());
+    CHECK(layout->GetParagraphLayout(0)->lines.front().pagey == doctest::Approx(2880));
+    delete window;
+
+    setenv("HOME", oldHome.c_str(), 1);
+    if (oldXdgEnv != nullptr)
+    {
+        setenv("XDG_CONFIG_HOME", oldXdg.c_str(), 1);
+    }
+    else
+    {
+        unsetenv("XDG_CONFIG_HOME");
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
