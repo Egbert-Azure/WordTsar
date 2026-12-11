@@ -82,6 +82,8 @@ public:
     void SetAutoLeading(bool auto_leading);
     COORD_T GetSubSuperRoll(void) const;
     void SetSubSuperRoll(COORD_T roll);
+    COORD_T GetCharacterWidth(void) const;
+    void SetCharacterWidth(COORD_T width);
 
     // Paragraph margin
     COORD_T GetParagraphMargin(void) const;
@@ -194,6 +196,7 @@ private:
     COORD_T mLineHeight;
     bool mAutoLeading;
     COORD_T mSubSuperRoll;
+    COORD_T mCharacterWidth;         // .CW (0 = the font's own widths)
 
     // Paragraph margin
     COORD_T mParagraphMargin;

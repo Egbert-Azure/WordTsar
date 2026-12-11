@@ -8584,6 +8584,41 @@ TEST_CASE("Layout - Page length command .PL affects page breaks")
     CHECK(layout->GetNumberOfPages() >= 2);
 }
 
+TEST_CASE("Layout - .CW 12 spaces fixed-pitch text at 12/120 inch and leaves proportional text alone")
+{
+    ensureQApplication();
+
+    auto positions = [](const char* font, const char* text) {
+        cDocument doc;
+        cLayout layout;
+        layout.SetDefaultFont(font);
+        doc.Insert(text);
+        layout.LayoutDocument(&doc);
+        const sParagraphLayout* para = layout.GetParagraphLayout(doc.GetNumberofParagraphs() - 2);
+        REQUIRE(para != nullptr);
+        REQUIRE(!para->lines.empty());
+        REQUIRE(!para->lines[0].segments.empty());
+        return para->lines[0].segments[0].position;
+    };
+
+    auto mono = positions("Courier New|10|0|0|0|0|0", ".cw 12\rMiMiMiMiMi\r");
+    REQUIRE(mono.size() >= 10);
+    for (size_t i = 0; i < 10; i++)
+    {
+        INFO("character " << i);
+        CHECK(std::abs((mono[i] - mono[0]) - static_cast<double>(i) * 144) < 1);
+    }
+
+    auto plain = positions("Times New Roman|10|0|0|0|0|0", "MiMiMiMiMi\r");
+    auto wide = positions("Times New Roman|10|0|0|0|0|0", ".cw 12\rMiMiMiMiMi\r");
+    REQUIRE(plain.size() >= 10);
+    REQUIRE(wide.size() >= 10);
+    for (size_t i = 0; i < 10; i++)
+    {
+        CHECK(CoordsEqual(wide[i] - wide[0], plain[i] - plain[0]));
+    }
+}
+
 TEST_CASE("Layout - .PW sets the printed paper width and leaves the layout alone")
 {
     ensureQApplication();
@@ -10403,11 +10438,10 @@ TEST_CASE("Layout R2-1: DOT_NOTIMPLEMENTED commands - group A-E")
     CHECK(f.parser.ParseDotCommand(".BN 1") == DOT_NOTIMPLEMENTED);
     CHECK(f.parser.ParseDotCommand(".BP on") == DOT_NOTIMPLEMENTED);
 
-    // 'C' commands (CO, CC, CS, CW, CV)
+    // 'C' commands (CO, CC, CS, CV)
     CHECK(f.parser.ParseDotCommand(".CO 2") == DOT_NOTIMPLEMENTED);
     CHECK(f.parser.ParseDotCommand(".CC ") == DOT_NOTIMPLEMENTED);
     CHECK(f.parser.ParseDotCommand(".CS ") == DOT_NOTIMPLEMENTED);
-    CHECK(f.parser.ParseDotCommand(".CW 12") == DOT_NOTIMPLEMENTED);
     CHECK(f.parser.ParseDotCommand(".CV 1") == DOT_NOTIMPLEMENTED);
 
     // 'D' commands

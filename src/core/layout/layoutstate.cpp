@@ -95,6 +95,7 @@ cLayoutState::cLayoutState(void)
     mLineHeight = NOT_SET;           // Use font-based lineSpacing() by default
     mAutoLeading = false;            // Explicit height by default
     mSubSuperRoll = 90;              // Default 3/48 inch = 90 twips (WordStar default)
+    mCharacterWidth = 0;             // The font's own widths
 
     // Paragraph margin
     mParagraphMargin = 0;
@@ -399,6 +400,17 @@ COORD_T cLayoutState::GetSubSuperRoll(void) const
 void cLayoutState::SetSubSuperRoll(COORD_T roll)
 {
     mSubSuperRoll = roll;
+}
+
+// .CW character width in twips, 0 for the font's own widths
+COORD_T cLayoutState::GetCharacterWidth(void) const
+{
+    return mCharacterWidth;
+}
+
+void cLayoutState::SetCharacterWidth(COORD_T width)
+{
+    mCharacterWidth = width;
 }
 
 

@@ -69,6 +69,7 @@ protected:
     eDotCommandStatus ParsePageOffset(const std::string& command);
     eDotCommandStatus ParsePageLength(const std::string& command);
     eDotCommandStatus ParsePaperWidth(const std::string& command);
+    eDotCommandStatus ParseCharacterWidth(const std::string& command);
     eDotCommandStatus ParsePageNumberColumn(const std::string& command);
     eDotCommandStatus ParseLineHeight(const std::string& command);
     eDotCommandStatus ParsePageNumber(const std::string& command);

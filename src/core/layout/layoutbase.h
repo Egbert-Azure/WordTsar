@@ -123,6 +123,9 @@ struct sFormattingCheckpoint
     // Subscript/superscript roll distance
     COORD_T subSuperRoll;
 
+    // .CW character width (0 = the font's own widths)
+    COORD_T characterWidth;
+
     // Paper dimensions (can be swapped by .PR mLandscape/portrait)
     COORD_T paperWidth;
     COORD_T paperHeight;
@@ -153,6 +156,7 @@ struct sFormattingCheckpoint
                paragraphSpacingAfter == other.paragraphSpacingAfter &&
                doNewPage == other.doNewPage &&
                subSuperRoll == other.subSuperRoll &&
+               characterWidth == other.characterWidth &&
                paperWidth == other.paperWidth && paperHeight == other.paperHeight &&
                documentPaperWidth == other.documentPaperWidth;
     }
@@ -381,6 +385,11 @@ public:
 
     // ----- Query Methods - Subscript/Superscript -----
     COORD_T GetSubSuperRoll(void) const;
+
+    // ----- Character Width (.CW) -----
+    COORD_T GetCharacterWidth(void) const;
+    void SetCharacterWidth(COORD_T width);
+    COORD_T ApplyCharacterWidth(COORD_T measured);
 
     // ----- Query Methods - Paper Size -----
     COORD_T GetPaperWidth(void) const;

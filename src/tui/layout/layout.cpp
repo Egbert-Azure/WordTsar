@@ -549,7 +549,7 @@ void cLayout::AddGraphemeToSegment(sSegmentLayout& seg, COORD_T& currentX,
     {
         // Map HARD_RETURN to space for measurement (CR has undefined width in fonts)
         std::string measureText = (grapheme.size() == 1 && grapheme[0] == HARD_RETURN) ? " " : grapheme;
-        glyphWidth = GetTextWidth(measureText);
+        glyphWidth = ApplyCharacterWidth(GetTextWidth(measureText));
     }
 
     // Store position (relative to segment start, base-0)
@@ -722,7 +722,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
                     currentSegment.controlCodeIndices.push_back(currentSegment.length - 1);
                 }
 
-                COORD_T glyphWidth = GetTextWidth(displayGrapheme);
+                COORD_T glyphWidth = ApplyCharacterWidth(GetTextWidth(displayGrapheme));
                 currentX += glyphWidth;
 
                 continue;
@@ -1004,7 +1004,7 @@ std::vector<sSegmentLayout> cLayout::BuildHeaderFooterSegments(
             {
                 // Escaped - add literal '#'
                 escapeNext = false;
-                COORD_T glyphWidth = GetTextWidth("#");
+                COORD_T glyphWidth = ApplyCharacterWidth(GetTextWidth("#"));
                 currentSegment.position.push_back(currentX);
                 currentSegment.length++;
                 currentX += glyphWidth;
@@ -1016,7 +1016,7 @@ std::vector<sSegmentLayout> cLayout::BuildHeaderFooterSegments(
                 for (char pnChar : pageNumStr)
                 {
                     std::string pnGlyph(1, pnChar);
-                    COORD_T glyphWidth = GetTextWidth(pnGlyph);
+                    COORD_T glyphWidth = ApplyCharacterWidth(GetTextWidth(pnGlyph));
                     currentSegment.position.push_back(currentX);
                     currentSegment.length++;
                     currentX += glyphWidth;
@@ -1075,7 +1075,7 @@ std::vector<sSegmentLayout> cLayout::BuildHeaderFooterSegments(
                 for (char expChar : expansion)
                 {
                     std::string expGlyph(1, expChar);
-                    COORD_T glyphWidth = GetTextWidth(expGlyph);
+                    COORD_T glyphWidth = ApplyCharacterWidth(GetTextWidth(expGlyph));
                     currentSegment.position.push_back(currentX);
                     currentSegment.length++;
                     currentX += glyphWidth;

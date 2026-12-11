@@ -442,6 +442,7 @@ struct sHeaderFooterDefinition
     PAGE_T page = 0;                        // Page holding the definition
     POSITION_T startPos = 0;                // Position of the text within the defining paragraph
     COORD_T lineHeight = 0;                 // Explicit .LH at the definition (0 = automatic)
+    COORD_T characterWidth = 0;             // .CW at the definition (0 = the font's own widths)
     eHeaderFooterSide side = HF_SIDE_BOTH;  // Pages it applies to
     bool isHeader = true;                   // Header (.HE / .Hn) or footer (.FO / .Fn)
     int number = 0;                         // Slot 1-5 (H1-H5 / F1-F5)

@@ -2120,6 +2120,63 @@ COORD_T cLayoutBase::GetSubSuperRoll(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return COORD_T - the .CW character width in twips, 0 for the font's own
+///         widths
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutBase::GetCharacterWidth(void) const
+{
+    return mLayoutState->GetCharacterWidth();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  width [in] - character width in twips, 0 for the font's own widths
+///
+/// @brief
+/// Sets the character width in effect (header / footer lines use the one at
+/// their definition).
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutBase::SetCharacterWidth(COORD_T width)
+{
+    mLayoutState->SetCharacterWidth(width);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  measured [in] - width of text measured in the current font
+///
+/// @return COORD_T - the width the text takes in the layout
+///
+/// @brief
+/// Applies the .CW character width to measured text. With a width set and a
+/// fixed-pitch current font (an "i" as wide as an "M"), each character
+/// advances by the character width; otherwise the measured width is kept.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutBase::ApplyCharacterWidth(COORD_T measured)
+{
+    COORD_T characterWidth = mLayoutState->GetCharacterWidth();
+    if (characterWidth <= 0)
+    {
+        return measured;
+    }
+
+    COORD_T fontAdvance = GetTextWidth("M");
+    if (fontAdvance <= 0 || !CoordsEqual(GetTextWidth("i"), fontAdvance))
+    {
+        return measured;
+    }
+
+    return measured * characterWidth / fontAdvance;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return paper width in twips
 ///
 /// @brief
@@ -6903,6 +6960,7 @@ void cLayoutBase::ResetFormattingState(void)
 
     // Reset subscript/superscript roll to default (3/48 inch = 90 twips)
     mLayoutState->SetSubSuperRoll(90);
+    mLayoutState->SetCharacterWidth(0);
 
     // Reset paper size to document's initial dimensions (before any .PR swaps)
     mLayoutState->SetPaperWidth(mInitialPaperWidth);
@@ -6969,6 +7027,7 @@ void cLayoutBase::SaveFormattingCheckpoint(PARAGRAPH_T para)
 
     // Subscript/superscript roll distance (.SR command)
     cp.subSuperRoll = mLayoutState->GetSubSuperRoll();
+    cp.characterWidth = mLayoutState->GetCharacterWidth();
 
     // Paper dimensions (can be swapped by .PR mLandscape/portrait)
     cp.paperWidth = mLayoutState->GetPaperWidth();
@@ -7032,6 +7091,7 @@ void cLayoutBase::RestoreFormattingCheckpoint(const sFormattingCheckpoint& cp)
 
     // Subscript/superscript roll distance
     mLayoutState->SetSubSuperRoll(cp.subSuperRoll);
+    mLayoutState->SetCharacterWidth(cp.characterWidth);
 
     // Paper dimensions
     mLayoutState->SetPaperWidth(cp.paperWidth);
@@ -7097,6 +7157,7 @@ bool cLayoutBase::UpdateCheckpointIfNeeded(PARAGRAPH_T para)
     newCp.paragraphSpacingAfter = mLayoutState->GetParagraphSpacingAfter();
     newCp.doNewPage = mLayoutState->ShouldDoNewPage();
     newCp.subSuperRoll = mLayoutState->GetSubSuperRoll();
+    newCp.characterWidth = mLayoutState->GetCharacterWidth();
     newCp.paperWidth = mLayoutState->GetPaperWidth();
     newCp.paperHeight = mLayoutState->GetPaperHeight();
     newCp.documentPaperWidth = mLayoutState->GetDocumentPaperWidth();

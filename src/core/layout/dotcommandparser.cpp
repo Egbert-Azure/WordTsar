@@ -36,7 +36,8 @@
  *   .PO (page offset), .HM/.FM (header/footer margins), .PW (paper width,
  *   printing only)
  * - Paragraph formatting: .LM/.RM (left/right margins), .PM (paragraph margin),
- *   .LS (line spacing), .LH (line height), .OJ (justify on/off)
+ *   .LS (line spacing), .LH (line height), .OJ (justify on/off), .CW
+ *   (character width of fixed-pitch fonts)
  * - Headers/footers: .HE/.FO (header/footer text), .H1-.H4/.F1-.F4 (levels)
  * - Page numbering: .PN (page number), .PC (page number column),
  *   .OP (omit page numbers)
@@ -376,8 +377,7 @@ eDotCommandStatus cDotCommandParser::ParseDotCommand(const std::string& command)
             }
             if (cmdCode == "CW")  // Character Width
             {
-                // NOTE: takes a numeric value -- use EvaluateExpression for math support
-                return DOT_NOTIMPLEMENTED;
+                return ParseCharacterWidth(upperCmd);
             }
             if (cmdCode == "CV")  // Convert Note Type
             {
@@ -1052,6 +1052,56 @@ eDotCommandStatus cDotCommandParser::ParsePaperWidth(const std::string& command)
     }
 
     mLayoutState->SetDocumentPaperWidth(width);
+    return DOT_GOOD;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  command [in] full dot command string (.cw 10, .cw +2, .cw 0.1", .cw)
+///
+/// @return DOT_GOOD if parsed successfully, DOT_ERROR otherwise
+///
+/// @brief
+/// Parses .CW, the character width of fixed-pitch fonts, in 1/120 inch or
+/// with units. A bare .CW returns to the font's own widths. +n / -n start
+/// from 12/120 inch when no width is set. The width is at least 1/120 inch.
+///
+/////////////////////////////////////////////////////////////////////////////
+eDotCommandStatus cDotCommandParser::ParseCharacterWidth(const std::string& command)
+{
+    std::string param = command.substr(3);
+    param.erase(0, param.find_first_not_of(" \t\r\n"));
+    param.erase(param.find_last_not_of(" \t\r\n") + 1);
+    if (param.empty())
+    {
+        mLayoutState->SetCharacterWidth(0);
+        return DOT_GOOD;
+    }
+
+    const COORD_T unit = TWIPSPERINCH / 120.0;
+    bool incdec;
+    double value;
+    if (!mDocument->EvaluateMeasurement(param, unit, value, incdec))
+    {
+        return DOT_ERROR;
+    }
+
+    COORD_T width = static_cast<COORD_T>(value);
+    if (incdec)
+    {
+        COORD_T current = mLayoutState->GetCharacterWidth();
+        if (current <= 0)
+        {
+            current = 12 * unit;
+        }
+        width = std::max(current + width, unit);
+    }
+    else if (width < unit - 0.01)
+    {
+        return DOT_ERROR;
+    }
+
+    mLayoutState->SetCharacterWidth(width);
     return DOT_GOOD;
 }
 

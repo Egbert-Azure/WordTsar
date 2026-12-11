@@ -104,6 +104,7 @@ void cHeaderFooterManager::HandleHeaderFooterText(const std::string& text, const
     definition.page = mLayoutBase->GetCurrentPage();
     definition.startPos = static_cast<POSITION_T>(textStart);
     definition.lineHeight = mLayoutBase->ExplicitLineHeight();
+    definition.characterWidth = mLayoutBase->GetCharacterWidth();
     definition.side = side;
     definition.isHeader = (command[0] == 'H');
     definition.number = number;
@@ -312,10 +313,13 @@ sHeaderFooterLine cHeaderFooterManager::LayoutHeaderFooterText(const sHeaderFoot
     }
 
     // Segments and pre-rendered graphemes (# expanded); the builder starts in the
-    // default font and leaves the layout state unchanged
+    // default font and leaves the layout state unchanged; the .CW at the definition applies
     std::vector<std::string> graphemes;
+    COORD_T characterWidth = mLayoutBase->GetCharacterWidth();
+    mLayoutBase->SetCharacterWidth(definition.characterWidth);
     std::vector<sSegmentLayout> segments = mLayoutBase->BuildHeaderFooterSegments(
         paragraph, definition.startPos, page, graphemes);
+    mLayoutBase->SetCharacterWidth(characterWidth);
 
     // Use the pre-rendered graphemes directly (# already expanded)
     result.graphemes = std::move(graphemes);
