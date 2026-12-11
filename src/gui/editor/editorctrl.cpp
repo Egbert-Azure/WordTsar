@@ -3997,6 +3997,26 @@ bool cEditorCtrl::KeyEventToStroke(QKeyEvent* event, sKeyStroke& stroke) const
         return true ;
     }
 
+    // Option keys without a command type the character macOS gives them.
+    // A dead key (empty text) is left to the input method. While a prefix
+    // is pending the key stays an Alt key, so nothing is typed.
+    if (alt && !ctrl && !meta)
+    {
+        bool command = (key == Qt::Key_K) || (key == Qt::Key_Q) || (key == Qt::Key_O) || (key == Qt::Key_P) ||
+                       ((key == Qt::Key_M) && (mInputMode == INPUT_WORDSTAR)) ;
+        bool pending = (mInput != nullptr) && mInput->CheckControlMode() ;
+        if ((command == false) && (pending == false))
+        {
+            QString text = event->text() ;
+            if (text.isEmpty() || !text.at(0).isPrint())
+            {
+                return false ;
+            }
+            stroke = TextKeyStroke(text.toStdString(), shift, false, false) ;
+            return true ;
+        }
+    }
+
     if ((ctrl || alt) && key >= Qt::Key_A && key <= Qt::Key_Z)
     {
         if (ctrl)
@@ -4168,7 +4188,12 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
     {
         QString commitString = event->commitString();
 
-        if (!commitString.isEmpty())
+        if (!commitString.isEmpty() && (mInput != nullptr) && mInput->CheckControlMode())
+        {
+            // Nothing is typed while a prefix is pending
+            event->accept();
+        }
+        else if (!commitString.isEmpty())
         {
             // IME is committing text - close any open typing group
             // so this commit becomes a separate undo step

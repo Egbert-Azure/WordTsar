@@ -172,6 +172,89 @@ TEST_CASE("GUI key - a typed non-ASCII character is inserted, not taken as a con
 
 
 namespace {
+size_t CountOf(const std::string& text, const std::string& what)
+{
+    size_t count = 0;
+    for (size_t pos = text.find(what); pos != std::string::npos; pos = text.find(what, pos + what.size()))
+    {
+        count++;
+    }
+    return count;
+}
+
+void SendKey(QWidget& widget, int key, Qt::KeyboardModifiers modifiers, const QString& text)
+{
+    QKeyEvent press(QEvent::KeyPress, key, modifiers, text);
+    QApplication::sendEvent(&widget, &press);
+}
+
+void CommitText(QWidget& widget, const QString& text)
+{
+    QInputMethodEvent event;
+    event.setCommitString(text);
+    QApplication::sendEvent(&widget, &event);
+}
+}
+
+
+TEST_CASE("GUI key - Option keys type the macOS character unless WordTsar uses them")
+{
+    ensureQApplication();
+
+    const std::string oUmlaut = "\xC3\xB6";
+    const std::string sharpS = "\xC3\x9F";
+    const std::string micro = "\xC2\xB5";
+
+    // Option+U is a dead key: nothing is inserted and no command runs
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, QString());
+        CHECK(editor.GetDocument()->GetText() == before);
+        CHECK(editor.mInput->CheckControlMode() == false);
+
+        CommitText(editor, QString::fromUtf8("ö"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), oUmlaut) == 1);
+    }
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, QString());
+        SendKey(editor, Qt::Key_O, Qt::NoModifier, QString::fromUtf8("ö"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), oUmlaut) == 1);
+    }
+
+    // Option+S types ß
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_S, Qt::AltModifier, QString::fromUtf8("ß"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), sharpS) == 1);
+    }
+
+    // Option+K starts the ^K prefix; nothing is typed while it is pending
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        SendKey(editor, Qt::Key_K, Qt::AltModifier, QString::fromUtf8("˚"));
+        CHECK(editor.mInput->CheckControlMode() == true);
+        SendKey(editor, Qt::Key_S, Qt::AltModifier, QString::fromUtf8("ß"));
+        CommitText(editor, QString::fromUtf8("ö"));
+        CHECK(editor.GetDocument()->GetText() == before);
+    }
+
+    // Option+M is ^M in WordStar mode and types µ in Modern mode
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_M, Qt::AltModifier, QString::fromUtf8("µ"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), micro) == 0);
+
+        editor.SetInputMode(INPUT_MODERN);
+        SendKey(editor, Qt::Key_M, Qt::AltModifier, QString::fromUtf8("µ"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), micro) == 1);
+    }
+}
+
+
+namespace {
 class cKeyCountEditor : public cEditorCtrl
 {
 public:
