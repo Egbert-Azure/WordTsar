@@ -2415,7 +2415,19 @@ void cWordstarFile::HandleSequence(void)
             break ;
 
         case eSequence::SEQ_NEWFONT :         // WordTsar extension font
-            ParseNewFont() ;
+            if (bodySize == sizeof(sNewFont))
+            {
+                ParseNewFont() ;
+            }
+            else
+            {
+                // a font record of the wrong size is skipped
+                std::string skipped ;
+                if(ReadBytes(bodySize, skipped) == false)
+                {
+                    return ;
+                }
+            }
             break ;
 
         /// @todo handle different tab sizes
@@ -2828,15 +2840,16 @@ void cWordstarFile::ParseFont(void)
  * the document.
  * 
  * @details The method performs the following operations:
- * - Reads a sNewFont structure from the file
- * - Null-terminates the font name at position 49
+ * - Reads a sNewFont structure from the file (HandleSequence() checks the size)
+ * - Takes the font name, up to all 50 characters
  * - Trims the font name at the first space character
  * - Replaces '@' characters with spaces in the font name
  * - Creates an sInternalFonts structure with the processed data
  * - Inserts the font into the document
- * 
- * @note If the file read operation fails (returns 0), the method returns early
- *       without processing any font data.
+ *
+ * @note If the file read operation fails, or the name is empty or has anything
+ *       but printable ASCII, or the size is 0 or above 999 points, no font is
+ *       inserted.
  * 
  * @see sNewFont, sInternalFonts, cWordstarFile::mDocument
  */
@@ -2849,10 +2862,19 @@ void cWordstarFile::ParseNewFont(void)
         return ;
     }
 
-    // unmangle name
-    font.fontname[49] = 0 ;
-    std::string fontname = font.fontname ;
+    // unmangle name: up to 50 characters, spaces stored as '@', padded with spaces
+    std::string fontname(font.fontname, strnlen(font.fontname, sizeof(font.fontname))) ;
     fontname = fontname.substr(0, fontname.find(' '));
+
+    // a damaged record: no name, other than printable ASCII, or no usable size
+    bool printable = std::all_of(fontname.begin(), fontname.end(), [](char ch)
+    {
+        return ch > ' ' && ch < 0x7F ;
+    }) ;
+    if (fontname.empty() || printable == false || font.size == 0 || font.size > 999)
+    {
+        return ;
+    }
     std::replace(fontname.begin(), fontname.end(), '@', ' ');
     
     sInternalFonts sif ;

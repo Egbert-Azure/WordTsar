@@ -2815,6 +2815,23 @@ TEST_CASE("cWordstarFile - ESC x as the last bytes of a file without 0x1A keeps 
 }
 
 
+TEST_CASE("cWordstarFile - a WordTsar font record of the wrong size or without a name is skipped")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument *doc = editor.GetDocument();
+
+    const unsigned char newFont = 0x19;
+    std::string shortRecord = SequenceBytes(newFont, "Arial     ");
+    std::string noName(sizeof(sNewFont), '\0');
+    noName[50] = 12;
+    std::string body = shortRecord + "Hello\x0D\x0A" + SequenceBytes(newFont, noName) + "World\x0D\x0A";
+
+    EditorRoundTrip(editor, WordStar7File(body));
+    CHECK(Hex(ParagraphTexts(doc), 0, 14) == Hex("Hello\x0D|World\x0D|"));
+}
+
+
 namespace
 {
 
