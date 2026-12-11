@@ -64,7 +64,7 @@ private:
     bool mFired = false;
 };
 
-// Saves the document to an emergency file when it has unsaved changes.
+// Writes the recovery file of a document with unsaved changes.
 void EmergencySaveOnTerminate(cEditorCtrl *editor);
 
 #endif // TERMINATESIGNAL_H

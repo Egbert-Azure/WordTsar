@@ -3902,7 +3902,7 @@ void cEditorCtrl::keyPressEvent(QKeyEvent* event)
     {
         // out of memory -- emergency save and shut down
         EmergencySaveFile(const_cast<char*>("Out of memory in keyPressEvent"));
-        ShowError("Fatal Error", "Out of memory. Your file has been emergency-saved.");
+        ShowError("Fatal Error", mRecoveryKeep ? "Out of memory. Your document will be offered for recovery the next time WordTsar starts." : "Out of memory.");
         Quit();
     }
 }
@@ -4192,7 +4192,7 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
     {
         // out of memory -- emergency save and shut down
         EmergencySaveFile(const_cast<char*>("Out of memory in inputMethodEvent"));
-        ShowError("Fatal Error", "Out of memory. Your file has been emergency-saved.");
+        ShowError("Fatal Error", mRecoveryKeep ? "Out of memory. Your document will be offered for recovery the next time WordTsar starts." : "Out of memory.");
         Quit();
     }
 }
@@ -7320,15 +7320,16 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  char *text [in] - Crash message to include in emergency file
+/// @param  char *text [in] - Crash message logged to stderr
 ///
 /// @return nothing
 ///
 /// @brief
-/// Emergency save when crashing. Saves to emergency-[timestamp].ws file.
-/// Called by crash handler. An open note is first written into the
-/// document without a dialog (CloseNote quiet); if that fails the document
-/// is saved without it. A note editor saves the document it edits a note of.
+/// Emergency save on a fatal error or a termination signal: writes the
+/// recovery file of a modified document (EmergencyRecoverySave()), offered
+/// at the next start. An open note is first written into the document
+/// without a dialog (CloseNote quiet); if that fails the document is saved
+/// without it. A note editor saves the document it edits a note of.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::EmergencySaveFile(char *text)
@@ -7349,48 +7350,17 @@ void cEditorCtrl::EmergencySaveFile(char *text)
         }
     }
 
-    if (!mDocument)
+    if (EmergencyRecoverySave() == true)
     {
-        fprintf(stderr, "Emergency save FAILED - no document!\n");
-        if (text)
-        {
-            fprintf(stderr, "Crash message: %s\n", text);
-        }
-        return;
+        fprintf(stderr, "Emergency save successful: %s\n", GetRecoveryPath().c_str());
     }
-
-    // Generate emergency filename with timestamp
-    time_t now = time(nullptr);
-    char timestamp[64];
-    strftime(timestamp, sizeof(timestamp), "%Y%m%d-%H%M%S", localtime(&now));
-
-    // next to the document, not in the working directory ("/" when started from the macOS Finder)
-    std::filesystem::path emergencyPath = std::filesystem::path(mFileDir) / (std::string("emergency-") + timestamp + ".ws");
-    std::string emergencyFilename = emergencyPath.string();
-
-    // Save document without progress UI (we're crashing) -- never block on a
-    // dialog here, the app may be unwinding from a fatal error.
-    cWordstarFile fileWriter(this);
-    fileWriter.SetSilent(true);
-    POSITION_T docSize = mDocument->GetTextSize();
-    bool success = fileWriter.SaveFile(emergencyFilename, docSize);
-
-    if (success)
+    else if ((mDocument != nullptr) && mDocument->IsModified())
     {
-        // Log to stderr (not UI - we're crashing)
-        fprintf(stderr, "Emergency save successful: %s\n", emergencyFilename.c_str());
-        if (text)
-        {
-            fprintf(stderr, "Crash message: %s\n", text);
-        }
+        fprintf(stderr, "Emergency save FAILED\n");
     }
-    else
+    if (text)
     {
-        fprintf(stderr, "Emergency save FAILED: %s\n", emergencyFilename.c_str());
-        if (text)
-        {
-            fprintf(stderr, "Crash message: %s\n", text);
-        }
+        fprintf(stderr, "Crash message: %s\n", text);
     }
 }
 

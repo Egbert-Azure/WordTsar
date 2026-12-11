@@ -189,8 +189,8 @@ void cTerminateSignal::OnActivated(void)
 /// @param  editor [in] editor whose document is saved; may be nullptr
 ///
 /// @brief
-/// Writes an open note into the document, then saves the document to an
-/// emergency file next to it when it has unsaved changes. Shows no dialog.
+/// Writes an open note into the document, then writes the recovery file
+/// of a document with unsaved changes. Shows no dialog.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void EmergencySaveOnTerminate(cEditorCtrl *editor)

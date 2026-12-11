@@ -43,7 +43,7 @@
  * a dump file before exiting. The crash handler runs outside the normal event
  * loop to maximize the chance of successful report generation.
  * SIGTERM is not a crash: cTerminateSignal takes it over, saves unsaved
- * changes to an emergency file and exits without a report or dialog.
+ * changes to the recovery file and exits without a report or dialog.
  *
  * @author Gerald Brandt
  * @copyright GNU Affero General Public License v3.0

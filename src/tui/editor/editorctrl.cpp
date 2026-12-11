@@ -1614,10 +1614,11 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
 /// @return nothing
 ///
 /// @brief
-/// Emergency save on a fatal error. An open note is first written into
-/// the document without a dialog (CloseNote quiet). Saves to
-/// filename.emergency when the document has unsaved changes. A note editor
-/// saves the document it edits a note of.
+/// Emergency save on a fatal error or a termination signal: writes the
+/// recovery file of a modified document (EmergencyRecoverySave()), offered
+/// at the next start. An open note is first written into the document
+/// without a dialog (CloseNote quiet). A note editor saves the document it
+/// edits a note of.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::EmergencySaveFile(char *text)
@@ -1638,21 +1639,10 @@ void cWSEditorCtrl::EmergencySaveFile(char *text)
         }
     }
 
-    if (!mDocument || !mDocument->IsModified())
+    if (EmergencyRecoverySave() == false)
     {
         return;
     }
-
-    std::string filename = mFileName;
-    if (filename.empty())
-    {
-        filename = "untitled";
-    }
-
-    // next to the document (mFileName has no directory), not in the working directory
-    std::filesystem::path emergencyPath = std::filesystem::path(mFileDir) / (filename + ".emergency");
-    std::string emergency = emergencyPath.string();
-    SaveFileImpl(emergency, true);
 
     if (text)
     {

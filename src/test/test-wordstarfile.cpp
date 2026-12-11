@@ -3511,14 +3511,7 @@ TEST_CASE("Footnotes and endnotes keep their text and numbers")
         editor.EmergencySaveFile(nullptr);
         CHECK_FALSE(editor.IsNoteOpen());
 
-        std::filesystem::path emergency;
-        for (const auto& entry : std::filesystem::directory_iterator(dir))
-        {
-            if (entry.path().filename().string().rfind("emergency-", 0) == 0)
-            {
-                emergency = entry.path();
-            }
-        }
+        std::filesystem::path emergency = editor.GetRecoveryPath();
         REQUIRE_FALSE(emergency.empty());
         cDocument loaded;
         loaded.Clear();
@@ -3526,6 +3519,7 @@ TEST_CASE("Footnotes and endnotes keep their text and numbers")
         loader.mDocument = &loaded;
         REQUIRE(loader.LoadFile(emergency.string()));
         std::filesystem::remove_all(dir);
+        editor.RemoveRecoveryFile();
 
         sNote note{};
         REQUIRE(loaded.GetNote(3, note));

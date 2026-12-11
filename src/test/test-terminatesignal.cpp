@@ -162,28 +162,41 @@ TEST_CASE("cTerminateSignal replaces only the SIGTERM action and restores it")
 }
 
 
-TEST_CASE("EmergencySaveOnTerminate saves a modified document next to it")
+TEST_CASE("EmergencySaveOnTerminate writes the recovery file and it stays after the editor ends")
 {
     EnsureApplication();
 
     std::filesystem::path root = std::filesystem::canonical(std::filesystem::temp_directory_path()) / "wordtsar_terminate_save_test";
     std::filesystem::remove_all(root);
-    std::filesystem::create_directories(root);
-    std::filesystem::path file = root / "doc.txt";
+    std::filesystem::path docs = root / "docs";
+    std::filesystem::path recoveryDir = root / "recovery";
+    std::filesystem::create_directories(docs);
+    std::filesystem::create_directories(recoveryDir);
+    setenv("WORDTSAR_RECOVERY_DIR", recoveryDir.c_str(), 1);
+    std::filesystem::path file = docs / "doc.txt";
     {
         std::ofstream out(file, std::ios::binary);
         out << "Original text";
     }
 
-    cEditorCtrl editor;
-    REQUIRE(editor.LoadFile(file.string()));
-    editor.GetDocument()->SetPosition(0);
-    editor.GetDocument()->Insert("EDITED ");
-    REQUIRE(editor.GetDocument()->IsModified());
+    std::filesystem::path recovery;
+    {
+        cEditorCtrl editor;
+        REQUIRE(editor.LoadFile(file.string()));
+        editor.GetDocument()->SetPosition(0);
+        editor.GetDocument()->Insert("EDITED ");
+        REQUIRE(editor.GetDocument()->IsModified());
 
-    EmergencySaveOnTerminate(&editor);
-    CHECK(HasEmergencyFile(root));
+        EmergencySaveOnTerminate(&editor);
+        recovery = editor.GetRecoveryPath();
+    }
 
+    REQUIRE(recovery.empty() == false);
+    CHECK(recovery.parent_path() == recoveryDir);
+    CHECK(std::filesystem::exists(recovery));
+    CHECK_FALSE(HasEmergencyFile(docs));
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
     std::filesystem::remove_all(root);
 }
 
@@ -207,6 +220,7 @@ TEST_CASE("EmergencySaveOnTerminate writes nothing for an unmodified document")
 
     EmergencySaveOnTerminate(&editor);
     CHECK_FALSE(HasEmergencyFile(root));
+    CHECK(editor.GetRecoveryPath().empty());
     EmergencySaveOnTerminate(nullptr);
 
     std::filesystem::remove_all(root);

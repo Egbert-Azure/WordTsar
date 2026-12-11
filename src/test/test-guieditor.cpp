@@ -14382,10 +14382,9 @@ TEST_CASE("SetInputMode handler swap")
 }
 
 
-// Regression: the emergency save (out of memory, termination signal) was
-// written to the working directory -- "/" when the macOS Finder starts the
-// app -- instead of next to the document
-TEST_CASE("cEditorCtrl::EmergencySaveFile writes next to the document, not in the working directory")
+// The emergency save (out of memory, termination signal) writes the recovery
+// file: nothing in the working directory or next to the document
+TEST_CASE("cEditorCtrl::EmergencySaveFile writes the recovery file and nothing into the working directory")
 {
     ensureQApplication();
 
@@ -14394,33 +14393,35 @@ TEST_CASE("cEditorCtrl::EmergencySaveFile writes next to the document, not in th
     std::filesystem::remove_all(root);
     std::filesystem::path docs = root / "docs";
     std::filesystem::path elsewhere = root / "cwd";
+    std::filesystem::path recoveryDir = root / "recovery";
     std::filesystem::create_directories(docs);
     std::filesystem::create_directories(elsewhere);
+    setenv("WORDTSAR_RECOVERY_DIR", recoveryDir.c_str(), 1);
     std::filesystem::path file = docs / "doc.txt";
     {
         std::ofstream out(file, std::ios::binary);
         out << "Original text";
     }
 
-    cEditorCtrl editor;
-    REQUIRE(editor.LoadFile(file.string()));
-    editor.GetDocument()->SetPosition(0);
-    editor.GetDocument()->Insert("EDITED ");
-
-    std::filesystem::path saved = std::filesystem::current_path();
-    std::filesystem::current_path(elsewhere);
-    editor.EmergencySaveFile(const_cast<char*>("test"));
-    std::filesystem::current_path(saved);
-
-    std::filesystem::directory_iterator entries(docs);
-    bool savedNextToDocument = std::any_of(std::filesystem::begin(entries), std::filesystem::end(entries),
-                                           [](const std::filesystem::directory_entry& entry)
     {
-        return entry.path().filename().string().rfind("emergency-", 0) == 0;
-    });
-    CHECK(savedNextToDocument);
+        cEditorCtrl editor;
+        REQUIRE(editor.LoadFile(file.string()));
+        editor.GetDocument()->SetPosition(0);
+        editor.GetDocument()->Insert("EDITED ");
+
+        std::filesystem::path saved = std::filesystem::current_path();
+        std::filesystem::current_path(elsewhere);
+        editor.EmergencySaveFile(const_cast<char*>("test"));
+        std::filesystem::current_path(saved);
+
+        CHECK(std::filesystem::path(editor.GetRecoveryPath()).parent_path() == recoveryDir);
+        CHECK(std::filesystem::exists(editor.GetRecoveryPath()));
+    }
+
+    CHECK(std::distance(std::filesystem::directory_iterator(docs), std::filesystem::directory_iterator()) == 1);
     CHECK(std::filesystem::is_empty(elsewhere));
 
+    unsetenv("WORDTSAR_RECOVERY_DIR");
     std::filesystem::remove_all(root);
 }
 

@@ -300,10 +300,11 @@ TEST_CASE("TUI title bar - untitled document after a save")
     {
         editor->mFileDir = dir.Path("");
         editor->InsertText("unsaved text");
-        std::string emergency = dir.Path(editor->mFileName + ".emergency");
         editor->EmergencySaveFile(nullptr);
-        REQUIRE(std::filesystem::exists(emergency) == true);
+        REQUIRE(std::filesystem::exists(editor->GetRecoveryPath()) == true);
+        CHECK(std::filesystem::exists(dir.Path(editor->mFileName + ".emergency")) == false);
         CHECK(editor->mFileSet == false);
+        editor->RemoveRecoveryFile();
         CHECK(StartsWith(app.TestTitleText(), "untitled - WordTsar "));
     }
 }
