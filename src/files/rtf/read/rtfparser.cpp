@@ -82,6 +82,7 @@
 #include "src/core/codepage/cp1252.h"
 #include "src/core/codepage/cpmacroman.h"
 #include "src/files/rtf/symbolpua.h"
+#include "src/files/rtffile.h"
 
 
 cRTFParser::cRTFParser(FILE *fp, cDocument *doc, cRTFFile *rtffile)
@@ -745,6 +746,23 @@ void cRTFParser::InsertRTF(void)
 }
 
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  what [in] kind of content the parser leaves out
+///
+/// @brief
+/// Counts one left-out item in the file's import losses.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFParser::NoteLoss(const std::string &what)
+{
+    if(mRTFFile != nullptr)
+    {
+        mRTFFile->NoteImportLoss(what) ;
+    }
+}
+
+
 void cRTFParser::FormatGroup(cRTFGroup *group)
 {
     std::string type = group->GetType() ;
@@ -776,6 +794,7 @@ void cRTFParser::FormatGroup(cRTFGroup *group)
 
     else if(type == "pict")
     {
+        NoteLoss("Pictures") ;
 //        GetPicture(group->mChildren) ;
 //        return ;
     }
@@ -846,12 +865,17 @@ void cRTFParser::FormatGroup(cRTFGroup *group)
             mDocument->InsertVariable(VAR_FILENAME) ;
             mFirstColumn = false ;
         }
+        else
+        {
+            NoteLoss("Fields other than page, date, time and file name, with their text") ;
+        }
     }
 
     else if(type == "footnote")
     {
         // Phase 4 stub: footnote/endnote destination
         // Check for \ftnalt which indicates endnote
+        NoteLoss("Footnote and endnote text") ;
         DoChanges() ;
         std::string text = "<<< FOOTNOTE >>>" ;
         mDocument->Insert(text) ;
@@ -870,11 +894,16 @@ void cRTFParser::FormatGroup(cRTFGroup *group)
 
                 if(destWord == "annotation")
                 {
+                    NoteLoss("Comment text") ;
                     // Phase 4 stub: comment/annotation
                     DoChanges() ;
                     std::string text = "<<< COMMENT >>>" ;
                     mDocument->Insert(text) ;
                     mFirstColumn = false ;
+                }
+                else if(destWord == "wsdotcmd")
+                {
+                    NoteLoss("WordStar dot commands") ;
                 }
                 // Other \* destinations (generator, etc.) are silently skipped
             }

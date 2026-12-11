@@ -1294,6 +1294,7 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
         mDocument->SetTextTail(static_cast<cTextFile*>(fileReader)->GetTextTail());
     }
 
+    std::vector<std::string> openLosses = fileReader->GetImportLosses();
     delete fileReader;
 
     if (success)
@@ -1342,6 +1343,11 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
         if (damaged == true)
         {
             ShowMessage("Damaged File", DamagedLoadMessage());
+        }
+
+        if (openLosses.empty() == false)
+        {
+            ShowOpenLosses(filename, openLosses);
         }
     }
     else
@@ -1545,6 +1551,18 @@ bool cWSEditorCtrl::SaveFileImpl(const std::string& filename, bool silent)
     }
 
     fileWriter->SetSilent(silent);
+
+    // A format that leaves out part of the document asks first
+    if (silent == false)
+    {
+        std::vector<std::string> losses;
+        fileWriter->CheckSave(losses);
+        if (losses.empty() == false && AskSaveLosses(filename, losses) == false)
+        {
+            delete fileWriter;
+            return false;
+        }
+    }
 
     POSITION_T docSize = mDocument->GetTextSize();
     safefile::ClearFolderFailure();
@@ -2066,6 +2084,24 @@ bool cWSEditorCtrl::AskYesNo(const std::string& title, const std::string& questi
         return false;
     }
     return wsdialogs::YesNo(mHost, title, question, mAskingReplaceFile);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] file about to be saved
+/// @param  losses   [in] what its format leaves out
+///
+/// @return true to save; true without a dialog host
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWSEditorCtrl::AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses)
+{
+    if (!mHost)
+    {
+        return true;
+    }
+    return cEditorBase::AskSaveLosses(filename, losses);
 }
 
 

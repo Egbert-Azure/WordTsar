@@ -78,6 +78,7 @@ public:
     void ShowPendingMessages(void);              // Show the messages held while no dialog could run
     bool AskYesNo(const std::string& title, const std::string& question) override;
     eSaveChoice AskSaveChanges(const std::string& name) override;
+    bool AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses) override;
     std::string PromptText(const std::string& title, const std::string& label) override;
     std::string ChooseFromList(const std::string& title, const std::vector<std::string>& items) override;
     void About(void) override;

@@ -54,6 +54,8 @@ public:
 
     std::string GetExtensions(void) ;
 
+    void CheckSave(std::vector<std::string> &losses) ;
+
 
 };
 

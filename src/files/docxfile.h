@@ -196,6 +196,9 @@ public:
 
     std::string GetExtensions(void) ;
 
+    void CheckSave(std::vector<std::string> &losses) ;
+    void NoteDocumentLosses(void) ;
+
 private :
     void ParseStyles(pugi::xml_node styles) ;
     void GetCharacterStyle(pugi::xml_node &style, sCharacterProperties &cstyle) ;

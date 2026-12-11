@@ -427,9 +427,51 @@ bool cDOCXFile::LoadFile(std::string filename)
                 HandleSection(node) ;
             }
         }
+
+        NoteDocumentLosses() ;
     }
 
     return retval ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Counts in word/document.xml what LoadFile() leaves out: pictures and
+/// objects, text boxes, comments, link addresses, header and footer text
+/// and hidden text. The fallback copy of an alternate content block is not
+/// counted.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::NoteDocumentLosses(void)
+{
+    struct sQuery
+    {
+        const char *what ;
+        const char *xpath ;
+    } ;
+    static const sQuery queries[] =
+    {
+        { "Pictures and objects", "//w:drawing[not(ancestor::mc:Fallback)] | "
+                                  "//w:pict[not(ancestor::mc:Fallback) and not(ancestor::w:object)] | "
+                                  "//w:object[not(ancestor::mc:Fallback)]" },
+        { "Text boxes", "//w:txbxContent[not(ancestor::mc:Fallback)]" },
+        { "Comments", "//w:commentReference" },
+        { "Link addresses", "//w:hyperlink[@r:id]" },
+        { "Header and footer text", "//w:sectPr/w:headerReference | //w:sectPr/w:footerReference" },
+        { "Hidden text", "//w:r[w:rPr/w:vanish]" },
+    } ;
+    for (const sQuery &query : queries)
+    {
+        try
+        {
+            NoteImportLoss(query.what, document.select_nodes(query.xpath).size()) ;
+        }
+        catch (const pugi::xpath_exception &)
+        {
+        }
+    }
 }
 
 
@@ -449,6 +491,115 @@ bool cDOCXFile::SaveFile(std::string filename, POSITION_T length)
 {
     UNUSED_ARGUMENT(length) ;
     return WriteDocx(filename) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text [in] a dot command line
+///
+/// @return true when SaveDotCommand() writes the line into the Word file:
+///         .tb, .rr, .pa, .he/.h1-.h5, .fo/.f1-.f5 (not the odd and even page
+///         lines), .hm, .fm, .op, .pg, .oj, .oc, .lm, .rm, .pm, .po, .mt,
+///         .mb, .psb, .psa, .lh and .ls
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool DocxTakesDotCommand(const std::string &text)
+{
+    std::string lowtext = text ;
+    for (auto &c : lowtext)
+    {
+        c = static_cast<char>(tolower(static_cast<unsigned char>(c))) ;
+    }
+    if (lowtext.size() >= 3 && (lowtext[1] == 'h' || lowtext[1] == 'f') &&
+        (lowtext[2] == (lowtext[1] == 'h' ? 'e' : 'o') || (lowtext[2] >= '1' && lowtext[2] <= '5')))
+    {
+        return !(lowtext.size() > 3 && (lowtext[3] == 'o' || lowtext[3] == 'e')) ;
+    }
+    for (const char *prefix : { ".tb", ".rr", ".pa", ".hm", ".fm", ".op", ".pg", ".oj", ".oc", ".lm",
+                                ".rm", ".pm", ".po", ".mt", ".mb", ".psb", ".psa", ".lh", ".ls" })
+    {
+        if (lowtext.rfind(prefix, 0) == 0)
+        {
+            return true ;
+        }
+    }
+    return false ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  losses [out] what the Word writer leaves out of the document:
+///                      comments and annotations, variables, index marks,
+///                      line feed and non-breaking space codes, control
+///                      bytes, paragraph numbers and index entries kept from
+///                      a WordStar file, comment lines and the dot commands
+///                      DocxTakesDotCommand() does not take
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::CheckSave(std::vector<std::string> &losses)
+{
+    sContentCount count ;
+    CountContent(count) ;
+
+    size_t commentLines = 0 ;
+    size_t dotCommands = 0 ;
+    std::vector<std::string> names ;
+    PARAGRAPH_T paragraphs = (mDocument != nullptr) ? mDocument->GetNumberofParagraphs() : 0 ;
+    for (PARAGRAPH_T para = 0; para < paragraphs; para++)
+    {
+        std::string text = mDocument->GetParagraphText(para) ;
+        if (text.empty() || text[0] != '.')
+        {
+            continue ;
+        }
+        std::string lowtext = text.substr(0, 3) ;
+        for (auto &c : lowtext)
+        {
+            c = static_cast<char>(tolower(static_cast<unsigned char>(c))) ;
+        }
+        if (lowtext.rfind("..", 0) == 0 || lowtext == ".ig")
+        {
+            commentLines++ ;
+        }
+        else if (DocxTakesDotCommand(text) == false)
+        {
+            dotCommands++ ;
+            std::string name = "." ;
+            for (size_t i = 1; i < text.size() && name.size() < 4; i++)
+            {
+                unsigned char c = static_cast<unsigned char>(text[i]) ;
+                if (isalnum(c) == 0 && c != '#')
+                {
+                    break ;
+                }
+                name += static_cast<char>(tolower(c)) ;
+            }
+            if (std::find(names.begin(), names.end(), name) == names.end())
+            {
+                names.push_back(name) ;
+            }
+        }
+    }
+
+    AddLoss(losses, "Comments and annotations", count.comments) ;
+    AddLoss(losses, "Variables", count.variables) ;
+    AddLoss(losses, "Index marks", count.index) ;
+    AddLoss(losses, "Line feed and non-breaking space codes", count.lineCodes) ;
+    AddLoss(losses, "Control characters", count.controlBytes) ;
+    AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+    AddLoss(losses, "Comment lines", commentLines) ;
+    std::string list ;
+    for (size_t i = 0; i < names.size() && i < 6; i++)
+    {
+        list += " " + names[i] ;
+    }
+    if (names.size() > 6)
+    {
+        list += " ..." ;
+    }
+    AddLoss(losses, "Dot commands Word does not take:" + list, dotCommands) ;
 }
 
 

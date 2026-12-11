@@ -5085,6 +5085,25 @@ bool cEditorCtrl::AskYesNo(const std::string& title, const std::string& question
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  filename [in] file about to be saved
+/// @param  losses   [in] what its format leaves out
+///
+/// @return true to save; true without a dialog under QT_TESTING=1
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorCtrl::AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses)
+{
+    const char* qtTesting = std::getenv("QT_TESTING");
+    if (qtTesting != nullptr && std::strcmp(qtTesting, "1") == 0)
+    {
+        return true;
+    }
+    return cEditorBase::AskSaveLosses(filename, losses);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  name [in] name of the modified document
 ///
 /// @return the answer: Save, Don't Save or Cancel; Cancel under QT_TESTING=1
@@ -7030,6 +7049,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
         mDocument->SetTextTail(static_cast<cTextFile*>(fileReader)->GetTextTail());
     }
 
+    std::vector<std::string> openLosses = fileReader->GetImportLosses();
     delete fileReader;
 
     if (success)
@@ -7098,6 +7118,11 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
         if (damaged == true)
         {
             ShowMessage("Damaged File", DamagedLoadMessage());
+        }
+
+        if (openLosses.empty() == false)
+        {
+            ShowOpenLosses(filename, openLosses);
         }
     }
     else
@@ -7273,6 +7298,15 @@ bool cEditorCtrl::SaveFile(const std::string& filename)
     {
         // Default to WordStar 7 format
         fileWriter = new cWordstarFile(this);
+    }
+
+    // A format that leaves out part of the document asks first
+    std::vector<std::string> losses;
+    fileWriter->CheckSave(losses);
+    if (losses.empty() == false && AskSaveLosses(filename, losses) == false)
+    {
+        delete fileWriter;
+        return false;
     }
 
     // Get document size for save

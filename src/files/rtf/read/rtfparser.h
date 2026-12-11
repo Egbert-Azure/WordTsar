@@ -142,6 +142,7 @@ public:
 private:
     // Initialization
     void Init(cDocument *doc, cRTFFile *rtffile) ;
+    void NoteLoss(const std::string &what) ;
 
     // Tokenizer / character-level parsing
     void GetChar(void) ;

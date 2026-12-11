@@ -68,6 +68,8 @@ public:
 
     std::string GetExtensions(void);
 
+    void CheckSave(std::vector<std::string> &losses);
+
     static bool IsValidUTF8(const unsigned char* data, size_t length);
     static bool IsAcceptableFileSize(long long fileSize);
 

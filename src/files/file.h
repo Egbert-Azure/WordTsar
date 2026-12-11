@@ -22,6 +22,8 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include <string>
+#include <utility>
+#include <vector>
 
 
 #include "src/core/editor/editorbase.h"
@@ -53,13 +55,42 @@ public:
     // blocking dialog would otherwise reappear on every autosave tick.
     void SetSilent(bool silent) { mSilent = silent ; }
 
+    // What this format cannot hold of the document, one line per kind,
+    // checked before SaveFile(); empty when nothing is lost
+    virtual void CheckSave(std::vector<std::string> &losses) ;
+
+    // What the last LoadFile() could not load, one line per kind
+    std::vector<std::string> GetImportLosses(void) const ;
+    void NoteImportLoss(const std::string &what, size_t count = 1) ;
+
 //protected:
     void UpdateProgress(int percent) ;
 
     cEditorBase *mEditor ;
     bool mSilent = false ;
 
+protected:
+    // Markers and characters of the document that some format leaves out
+    struct sContentCount
+    {
+        size_t formatting = 0 ;         // bold, italics, underline, strikethrough, super-, subscript
+        size_t fonts = 0 ;
+        size_t colours = 0 ;
+        size_t notes = 0 ;              // footnotes and endnotes
+        size_t comments = 0 ;           // comment and annotation notes
+        size_t index = 0 ;              // index marks
+        size_t lineCodes = 0 ;          // line feed and non-breaking space codes
+        size_t controlBytes = 0 ;       // raw control bytes from a text file
+        size_t sequences = 0 ;          // paragraph numbers and index entries kept as read
+        size_t variables = 0 ;          // all variables
+        size_t otherVariables = 0 ;     // variables other than date, time, page number and file name
+        size_t wideCharacters = 0 ;     // characters above U+FFFF
+    } ;
+    void CountContent(sContentCount &count) ;
+    static void AddLoss(std::vector<std::string> &losses, const std::string &what, size_t count) ;
+
 private:
+    std::vector<std::pair<std::string, size_t>> mImportLosses ;
 };
 
 /// @}

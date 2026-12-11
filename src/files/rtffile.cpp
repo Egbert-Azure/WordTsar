@@ -223,6 +223,31 @@ UNUSED_ARGUMENT(length) ;
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  losses [out] what cRTFWriter leaves out of the document:
+///                      comments and annotations, variables other than date,
+///                      time, page number and file name, index marks, line
+///                      feed and non-breaking space codes, control bytes,
+///                      paragraph numbers and index entries kept from a
+///                      WordStar file, and characters above U+FFFF (\u
+///                      holds 16 bits)
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFFile::CheckSave(std::vector<std::string> &losses)
+{
+    sContentCount count ;
+    CountContent(count) ;
+    AddLoss(losses, "Comments and annotations", count.comments) ;
+    AddLoss(losses, "Variables other than date, time, page number and file name", count.otherVariables) ;
+    AddLoss(losses, "Index marks", count.index) ;
+    AddLoss(losses, "Line feed and non-breaking space codes", count.lineCodes) ;
+    AddLoss(losses, "Control characters", count.controlBytes) ;
+    AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+    AddLoss(losses, "Characters above U+FFFF, such as emoji", count.wideCharacters) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return true (RTF files can always be loaded)
 ///
 /// @brief

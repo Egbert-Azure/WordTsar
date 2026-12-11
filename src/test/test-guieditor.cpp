@@ -19117,3 +19117,84 @@ TEST_CASE("Main window - reveal codes pane shows its key help and a pane switch 
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+namespace
+{
+
+// Records the format loss questions and messages instead of showing them
+class cFormatLossEditor : public cEditorCtrl
+{
+public:
+    bool AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses) override
+    {
+        UNUSED_ARGUMENT(filename);
+        mAsked++;
+        mSaveLosses = losses;
+        return mSave;
+    }
+
+    void ShowOpenLosses(const std::string& filename, const std::vector<std::string>& losses) override
+    {
+        UNUSED_ARGUMENT(filename);
+        mShown++;
+        mOpenLosses = losses;
+    }
+
+    bool mSave = false;
+    int mAsked = 0;
+    int mShown = 0;
+    std::vector<std::string> mSaveLosses;
+    std::vector<std::string> mOpenLosses;
+};
+
+}
+
+
+TEST_CASE("GUI editor - saving as text asks before bold is left out; No writes nothing")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("savelosses");
+    auto source = dir / "NAME.ws";
+    auto text = dir / "NAME.txt";
+
+    cFormatLossEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("a");
+    doc->Insert(static_cast<CHAR_T>(STYLE_BOLD));
+    doc->Insert("b");
+    doc->Insert(static_cast<CHAR_T>(STYLE_BOLD));
+    REQUIRE(editor.SaveFile(source.string()));
+    CHECK(editor.mAsked == 0);
+
+    doc->Insert("c");
+    REQUIRE(doc->IsModified());
+    std::string before = doc->GetText();
+
+    CHECK(editor.SaveFile(text.string()) == false);
+    CHECK(editor.mAsked == 1);
+    CHECK(editor.mSaveLosses == std::vector<std::string>{ "Bold, italics, underline and other character formatting (1)" });
+    CHECK(std::filesystem::exists(text) == false);
+    CHECK(editor.mFileName == "NAME.ws");
+    CHECK(doc->IsModified());
+    CHECK(doc->GetText() == before);
+
+    CleanupGUIBackupTestDir(dir);
+}
+
+
+TEST_CASE("GUI editor - opening an RTF file names the picture and the footnote it left out")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("openlosses");
+    auto rtf = dir / "NAME.rtf";
+    WriteFileBytes(rtf, "{\\rtf1\\ansi{\\fonttbl{\\f0 Times;}}\\f0 Text{\\pict\\pngblip 89504e47}"
+                        " more{\\footnote Note text}\\par}");
+
+    cFormatLossEditor editor;
+    REQUIRE(editor.LoadFile(rtf.string()));
+    CHECK(editor.mShown == 1);
+    CHECK(editor.mOpenLosses == std::vector<std::string>{ "Pictures (1)", "Footnote and endnote text (1)" });
+
+    CleanupGUIBackupTestDir(dir);
+}

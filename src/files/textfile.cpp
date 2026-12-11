@@ -1265,6 +1265,27 @@ bool cTextFile::SaveFile(std::string filename, POSITION_T length)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  losses [out] what SaveFile() leaves out of the document: style
+///                      and index codes, font and colour changes, notes,
+///                      and paragraph numbers and index entries kept from
+///                      a WordStar file
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTextFile::CheckSave(std::vector<std::string> &losses)
+{
+    sContentCount count ;
+    CountContent(count) ;
+    AddLoss(losses, "Bold, italics, underline and other character formatting", count.formatting) ;
+    AddLoss(losses, "Font changes", count.fonts) ;
+    AddLoss(losses, "Colour changes", count.colours) ;
+    AddLoss(losses, "Footnotes and endnotes", count.notes) ;
+    AddLoss(losses, "Comments and annotations", count.comments) ;
+    AddLoss(losses, "Index marks", count.index) ;
+    AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  rawBytes [in] - true: LoadFile() inserts IsRawTextByte() bytes
 ///                         as raw bytes (default); false: as control codes
 ///                         (cDocument::Insert)

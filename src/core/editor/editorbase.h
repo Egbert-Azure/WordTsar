@@ -334,6 +334,10 @@ public:
     bool SaveBeforeReplace(void);                             // Before a modified document is replaced: false when it stays
     bool AskReplaceFile(const std::string& title, const std::string& question);   // AskYesNo before an existing file is replaced; ws focuses No
     bool MayWriteSaveAsTarget(const std::string& path);      // Save As target is new or the document's own file, or AskReplaceFile said Yes
+    virtual bool AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses);   // "Saving as NAME leaves out: ... Save anyway?"; No focused in ws
+    virtual void ShowOpenLosses(const std::string& filename, const std::vector<std::string>& losses);  // "Opening NAME left out: ..."
+    static std::string SaveLossesMessage(const std::string& filename, const std::vector<std::string>& losses);
+    static std::string OpenLossesMessage(const std::string& filename, const std::vector<std::string>& losses);
 
     // Notes (^ONF, ^ONE): the note text is edited by a second editor on a
     // document of its own, shown by the front end below this editor. Keys

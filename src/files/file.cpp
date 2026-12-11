@@ -103,4 +103,189 @@ void cFile::UpdateProgress(int percent)
     }
 }
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  losses [out] one line per kind of content this format cannot hold
+///
+/// @brief
+/// Called before SaveFile(). The default adds nothing.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cFile::CheckSave(std::vector<std::string> &losses)
+{
+    UNUSED_ARGUMENT(losses) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  what  [in] kind of content LoadFile() could not load
+/// @param  count [in] how many
+///
+/////////////////////////////////////////////////////////////////////////////
+void cFile::NoteImportLoss(const std::string &what, size_t count)
+{
+    if (count == 0)
+    {
+        return ;
+    }
+    for (std::pair<std::string, size_t> &loss : mImportLosses)
+    {
+        if (loss.first == what)
+        {
+            loss.second += count ;
+            return ;
+        }
+    }
+    mImportLosses.push_back({ what, count }) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return one line per kind of content the last LoadFile() could not load,
+///         "what (count)", in the order first found
+///
+/////////////////////////////////////////////////////////////////////////////
+std::vector<std::string> cFile::GetImportLosses(void) const
+{
+    std::vector<std::string> lines ;
+    for (const std::pair<std::string, size_t> &loss : mImportLosses)
+    {
+        AddLoss(lines, loss.first, loss.second) ;
+    }
+    return lines ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  losses [in/out] list to add to
+/// @param  what   [in]     kind of content
+/// @param  count  [in]     how many; nothing is added for 0
+///
+/////////////////////////////////////////////////////////////////////////////
+void cFile::AddLoss(std::vector<std::string> &losses, const std::string &what, size_t count)
+{
+    if (count > 0)
+    {
+        losses.push_back(what + " (" + std::to_string(count) + ")") ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  count [out] the markers and characters of the document
+///
+/// @brief
+/// Counts the markers of the main text by kind, the notes by kind, and the
+/// characters above U+FFFF. A style or index code counts when it turns its
+/// style on.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cFile::CountContent(sContentCount &count)
+{
+    count = sContentCount() ;
+    if (mDocument == nullptr)
+    {
+        return ;
+    }
+
+    bool on[STYLE_END_OF_STYLES] = {} ;
+    POSITION_T size = mDocument->GetTextSize() ;
+    for (POSITION_T pos = 0; pos < size; pos++)
+    {
+        std::string ch = mDocument->GetCharNoAdvance(pos) ;
+        if (ch.length() == 1 && static_cast<unsigned char>(ch[0]) == MARKER_CHAR)
+        {
+            eModifiers control = mDocument->GetControlChar(pos) ;
+            switch (control)
+            {
+                case STYLE_BOLD :
+                case STYLE_ITALICS :
+                case STYLE_UNDERLINE :
+                case STYLE_STRIKETHROUGH :
+                case STYLE_SUPERSCRIPT :
+                case STYLE_SUBSCRIPT :
+                    on[control] = !on[control] ;
+                    if (on[control])
+                    {
+                        count.formatting++ ;
+                    }
+                    break ;
+
+                case STYLE_FONT1 :
+                    count.fonts++ ;
+                    break ;
+
+                case STYLE_INTERNAL_COLOR :
+                    count.colours++ ;
+                    break ;
+
+                case STYLE_INDEX :
+                    on[control] = !on[control] ;
+                    if (on[control])
+                    {
+                        count.index++ ;
+                    }
+                    break ;
+
+                case STYLE_LINEFEED :
+                case STYLE_NOBREAK_SPACE :
+                    count.lineCodes++ ;
+                    break ;
+
+                case STYLE_RAW_BYTE :
+                    count.controlBytes++ ;
+                    break ;
+
+                case STYLE_RAW_SEQUENCE :
+                    count.sequences++ ;
+                    break ;
+
+                case STYLE_VARIABLE :
+                {
+                    count.variables++ ;
+                    eVariableType type = mDocument->GetVariable(pos) ;
+                    if (type != VAR_DATE && type != VAR_TIME && type != VAR_PAGE_NUMBER && type != VAR_FILENAME)
+                    {
+                        count.otherVariables++ ;
+                    }
+                    break ;
+                }
+
+                default :
+                    break ;
+            }
+        }
+        else
+        {
+            for (unsigned char byte : ch)
+            {
+                if (byte >= 0xF0)
+                {
+                    count.wideCharacters++ ;
+                    break ;
+                }
+            }
+        }
+    }
+
+    std::vector<std::pair<POSITION_T, eNoteKind>> notes ;
+    mDocument->GetNotePositions(notes) ;
+    for (const std::pair<POSITION_T, eNoteKind> &note : notes)
+    {
+        if (note.second == NOTE_KIND_FOOTNOTE || note.second == NOTE_KIND_ENDNOTE)
+        {
+            count.notes++ ;
+        }
+        else
+        {
+            count.comments++ ;
+        }
+    }
+}
+
+
 /// @}

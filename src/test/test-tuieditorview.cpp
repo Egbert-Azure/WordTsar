@@ -2322,3 +2322,87 @@ TEST_CASE("cWSEditorCtrl - Print Preview passes a file name with shell character
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+namespace
+{
+
+// Records the format loss questions and messages instead of showing them
+class cWSFormatLossEditor : public cWSEditorCtrl
+{
+public:
+    bool AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses) override
+    {
+        UNUSED_ARGUMENT(filename);
+        mAsked++;
+        mSaveLosses = losses;
+        return mSave;
+    }
+
+    void ShowOpenLosses(const std::string& filename, const std::vector<std::string>& losses) override
+    {
+        UNUSED_ARGUMENT(filename);
+        mShown++;
+        mOpenLosses = losses;
+    }
+
+    bool mSave = false;
+    int mAsked = 0;
+    int mShown = 0;
+    std::vector<std::string> mSaveLosses;
+    std::vector<std::string> mOpenLosses;
+};
+
+}
+
+
+TEST_CASE("cWSEditorCtrl - saving as text asks before bold is left out; No writes nothing")
+{
+    std::string pattern =
+        (std::filesystem::temp_directory_path() / "wordtsar-tui-savelosses-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = pattern;
+
+    cWSFormatLossEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("a");
+    doc->Insert(static_cast<CHAR_T>(STYLE_BOLD));
+    doc->Insert("b");
+    doc->Insert(static_cast<CHAR_T>(STYLE_BOLD));
+    REQUIRE(editor.SaveFile((dir / "NAME.ws").string()));
+    CHECK(editor.mAsked == 0);
+
+    doc->Insert("c");
+    REQUIRE(doc->IsModified());
+    std::string before = doc->GetText();
+
+    CHECK(editor.SaveFile((dir / "NAME.txt").string()) == false);
+    CHECK(editor.mAsked == 1);
+    CHECK(editor.mSaveLosses == std::vector<std::string>{ "Bold, italics, underline and other character formatting (1)" });
+    CHECK(std::filesystem::exists(dir / "NAME.txt") == false);
+    CHECK(editor.mFileName == "NAME.ws");
+    CHECK(doc->IsModified());
+    CHECK(doc->GetText() == before);
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+
+TEST_CASE("cWSEditorCtrl - opening an RTF file names the picture and the footnote it left out")
+{
+    std::string pattern =
+        (std::filesystem::temp_directory_path() / "wordtsar-tui-openlosses-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = pattern;
+    WriteFileBytes(dir / "NAME.rtf", "{\\rtf1\\ansi{\\fonttbl{\\f0 Times;}}\\f0 Text{\\pict\\pngblip 89504e47}"
+                                     " more{\\footnote Note text}\\par}");
+
+    cWSFormatLossEditor editor;
+    REQUIRE(editor.LoadFile((dir / "NAME.rtf").string()));
+    CHECK(editor.mShown == 1);
+    CHECK(editor.mOpenLosses == std::vector<std::string>{ "Pictures (1)", "Footnote and endnote text (1)" });
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}

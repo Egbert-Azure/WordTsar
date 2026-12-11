@@ -1338,6 +1338,80 @@ bool cEditorBase::AskReplaceFile(const std::string& title, const std::string& qu
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  filename [in] file about to be saved
+/// @param  losses   [in] what its format leaves out (cFile::CheckSave)
+///
+/// @return the question naming the file and listing the losses
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::SaveLossesMessage(const std::string& filename, const std::vector<std::string>& losses)
+{
+    std::string message = "Saving as " + std::filesystem::path(filename).filename().string() + " leaves out:\n" ;
+    for (const std::string& loss : losses)
+    {
+        message += "  " + loss + "\n" ;
+    }
+    return message + "Save anyway?" ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] file just opened
+/// @param  losses   [in] what its reader left out (cFile::GetImportLosses)
+///
+/// @return the message naming the file and listing the losses
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::OpenLossesMessage(const std::string& filename, const std::vector<std::string>& losses)
+{
+    std::string message = "Opening " + std::filesystem::path(filename).filename().string() + " left out:" ;
+    for (const std::string& loss : losses)
+    {
+        message += "\n  " + loss ;
+    }
+    return message ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] file about to be saved
+/// @param  losses   [in] what its format leaves out, not empty
+///
+/// @return true to save, false to cancel the save
+///
+/// @brief
+/// AskYesNo() with SaveLossesMessage(), asked like AskReplaceFile() so a
+/// front end can make No the default.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses)
+{
+    mAskingReplaceFile = true ;
+    bool yes = AskYesNo("Save", SaveLossesMessage(filename, losses)) ;
+    mAskingReplaceFile = false ;
+    return yes ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] file just opened
+/// @param  losses   [in] what its reader left out, not empty
+///
+/// @brief
+/// ShowMessage() with OpenLossesMessage().
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::ShowOpenLosses(const std::string& filename, const std::vector<std::string>& losses)
+{
+    ShowMessage("Open", OpenLossesMessage(filename, losses)) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  path [in] file Save As writes
 ///
 /// @return true when Save As may write path
