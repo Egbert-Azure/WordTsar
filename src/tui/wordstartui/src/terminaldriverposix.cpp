@@ -25,6 +25,7 @@
 #include "utf8helper.h"
 #include "colorutils.h"
 #include "src/core/include/utils.h"
+#include "src/tui/editor/posix/runprogram.h"
 
 #include <cerrno>
 #include <clocale>
@@ -111,20 +112,65 @@ cTerminalDriverPosix::~cTerminalDriverPosix(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @return true when the terminal was opened and raw mode was entered
+/// @param  entry [in] a terminfo entry as `infocmp -1 -x` prints it
+/// @param  italic [out] true if it has sitm (enter italics)
+/// @param  strikethrough [out] true if it has smxx (enter strikethrough)
+/// @param  colors [out] its colors number; -1 if it has none
+///
+/// @return nothing
 ///
 /// @brief
-/// Enter raw terminal mode and initialize the screen.
+/// Reads the italic, strikethrough and colour capabilities from a terminfo
+/// entry. A cancelled capability (name@) counts as missing.
 ///
 /////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::ParseTerminfo(const std::string& entry, bool& italic, bool& strikethrough, int& colors)
+{
+    italic = false;
+    strikethrough = false;
+    colors = -1;
+
+    size_t start = 0;
+    while (start < entry.size())
+    {
+        size_t end = entry.find('\n', start);
+        if (end == std::string::npos)
+        {
+            end = entry.size();
+        }
+        std::string line = entry.substr(start, end - start);
+        start = end + 1;
+
+        size_t first = line.find_first_not_of(" \t");
+        if (first == std::string::npos)
+        {
+            continue;
+        }
+        line = line.substr(first);
+        if (line.rfind("sitm=", 0) == 0)
+        {
+            italic = true;
+        }
+        else if (line.rfind("smxx=", 0) == 0)
+        {
+            strikethrough = true;
+        }
+        else if (line.rfind("colors#", 0) == 0)
+        {
+            colors = static_cast<int>(std::strtol(line.c_str() + 7, nullptr, 0));
+        }
+    }
+}
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @return nothing
 ///
 /// @brief
-/// Probe the terminal for italic and strikethrough support via its terminfo
-/// (tput sitm / smxx). Bold, underline, dim and inverse are treated as
-/// universal. Unsupported attributes fall back to color rendering.
+/// Probe the terminal for italic and strikethrough support and its colour
+/// count from its terminfo entry (one `infocmp -1 -x` run, no shell). Bold,
+/// underline, dim and inverse are treated as universal. Unsupported
+/// attributes fall back to color rendering.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTerminalDriverPosix::DetectCapabilities(void)
@@ -141,29 +187,9 @@ void cTerminalDriverPosix::DetectCapabilities(void)
         return;
     }
 
-    auto hasCap = [](const char* cap) -> bool
-    {
-        std::string command = "tput ";
-        command += cap;
-        command += " >/dev/null 2>&1";
-        return std::system(command.c_str()) == 0;
-    };
-
-    mCapabilities.italic = hasCap("sitm");
-    mCapabilities.strikethrough = hasCap("smxx");
-
-    // Ask terminfo how many colors the terminal advertises.
     int tputColors = -1;
-    FILE* pipe = popen("tput colors 2>/dev/null", "r");
-    if (pipe != nullptr)
-    {
-        char buffer[32];
-        if (std::fgets(buffer, sizeof(buffer), pipe) != nullptr)
-        {
-            tputColors = std::atoi(buffer);
-        }
-        pclose(pipe);
-    }
+    ParseTerminfo(wsprogram::Read({"infocmp", "-1", "-x"}), mCapabilities.italic,
+                  mCapabilities.strikethrough, tputColors);
 
     const char* colorterm = std::getenv("COLORTERM");
     eColorLevel level = DetectColorLevel(colorterm, term, tputColors);
@@ -173,6 +199,14 @@ void cTerminalDriverPosix::DetectCapabilities(void)
     mCapabilities.color16 = true;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true when the terminal was opened and raw mode was entered
+///
+/// @brief
+/// Enter raw terminal mode and initialize the screen.
+///
+/////////////////////////////////////////////////////////////////////////////
 bool cTerminalDriverPosix::Open(void)
 {
     if (mOpen == true)

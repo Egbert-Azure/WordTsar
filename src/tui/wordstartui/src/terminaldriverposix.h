@@ -53,6 +53,7 @@ public:
     void SetCursorShape(eCursorShape shape) override;
     bool LastReadTimedOut(void) const override;
     void Flush(void) override;
+    static void ParseTerminfo(const std::string& entry, bool& italic, bool& strikethrough, int& colors);
 
 private:
     void InitializeEvent(sInputEvent& event) const;

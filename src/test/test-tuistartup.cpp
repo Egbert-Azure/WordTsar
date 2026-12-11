@@ -1500,3 +1500,40 @@ TEST_CASE("TUI ruler - the caret column keeps the margin marker under it")
     }
     CHECK(caretGlyph == "\xe2\x94\x9c");
 }
+
+
+// The terminal driver reads its capabilities from one `infocmp -1 -x` run
+// without a shell; no entry gives today's fallbacks
+TEST_CASE("TUI terminal - capabilities come from infocmp output without a shell")
+{
+    bool italic = false;
+    bool strikethrough = false;
+    int colors = 0;
+    wordstartui::cTerminalDriverPosix::ParseTerminfo(
+        "#\tReconstructed via infocmp from file: /usr/share/terminfo/78/xterm-256color\n"
+        "xterm-256color|xterm with 256 colors,\n\tam,\n\tbold=\\E[1m,\n\tcolors#0x100,\n"
+        "\tsitm=\\E[3m,\n\tsmxx=\\E[9m,\n", italic, strikethrough, colors);
+    CHECK(italic == true);
+    CHECK(strikethrough == true);
+    CHECK(colors == 256);
+
+    wordstartui::cTerminalDriverPosix::ParseTerminfo("vt220|DEC VT220,\n\tbold=\\E[1m,\n\tcolors#8,\n\tsitm@,\n\tsmxx@,\n",
+                                                     italic, strikethrough, colors);
+    CHECK(italic == false);
+    CHECK(strikethrough == false);
+    CHECK(colors == 8);
+
+    wordstartui::cTerminalDriverPosix::ParseTerminfo("", italic, strikethrough, colors);
+    CHECK(italic == false);
+    CHECK(strikethrough == false);
+    CHECK(colors == -1);
+
+    std::filesystem::path source = std::filesystem::path(__FILE__).parent_path().parent_path() /
+                                   "tui" / "wordstartui" / "src" / "terminaldriverposix.cpp";
+    std::ifstream in(source);
+    REQUIRE(in.good());
+    std::stringstream text;
+    text << in.rdbuf();
+    CHECK(text.str().find("std::system(") == std::string::npos);
+    CHECK(text.str().find("popen(") == std::string::npos);
+}
