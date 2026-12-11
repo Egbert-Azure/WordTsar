@@ -70,7 +70,7 @@ private:
                                  const wordstartui::sColor& bg,
                                  uint32_t attrs) const;
     void ApplySegmentFormatting(const std::string& fontDescriptor,
-                                bool superscript, bool subscript,
+                                bool superscript, bool subscript, bool strikethrough,
                                 wordstartui::sColor& fg, wordstartui::sColor& bg,
                                 uint32_t& attrs) const;
     int GraphemeColumns(POSITION_T docPos, const std::string& grapheme, PAGE_T pagenumber) const;

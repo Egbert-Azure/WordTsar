@@ -1592,6 +1592,56 @@ TEST_CASE("cWSEditorView - a raw byte shows as ^B in the control code colours wi
 }
 
 
+TEST_CASE("cWSEditorView - ^PX text uses the strikethrough attribute or else its colours")
+{
+    for (bool supported : { true, false })
+    {
+        CAPTURE(supported);
+        cWSEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        cLayoutBase* layout = editor.GetLayout();
+        REQUIRE(layout != nullptr);
+        editor.SetTermCapabilities(true, true, true, supported);
+
+        cWSEditorView view(&editor);
+        view.SetBounds({0, 0, 60, 200});
+
+        // A0 ^X1 B2 ^X3 C4 \r5
+        doc->Insert("A");
+        doc->BeginStrikeThrough();
+        doc->Insert("B");
+        doc->EndStrikeThrough();
+        doc->Insert("C\r");
+        layout->SetShowControl(SHOW_NONE);
+        editor.LayoutDocument(true);
+
+        int colB = CaretColumnAt(editor, view, 2);
+        int colC = CaretColumnAt(editor, view, 4);
+
+        doc->SetPosition(5);
+        wordstartui::cScreen screen;
+        screen.Resize(60, 200);
+        view.Draw(screen);
+        int row = view.GetCaretRow();
+
+        const wordstartui::sCell* b = screen.GetCell(row, colB);
+        const wordstartui::sCell* c = screen.GetCell(row, colC);
+        REQUIRE(b != nullptr);
+        REQUIRE(c != nullptr);
+        REQUIRE(b->textUtf8 == "B");
+        REQUIRE(c->textUtf8 == "C");
+        CHECK(((b->style.attrs & wordstartui::CELL_ATTR_STRIKETHROUGH) != 0) == supported);
+        CHECK((c->style.attrs & wordstartui::CELL_ATTR_STRIKETHROUGH) == 0);
+        if (supported == false)
+        {
+            CHECK(b->style.fg == editor.mStrikethroughColour);
+            CHECK(b->style.bg == editor.mStrikethroughBgColour);
+            CHECK(c->style.fg != editor.mStrikethroughColour);
+        }
+    }
+}
+
+
 namespace
 {
 

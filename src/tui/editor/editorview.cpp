@@ -178,6 +178,7 @@ sStyle cWSEditorView::StyleFor(const sColor& fg, const sColor& bg, uint32_t attr
 /// @param  const std::string& fontDescriptor [in] "Font|Size|Bold|Italic|Underline|..."
 /// @param  bool superscript [in] segment is superscripted
 /// @param  bool subscript [in] segment is subscripted
+/// @param  bool strikethrough [in] segment is struck through
 /// @param  sColor& fg [in,out] foreground (overridden for unsupported attrs)
 /// @param  sColor& bg [in,out] background (overridden for unsupported attrs)
 /// @param  uint32_t& attrs [in,out] cell attribute bitmask
@@ -186,12 +187,12 @@ sStyle cWSEditorView::StyleFor(const sColor& fg, const sColor& bg, uint32_t attr
 ///
 /// @brief
 /// Turn a segment's bold/italic/underline (from the font descriptor) and
-/// super/subscript flags into native cell attributes when the terminal supports
-/// them, otherwise into substitute colors.
+/// super/subscript and strikethrough flags into native cell attributes when the
+/// terminal supports them, otherwise into substitute colors.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorView::ApplySegmentFormatting(const std::string& fontDescriptor,
-                                           bool superscript, bool subscript,
+                                           bool superscript, bool subscript, bool strikethrough,
                                            sColor& fg, sColor& bg, uint32_t& attrs) const
 {
     // Descriptor fields: Font|Size|Bold|Italic|Underline|Superscript|Subscript.
@@ -264,6 +265,19 @@ void cWSEditorView::ApplySegmentFormatting(const std::string& fontDescriptor,
         {
             fg = mEditor->mUnderlineColour;
             bg = mEditor->mUnderlineBgColour;
+        }
+    }
+
+    if (strikethrough == true)
+    {
+        if (mEditor->TermSupportsStrikethrough() == true)
+        {
+            attrs = attrs | wordstartui::CELL_ATTR_STRIKETHROUGH;
+        }
+        else
+        {
+            fg = mEditor->mStrikethroughColour;
+            bg = mEditor->mStrikethroughBgColour;
         }
     }
 
@@ -1464,7 +1478,7 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
             seg.GetGraphemes(doc, graphemes);
 
             uint32_t attrs = wordstartui::CELL_ATTR_NONE;
-            ApplySegmentFormatting(seg.font, seg.isSuperscript, seg.isSubscript, segFg, segBg, attrs);
+            ApplySegmentFormatting(seg.font, seg.isSuperscript, seg.isSubscript, seg.isStrikethrough, segFg, segBg, attrs);
 
             for (size_t gi = 0; gi < graphemes.size(); ++gi)
             {
