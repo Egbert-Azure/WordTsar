@@ -560,8 +560,10 @@ void cTUIPrintout::RenderHeaderFooterLine(CGContextRef ctx, const sHeaderFooterL
             graphemeIndex++;
         }
 
-        // Draw underline for this segment if the font descriptor has underline flag set
-        if (TUIFontUtils::IsUnderlineInDescriptor(segment.font) && !segment.position.empty())
+        // Underline (font descriptor flag) below the baseline, strikethrough
+        // (segment flag) through the middle of the letters
+        bool underline = TUIFontUtils::IsUnderlineInDescriptor(segment.font);
+        if ((underline || segment.isStrikethrough) && !segment.position.empty())
         {
             double underlineThickness = pointSize / 14.0;
             double underlineOffset = pointSize / 7.0;
@@ -588,9 +590,15 @@ void cTUIPrintout::RenderHeaderFooterLine(CGContextRef ctx, const sHeaderFooterL
             {
                 baselineY = pageHeightPt - TwipsToPoints(line.pagey + segment.segmentheight);
             }
-            double lineDrawY = baselineY - underlineOffset;
 
-            DrawUnderline(ctx, segment.textcolor, startX, endX, lineDrawY, underlineThickness);
+            if (underline)
+            {
+                DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY - underlineOffset, underlineThickness);
+            }
+            if (segment.isStrikethrough)
+            {
+                DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY + pointSize * 0.3, underlineThickness);
+            }
         }
 
         // Update base X for next segment
@@ -804,10 +812,12 @@ void cTUIPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment
         DrawGrapheme(ctx, ctFont, segment.textcolor, "-", pdfX, pdfY);
     }
 
-    // Draw underline if the font descriptor has the underline flag set
-    // (Quartz has no per-font underline attribute akin to Qt's, so draw manually,
-    // same as the previous libharu backend did)
-    if (TUIFontUtils::IsUnderlineInDescriptor(segment.font) && !segment.position.empty())
+    // Draw underline (font descriptor flag) and strikethrough (segment flag).
+    // Quartz has no per-font underline or strike-out attribute akin to Qt's,
+    // so draw manually: underline below the baseline, strikethrough through
+    // the middle of the letters.
+    bool underline = TUIFontUtils::IsUnderlineInDescriptor(segment.font);
+    if ((underline || segment.isStrikethrough) && !segment.position.empty())
     {
         // Calculate underline geometry from font size
         double underlineThickness = pointSize / 14.0;
@@ -834,9 +844,15 @@ void cTUIPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment
         {
             baselineY = pageHeightPt - TwipsToPoints(lineY + segment.segmentheight);
         }
-        double lineDrawY = baselineY - underlineOffset;
 
-        DrawUnderline(ctx, segment.textcolor, startX, endX, lineDrawY, underlineThickness);
+        if (underline)
+        {
+            DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY - underlineOffset, underlineThickness);
+        }
+        if (segment.isStrikethrough)
+        {
+            DrawUnderline(ctx, segment.textcolor, startX, endX, baselineY + pointSize * 0.3, underlineThickness);
+        }
     }
 }
 

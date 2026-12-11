@@ -23,6 +23,7 @@
 
 #include "src/tui/editor/editorctrl.h"
 #include "src/tui/editor/editorview.h"
+#include "src/tui/print/tuiprintout.h"
 #include "src/tui/wordtsar.h"
 #include "src/tui/wordstartui/src/screen.h"
 #include "src/core/document/document.h"
@@ -46,6 +47,8 @@
 #include <string>
 
 #include <unistd.h>
+
+#include <CoreGraphics/CoreGraphics.h>
 
 
 namespace
@@ -1639,6 +1642,72 @@ TEST_CASE("cWSEditorView - ^PX text uses the strikethrough attribute or else its
             CHECK(c->style.fg != editor.mStrikethroughColour);
         }
     }
+}
+
+
+namespace
+{
+
+void CountStroke(CGPDFScannerRef, void* info)
+{
+    ++*static_cast<int*>(info);
+}
+
+// Number of stroke operators (S) on the first page of a PDF, or -1
+int CountPDFStrokes(const std::string& path)
+{
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+        kCFAllocatorDefault,
+        reinterpret_cast<const UInt8*>(path.c_str()),
+        static_cast<CFIndex>(path.length()),
+        false);
+    if (url == nullptr)
+    {
+        return -1;
+    }
+    CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL(url);
+    CFRelease(url);
+    if (pdf == nullptr)
+    {
+        return -1;
+    }
+
+    int strokes = 0;
+    CGPDFOperatorTableRef table = CGPDFOperatorTableCreate();
+    CGPDFOperatorTableSetCallback(table, "S", CountStroke);
+    CGPDFContentStreamRef stream = CGPDFContentStreamCreateWithPage(CGPDFDocumentGetPage(pdf, 1));
+    CGPDFScannerRef scanner = CGPDFScannerCreate(stream, table, &strokes);
+    CGPDFScannerScan(scanner);
+    CGPDFScannerRelease(scanner);
+    CGPDFContentStreamRelease(stream);
+    CGPDFOperatorTableRelease(table);
+    CGPDFDocumentRelease(pdf);
+    return strokes;
+}
+
+}   // anonymous namespace
+
+
+TEST_CASE("cTUIPrintout - the PDF draws a line through ^PX text")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+
+    doc->Insert("Plain ");
+    doc->BeginStrikeThrough();
+    doc->Insert("struck");
+    doc->EndStrikeThrough();
+    doc->Insert(" plain");
+    editor.LayoutDocument(true);
+
+    std::string path = (std::filesystem::temp_directory_path()
+                        / ("WordTsar-test-ws-strikethrough-" + std::to_string(getpid()) + ".pdf")).string();
+
+    cTUIPrintout printout(&editor);
+    REQUIRE(printout.GeneratePDF(path));
+    CHECK(CountPDFStrokes(path) == 1);
+
+    std::remove(path.c_str());
 }
 
 
