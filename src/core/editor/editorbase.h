@@ -35,6 +35,7 @@
 class IInputHandler;
 class cMacroEngine;
 class IMacroKeySink;
+class cWordstarFile;
 struct sKeyStroke;
 
 /////////////////////////////////////////////////////////////////////////////
@@ -274,6 +275,8 @@ public:
     bool EmergencyRecoverySave(void);                         // Out of memory or termination: write it and keep it after the editor ends
     void RemoveRecoveryFile(void);                            // After a clean save, close or quit
     const std::string& GetRecoveryPath(void) const;           // The recovery file written; empty when there is none
+    bool RecoveryModified(void) const;                        // The document or its open note is modified
+    void AddOpenNote(cWordstarFile& writer);                  // Write the open note as closing it would
     bool StartupRecovery(void);                               // Offer the recovery files left behind; true when one was opened
     bool RecoverFromFile(recoveryfile::sEntry& entry);        // Open a recovery file as the document; it becomes the document's recovery file
     virtual recoveryfile::eAction AskRecovery(std::vector<recoveryfile::sEntry>& entries, size_t& index);   // Recover, Discard or Later
@@ -687,6 +690,8 @@ public:
     cFileLock mRecoveryLock;            // Held while mRecoveryPath is set
     uint64_t mRecoveryChangeCount = 0;  // Document change count in the recovery file
     bool mRecoveryKeep = false;         // The destructor leaves the recovery file
+    const cEditorBase* mRecoveryNoteEditor = nullptr;   // The note editor open at the last recovery write
+    uint64_t mRecoveryNoteChangeCount = 0;  // Its document's change count then
     recoveryfile::eAction mRecoveryAnswer = recoveryfile::ACTION_LATER;   // AskRecovery() without a dialog
     size_t mRecoveryAnswerIndex = 0;    // The entry mRecoveryAnswer is for
     bool mInsertMode;                   // Insert vs overwrite mode

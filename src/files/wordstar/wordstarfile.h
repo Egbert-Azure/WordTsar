@@ -114,6 +114,8 @@ public:
     bool SaveFile(std::string filename, POSITION_T size) ;
     bool SaveRange(std::string filename, POSITION_T start, POSITION_T end) ;
     bool BuildRange(POSITION_T start, POSITION_T end, std::string &bytes) ;
+    enum eNoteChange { NOTE_CHANGE_NONE, NOTE_CHANGE_REPLACE, NOTE_CHANGE_INSERT, NOTE_CHANGE_REMOVE } ;
+    void SetNoteChange(eNoteChange change, POSITION_T position, const sNote &note, bool endnote) ;   // EncodeRange() writes this note at position instead of the document's
     bool ConfirmCodePage(POSITION_T start, POSITION_T end) ;
     bool ConfirmCodePage(const std::string &text) ;
     std::string EncodeRange(POSITION_T start, POSITION_T end, uint32_t &stylecounter) ;
@@ -180,6 +182,11 @@ private:
     uint32_t mStyleOffset ;                           ///< pointer to start of tyles (end of document)
 
     bool mInNote = false ;              ///< true while a note body is read: note sequences in it become raw sequences
+    eNoteChange mNoteChange = NOTE_CHANGE_NONE ;   ///< SetNoteChange(): what EncodeRange() does at mNoteChangePosition
+    POSITION_T mNoteChangePosition = 0 ;            ///< position of the note marker, or where a new note goes
+    sNote mNoteChangeNote ;                         ///< the note written there
+    bool mNoteChangeEndnote = false ;               ///< mNoteChangeNote is an endnote
+    void AppendNoteSequence(const sNote &note, bool endnote, std::string &out, uint32_t &stylecounter) ;
     std::string mDamage ;               ///< first structural damage the load found, with its offset; empty when intact
 };
 

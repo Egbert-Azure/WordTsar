@@ -1807,9 +1807,11 @@ void cEditorBase::NoteBackupWritten(void)
 /// @brief
 /// Writes the document as a WordStar file with the trailer fields: the
 /// document's file, code page, text file state, line ending, Word or RTF
-/// name, cursor, place markers and block. The first write takes the lock
-/// of recoveryfile::PathFor(mBackupUuid). Shows no dialog. Note editors
-/// and editors that share another editor's document write nothing.
+/// name, cursor, place markers and block. An open note is written with
+/// its current text as closing it would write it (AddOpenNote()); the
+/// note stays open and neither document changes. The first write takes
+/// the lock of recoveryfile::PathFor(mBackupUuid). Shows no dialog. Note
+/// editors and editors that share another editor's document write nothing.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cEditorBase::WriteRecoveryFile(void)
@@ -1833,6 +1835,7 @@ bool cEditorBase::WriteRecoveryFile(void)
 
     cWordstarFile writer(this) ;
     writer.SetSilent(true) ;
+    AddOpenNote(writer) ;
     std::string bytes ;
     if (writer.BuildRange(0, mDocument->GetTextSize(), bytes) == false)
     {
@@ -1864,7 +1867,76 @@ bool cEditorBase::WriteRecoveryFile(void)
         return false ;
     }
     mRecoveryChangeCount = mDocument->GetChangeCount() ;
+    mRecoveryNoteEditor = mNoteEditor ;
+    mRecoveryNoteChangeCount = (mNoteEditor != nullptr) ? mNoteEditor->GetDocument()->GetChangeCount() : 0 ;
     return true ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  writer [in,out] the recovery file's writer
+///
+/// @brief
+/// Sets the open note on writer (cWordstarFile::SetNoteChange()) as
+/// CloseNote() would write it: an edited note replaces its marker, or
+/// removes it when the note has no text; a new note with text goes in
+/// at its position. Nothing is set when no note is open, its text cannot
+/// be encoded, or its marker is no longer where the note was opened.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::AddOpenNote(cWordstarFile& writer)
+{
+    if ((mNoteEditor == nullptr) || (mNoteEditor->GetDocument() == nullptr))
+    {
+        return ;
+    }
+
+    sNote note = mNoteOriginal ;
+    if (cWordstarFile::EncodeNote(*mNoteEditor->GetDocument(), note, this) == false)
+    {
+        return ;
+    }
+    bool empty = std::all_of(note.text.begin(), note.text.end(),
+                             [](char ch) { return static_cast<unsigned char>(ch) <= ' ' ; }) ;
+
+    if (mNoteIsNew == true)
+    {
+        if ((empty == false) && (mNotePosition <= mDocument->GetTextSize()))
+        {
+            writer.SetNoteChange(cWordstarFile::NOTE_CHANGE_INSERT, mNotePosition, note, mNoteKind == NOTE_KIND_ENDNOTE) ;
+        }
+        return ;
+    }
+
+    sNote marker ;
+    if ((mDocument->GetNote(mNotePosition, marker) == true) &&
+        (marker.kind == mNoteOriginal.kind) && (marker.raw == mNoteOriginal.raw))
+    {
+        writer.SetNoteChange(empty ? cWordstarFile::NOTE_CHANGE_REMOVE : cWordstarFile::NOTE_CHANGE_REPLACE,
+                             mNotePosition, note, mNoteKind == NOTE_KIND_ENDNOTE) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true when the document or an open note of it differs from its
+///         saved state
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::RecoveryModified(void) const
+{
+    if (mDocument == nullptr)
+    {
+        return false ;
+    }
+    if ((mNoteEditor != nullptr) && (mNoteEditor->GetDocument() != nullptr) &&
+        (mNoteEditor->GetDocument()->IsModified() == true))
+    {
+        return true ;
+    }
+    return mDocument->IsModified() ;
 }
 
 
@@ -1874,8 +1946,8 @@ bool cEditorBase::WriteRecoveryFile(void)
 ///
 /// @brief
 /// The autosave part of crash recovery: writes the recovery file of a
-/// modified document that changed since the last one, and removes it once
-/// the document is unmodified.
+/// modified document, or one with a modified open note, that changed
+/// since the last one, and removes it once neither is modified.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cEditorBase::AutoSaveRecovery(void)
@@ -1884,12 +1956,14 @@ bool cEditorBase::AutoSaveRecovery(void)
     {
         return false ;
     }
-    if (mDocument->IsModified() == false)
+    if (RecoveryModified() == false)
     {
         RemoveRecoveryFile() ;
         return false ;
     }
-    if ((mRecoveryPath.empty() == false) && (mDocument->GetChangeCount() == mRecoveryChangeCount))
+    uint64_t noteCount = (mNoteEditor != nullptr) ? mNoteEditor->GetDocument()->GetChangeCount() : 0 ;
+    if ((mRecoveryPath.empty() == false) && (mDocument->GetChangeCount() == mRecoveryChangeCount) &&
+        (mNoteEditor == mRecoveryNoteEditor) && (noteCount == mRecoveryNoteChangeCount))
     {
         return false ;
     }
@@ -1908,7 +1982,7 @@ bool cEditorBase::AutoSaveRecovery(void)
 /////////////////////////////////////////////////////////////////////////////
 bool cEditorBase::EmergencyRecoverySave(void)
 {
-    if ((mDocument == nullptr) || (mDocument->IsModified() == false))
+    if (RecoveryModified() == false)
     {
         return false ;
     }

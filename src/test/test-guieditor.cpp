@@ -31,6 +31,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include "src/input/keystroke.h"
 #include "src/input/wordtsarinput.h"  // For CTRL_* constants and eSpecialChars
 #include "src/input/moderninput.h"   // For Modern/CUA input handler tests
 #include "src/gui/menu/wordstarmenu.h"
@@ -14142,6 +14143,61 @@ TEST_CASE("GUI editor - autosave writes an owner-only recovery file for an untit
 
         REQUIRE(editor.SaveFile((dir / "saved.ws").string()));
         CHECK(std::filesystem::exists(recovery) == false);
+    }
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
+}
+
+
+TEST_CASE("Autosave writes the text typed into an open footnote to the recovery file and the note stays open")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("note-recovery");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    {
+        cEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        doc->Clear();
+        doc->Insert("One two\r");
+        REQUIRE(editor.SaveFile((dir / "doc.ws").string()));
+        doc->SetPosition(3);
+
+        editor.FeedKey(CharKeyStroke('\x0F'));
+        editor.FeedKey(TextKeyStroke("n"));
+        editor.FeedKey(TextKeyStroke("f"));
+        REQUIRE(editor.IsNoteOpen());
+        cEditorBase* pane = editor.GetNoteEditor();
+        pane->FeedKey(TextKeyStroke("Typed"));
+        POSITION_T caret = pane->GetDocument()->GetPosition();
+        std::string paneText = pane->GetDocument()->GetText();
+
+        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+
+        CHECK(editor.IsNoteOpen());
+        CHECK(editor.GetNoteEditor() == pane);
+        CHECK(pane->GetDocument()->GetPosition() == caret);
+        CHECK(pane->GetDocument()->GetText() == paneText);
+        sNote none{};
+        CHECK(doc->GetNote(3, none) == false);
+
+        std::string recovery = editor.GetRecoveryPath();
+        REQUIRE(recovery.empty() == false);
+        cDocument loaded;
+        loaded.Clear();
+        cWordstarFile loader(&editor);
+        loader.mDocument = &loaded;
+        REQUIRE(loader.LoadFile(recovery));
+        sNote note{};
+        REQUIRE(loaded.GetNote(3, note));
+        cDocument noteText;
+        REQUIRE(cWordstarFile::DecodeNote(note, noteText, &editor));
+        CHECK(noteText.GetParagraphText(0).find("Typed") != std::string::npos);
+
+        pane->GetDocument()->Undo();
+        CHECK(pane->GetDocument()->GetText().find("Typed") == std::string::npos);
+        editor.CloseNote(false, true);
     }
 
     unsetenv("WORDTSAR_RECOVERY_DIR");

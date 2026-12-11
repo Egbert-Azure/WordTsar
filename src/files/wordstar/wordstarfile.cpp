@@ -1396,8 +1396,15 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
     bool superscriptAdded = false ;     // a ^T written in front of superscript digits is open
 
     // go through the buffer
+    bool noteInserted = false ;
     for(POSITION_T loop = start; loop < end; loop++)
     {
+        if(mNoteChange == NOTE_CHANGE_INSERT && loop == mNoteChangePosition)
+        {
+            AppendNoteSequence(mNoteChangeNote, mNoteChangeEndnote, out, stylecounter) ;
+            noteInserted = true ;
+        }
+
         // write out the standard character
         std::string str = mDocument->GetChar(loop) ;
         char ch1 = str[0] ;
@@ -1606,33 +1613,16 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
                         // a note loaded from a WordStar file is written back as its sequence;
                         // any other marker of this code is written as the byte itself
                         sNote note ;
-                        if(mDocument->GetNote(loop, note) == true && note.raw.empty() == false)
+                        if(loop == mNoteChangePosition && mNoteChange == NOTE_CHANGE_REMOVE)
                         {
-                            intro.size = static_cast<uint16_t>(note.raw.size() + 4) ;
-                            if(ch1 == STYLE_ENDNOTE)
-                            {
-                                intro.type = eSequence::SEQ_ENDNOTE ;
-                            }
-                            else if(note.kind == NOTE_KIND_ANNOTATION)
-                            {
-                                intro.type = eSequence::SEQ_ANNOTATION ;
-                            }
-                            else if(note.kind == NOTE_KIND_COMMENT)
-                            {
-                                intro.type = eSequence::SEQ_COMMENT ;
-                            }
-                            else
-                            {
-                                intro.type = eSequence::SEQ_FOOTNOTE ;
-                            }
-
-                            close.size = intro.size ;
-
-                            out.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
-                            out.append(note.raw.data(), note.raw.size()) ;
-                            out.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
-
-                            stylecounter += note.raw.size() + sizeof(sSeqIntro) + sizeof(sSeqClose) ;
+                        }
+                        else if(loop == mNoteChangePosition && mNoteChange == NOTE_CHANGE_REPLACE)
+                        {
+                            AppendNoteSequence(mNoteChangeNote, ch1 == STYLE_ENDNOTE, out, stylecounter) ;
+                        }
+                        else if(mDocument->GetNote(loop, note) == true && note.raw.empty() == false)
+                        {
+                            AppendNoteSequence(note, ch1 == STYLE_ENDNOTE, out, stylecounter) ;
                         }
                         else
                         {
@@ -1664,7 +1654,77 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
         stylecounter++ ;
     }
 
+    if(mNoteChange == NOTE_CHANGE_INSERT && noteInserted == false && mNoteChangePosition == end)
+    {
+        AppendNoteSequence(mNoteChangeNote, mNoteChangeEndnote, out, stylecounter) ;
+    }
+
     return out ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  change   [in] NOTE_CHANGE_REPLACE: the note marker at position is
+///                       written as note; NOTE_CHANGE_INSERT: note is
+///                       written in front of position; NOTE_CHANGE_REMOVE:
+///                       the note marker at position is left out
+/// @param  position [in] the position
+/// @param  note     [in] the note, with its sequence body in raw
+/// @param  endnote  [in] an inserted note is an endnote
+///
+/// @brief
+/// Makes EncodeRange() write the document as if the note were changed
+/// there, without changing the document.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWordstarFile::SetNoteChange(eNoteChange change, POSITION_T position, const sNote &note, bool endnote)
+{
+    mNoteChange = change ;
+    mNoteChangePosition = position ;
+    mNoteChangeNote = note ;
+    mNoteChangeEndnote = endnote ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  note         [in]     - the note, with its sequence body in raw
+/// @param  endnote      [in]     - the note is an endnote
+/// @param  out          [in,out] - WordStar bytes, the sequence is appended
+/// @param  stylecounter [in,out] - byte count, advanced by what is appended
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWordstarFile::AppendNoteSequence(const sNote &note, bool endnote, std::string &out, uint32_t &stylecounter)
+{
+    sSeqIntro intro ;
+    sSeqClose close ;
+    intro.start = 0x1d ;
+    close.finish = 0x1d ;
+    intro.size = static_cast<uint16_t>(note.raw.size() + 4) ;
+    if(endnote)
+    {
+        intro.type = eSequence::SEQ_ENDNOTE ;
+    }
+    else if(note.kind == NOTE_KIND_ANNOTATION)
+    {
+        intro.type = eSequence::SEQ_ANNOTATION ;
+    }
+    else if(note.kind == NOTE_KIND_COMMENT)
+    {
+        intro.type = eSequence::SEQ_COMMENT ;
+    }
+    else
+    {
+        intro.type = eSequence::SEQ_FOOTNOTE ;
+    }
+    close.size = intro.size ;
+
+    out.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
+    out.append(note.raw.data(), note.raw.size()) ;
+    out.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
+
+    stylecounter += note.raw.size() + sizeof(sSeqIntro) + sizeof(sSeqClose) ;
 }
 
 
