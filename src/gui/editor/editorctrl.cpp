@@ -87,6 +87,9 @@
 #include <QMouseEvent>
 #include <QClipboard>
 #include <QMimeData>
+#ifdef Q_OS_MACOS
+#include <QUtiMimeConverter>
+#endif
 
 #include <QApplication>
 #include <QFileInfo>
@@ -104,6 +107,7 @@
 #include <cstring>    // for std::strcmp()
 #include <map>        // for std::map
 #include <limits>     // for std::numeric_limits
+#include <random>     // for the clipboard copy ID
 
 // UI dialogs
 #include "ui_preferences.h"
@@ -5347,27 +5351,145 @@ void cEditorCtrl::WordCountBlock(void)
 // CLIPBOARD OPERATIONS
 /////////////////////////////////////////////////////////////////////////////
 
-void cEditorCtrl::ClipboardCopy(void)
+namespace
 {
-    // *** COPIED FROM OLD SYSTEM - editorctrl.cpp::ClipboardCopy() ***
-    // API CHANGE: Old used mDocument.mBlockSet (member)
-    // New uses mDocument->GetBlock() (pointer + method)
 
-    if (!mDocument)
+const char* const COPY_ID_TYPE = "application/x-wordtsar-copy-id" ;      ///< marks a copy made by this program
+const char* const RTF_TYPE = "text/rtf" ;
+
+std::vector<sUndoCharInfo> gClipboardBlock ;        ///< the block last copied, with its codes and data
+std::string gClipboardCopyID ;                      ///< the copy ID put on the clipboard with it
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return a copy ID, different for every copy and every running program
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string NewClipboardCopyID(void)
+{
+    static std::random_device device ;
+    static std::mt19937_64 generator(device()) ;
+    static unsigned long long count = 0 ;
+    count++ ;
+    return "WordTsar " + std::to_string(generator()) + " " + std::to_string(count) ;
+}
+
+
+#ifdef Q_OS_MACOS
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @class cRTFUtiConverter
+///
+/// @brief
+/// Puts text/rtf on the macOS pasteboard as public.rtf and reads public.rtf
+/// as text/rtf, bytes unchanged.
+///
+/////////////////////////////////////////////////////////////////////////////
+class cRTFUtiConverter : public QUtiMimeConverter
+{
+public:
+    QString mimeForUti(const QString& uti) const override
     {
-        return;
+        return (uti == QStringLiteral("public.rtf")) ? QString::fromLatin1(RTF_TYPE) : QString() ;
     }
 
-    POSITION_T start = 0;
-    POSITION_T end = 0;
-
-    if (mDocument->GetBlock(start, end))
+    QString utiForMime(const QString& mime) const override
     {
-        std::string str = GetClipboardText();
+        return (mime == QString::fromLatin1(RTF_TYPE)) ? QStringLiteral("public.rtf") : QString() ;
+    }
 
-        // Copy to system clipboard
+    QVariant convertToMime(const QString& mime, const QList<QByteArray>& data, const QString& uti) const override
+    {
+        if (canConvert(mime, uti) == false || data.isEmpty() == true)
+        {
+            return QVariant() ;
+        }
+        return data.first() ;
+    }
+
+    QList<QByteArray> convertFromMime(const QString& mime, const QVariant& data, const QString& uti) const override
+    {
+        if (canConvert(mime, uti) == false)
+        {
+            return QList<QByteArray>() ;
+        }
+        return QList<QByteArray>{ data.toByteArray() } ;
+    }
+} ;
+#endif
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// On macOS, registers the public.rtf converter once, for the life of the
+/// program.
+///
+/////////////////////////////////////////////////////////////////////////////
+void RegisterRTFClipboardType(void)
+{
+#ifdef Q_OS_MACOS
+    static cRTFUtiConverter* converter = new cRTFUtiConverter() ;
+    (void)converter ;
+#endif
+}
+
+} // namespace
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return the marked block as clipboard data: plain text, RTF and a copy
+///         ID for a paste in this program; a column block gives plain text
+///         only. nullptr when no block is marked. The caller owns it.
+///
+/////////////////////////////////////////////////////////////////////////////
+QMimeData* cEditorCtrl::ClipboardMimeData(void)
+{
+    POSITION_T start = 0 ;
+    POSITION_T end = 0 ;
+    if (!mDocument || !mDocument->GetBlock(start, end))
+    {
+        return nullptr ;
+    }
+
+    RegisterRTFClipboardType() ;
+
+    QMimeData* mime = new QMimeData() ;
+    mime->setText(QString::fromUtf8(GetClipboardText().c_str())) ;
+
+    if (IsColumnBlock() == false && end > start)
+    {
+        gClipboardBlock = mDocument->CaptureCharacters(start, end - start) ;
+        gClipboardCopyID = NewClipboardCopyID() ;
+        mime->setData(COPY_ID_TYPE, QByteArray::fromStdString(gClipboardCopyID)) ;
+
+        cRTFFile rtf(this) ;
+        std::string block = rtf.BlockRTF(start, end) ;
+        if (block.empty() == false)
+        {
+            mime->setData(RTF_TYPE, QByteArray::fromStdString(block)) ;
+        }
+    }
+
+    return mime ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Copies the marked block to the system clipboard (ClipboardMimeData()).
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::ClipboardCopy(void)
+{
+    QMimeData* mime = ClipboardMimeData() ;
+    if (mime != nullptr)
+    {
         QClipboard* clipboard = QApplication::clipboard();
-        clipboard->setText(QString::fromUtf8(str.c_str()), QClipboard::Clipboard);
+        clipboard->setMimeData(mime, QClipboard::Clipboard);
 
         // Show feedback on status bar
         if (mWordTsar)
@@ -5377,34 +5499,62 @@ void cEditorCtrl::ClipboardCopy(void)
     }
 }
 
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Pastes the system clipboard at the caret (PasteMimeData()).
+///
+/////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::ClipboardPaste(void)
 {
-    if (!mDocument)
-    {
-        return;
-    }
+    RegisterRTFClipboardType() ;
 
     const QClipboard* clipboard = QApplication::clipboard();
-    const QMimeData* mimeData = clipboard->mimeData();
-    if (!mimeData)
+    PasteMimeData(clipboard->mimeData());
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  mimeData [in] clipboard data
+///
+/// @brief
+/// Pastes at the caret: a copy made by this program with every code and its
+/// data, else RTF, else plain text.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::PasteMimeData(const QMimeData* mimeData)
+{
+    if (!mDocument || !mimeData)
     {
         return;
     }
 
-    // Check for RTF formatted content first (preserves formatting from other apps)
-    QStringList formats = mimeData->formats();
-    if (formats.contains("text/rtf"))
-    {
-        QByteArray rtfData = mimeData->data("text/rtf");
-        std::string rtfString(rtfData.constData(), rtfData.size());
+    // a copy made by this program goes back with every code and its data
+    bool ownCopy = mimeData->hasFormat(COPY_ID_TYPE) && gClipboardBlock.empty() == false &&
+                   mimeData->data(COPY_ID_TYPE).toStdString() == gClipboardCopyID ;
 
+    // RTF formatted content keeps its formatting
+    if (ownCopy || mimeData->hasFormat(RTF_TYPE))
+    {
         // Suppress per-insert notifications (RTF parser makes many Insert calls).
         // Use SetSuppressNotify (not SetLoading) to preserve undo recording.
         mDocument->SetSuppressNotify(true);
+        CloseTypingGroup();
         mDocument->BeginUndoGroup();
 
-        cRTFFile rtf(this);
-        rtf.LoadRTFString(rtfString);
+        if (ownCopy)
+        {
+            mDocument->ReinsertCharacters(mDocument->GetPosition(), gClipboardBlock);
+        }
+        else
+        {
+            QByteArray rtfData = mimeData->data(RTF_TYPE);
+            std::string rtfString(rtfData.constData(), rtfData.size());
+            cRTFFile rtf(this);
+            rtf.LoadRTFString(rtfString);
+        }
 
         mDocument->EndUndoGroup();
         mDocument->SetSuppressNotify(false);
@@ -5415,7 +5565,7 @@ void cEditorCtrl::ClipboardPaste(void)
         ScrollIntoView();
         Repaint();
 
-        // Notify sibling -- notifications suppressed during RTF paste
+        // Notify sibling -- notifications suppressed during the paste
         if (mSiblingEditor != nullptr)
         {
             mSiblingEditor->LayoutDocument(true) ;
@@ -5433,9 +5583,7 @@ void cEditorCtrl::ClipboardPaste(void)
     // Fall back to plain text paste
     if (mimeData->hasText())
     {
-        // Get text from clipboard
-        QString str = clipboard->text();
-        std::string utf8 = str.toUtf8().toStdString();
+        std::string utf8 = mimeData->text().toUtf8().toStdString();
 
         // Insert at current position
         // Visual update driven by listener (InsertText calls NotifyChanged calls OnDocumentChanged)

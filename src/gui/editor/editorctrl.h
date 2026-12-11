@@ -31,6 +31,7 @@
 #include <QPageSize>
 #include <QProgressDialog>
 #include <QInputMethodEvent>
+#include <QMimeData>
 
 #include "src/core/editor/editorbase.h"
 #include "src/gui/layout/layout.h"
@@ -166,6 +167,8 @@ public:
     void SetTitle(const std::string& title) override;
     void ClipboardCopy(void) override;
     void ClipboardPaste(void) override;
+    QMimeData* ClipboardMimeData(void);                            // the block as clipboard data, nullptr if none
+    void PasteMimeData(const QMimeData* mimeData);                 // paste clipboard data at the caret
     void FindAgain(void) override;
     bool ReplaceAgain(bool noquery = false) override;
     bool PromptFind(sFindRequest& request) override;

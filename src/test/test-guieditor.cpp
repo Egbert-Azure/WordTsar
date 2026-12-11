@@ -19198,3 +19198,100 @@ TEST_CASE("GUI editor - opening an RTF file names the picture and the footnote i
 
     CleanupGUIBackupTestDir(dir);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// Helper: the text of a document with hard returns as \n, and the text
+/// inside bold codes, leaving out dot command lines.
+///
+/////////////////////////////////////////////////////////////////////////////
+static void TextAndBold(cDocument *doc, std::string &text, std::string &bold)
+{
+    text.clear() ;
+    bold.clear() ;
+    bool inBold = false ;
+    for (POSITION_T pos = 0 ; pos < doc->GetTextSize() ; pos++)
+    {
+        if (doc->GetParagraphText(doc->GetParagraphFromPosition(pos)).rfind(".", 0) == 0)
+        {
+            continue ;
+        }
+        POSITION_T at = pos ;
+        std::string ch = doc->GetChar(at) ;
+        if (ch.size() == 1 && static_cast<unsigned char>(ch[0]) == MARKER_CHAR)
+        {
+            if (doc->GetControlChar(pos) == STYLE_BOLD)
+            {
+                inBold = !inBold ;
+            }
+            continue ;
+        }
+        std::string out = (ch.size() == 1 && ch[0] == static_cast<char>(HARD_RETURN)) ? "\n" : ch ;
+        text += out ;
+        if (inBold)
+        {
+            bold += out ;
+        }
+    }
+}
+
+
+TEST_CASE("GUI clipboard - a copy carries text and RTF with the bold run and pastes back bold")
+{
+    ensureQApplication() ;
+
+    cEditorCtrl source ;
+    cDocument *doc = source.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert("Plain ") ;
+    doc->BeginBold() ;
+    doc->Insert("bold") ;
+    doc->BeginBold() ;
+    doc->Insert(" text\r") ;
+    POSITION_T start = 0 ;
+    while (doc->GetPlainText(0, start, "\n") != "Plain ")
+    {
+        start++ ;
+    }
+    POSITION_T end = start ;
+    while (doc->GetPlainText(start, end, "\n") != "bold text")
+    {
+        end++ ;
+    }
+    doc->SetPosition(start) ;
+    doc->SetBeginBlock() ;
+    doc->SetPosition(end) ;
+    doc->SetEndBlock() ;
+
+    std::unique_ptr<QMimeData> mime(source.ClipboardMimeData()) ;
+    REQUIRE(mime != nullptr) ;
+    CHECK(mime->text() == QString("bold text")) ;
+    REQUIRE(mime->hasFormat("text/rtf")) ;
+    std::string rtf = mime->data("text/rtf").toStdString() ;
+    INFO(rtf) ;
+    CHECK(rtf.find("\\b1") != std::string::npos) ;
+    CHECK(rtf.find("bold") != std::string::npos) ;
+
+    std::string text ;
+    std::string bold ;
+
+    // the copy pasted in another editor of this program
+    cEditorCtrl own ;
+    own.GetDocument()->Clear() ;
+    own.PasteMimeData(mime.get()) ;
+    TextAndBold(own.GetDocument(), text, bold) ;
+    CHECK(text.rfind("bold text", 0) == 0) ;
+    CHECK(bold == "bold") ;
+
+    // the text and RTF alone, as another program gives them
+    QMimeData other ;
+    other.setText(mime->text()) ;
+    other.setData("text/rtf", mime->data("text/rtf")) ;
+    cEditorCtrl target ;
+    target.GetDocument()->Clear() ;
+    target.PasteMimeData(&other) ;
+    TextAndBold(target.GetDocument(), text, bold) ;
+    CHECK(text.rfind("bold text", 0) == 0) ;
+    CHECK(bold == "bold") ;
+}
