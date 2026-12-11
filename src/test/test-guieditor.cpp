@@ -19294,4 +19294,57 @@ TEST_CASE("GUI clipboard - a copy carries text and RTF with the bold run and pas
     TextAndBold(target.GetDocument(), text, bold) ;
     CHECK(text.rfind("bold text", 0) == 0) ;
     CHECK(bold == "bold") ;
+
+    // a copy of bold, a centre tab and a font change pasted from the copy
+    // ID and plain text alone, without the RTF
+    cEditorCtrl coded ;
+    cDocument *codedDoc = coded.GetDocument() ;
+    codedDoc->Clear() ;
+    sWSTab centre ;
+    centre.type = TAB_CENTER ;
+    codedDoc->InsertTab(centre) ;
+    codedDoc->BeginBold() ;
+    codedDoc->Insert("bold") ;
+    codedDoc->BeginBold() ;
+    sInternalFonts font ;
+    font.fontname = "Courier" ;
+    font.size = 12.0 ;
+    font.haveWSFont = false ;
+    font.name = "Courier" ;
+    codedDoc->InsertFont(font) ;
+    codedDoc->Insert("mono\r") ;
+    codedDoc->SetPosition(0) ;
+    codedDoc->SetBeginBlock() ;
+    codedDoc->SetPosition(codedDoc->GetTextSize() - 1) ;
+    codedDoc->SetEndBlock() ;
+
+    std::unique_ptr<QMimeData> codedMime(coded.ClipboardMimeData()) ;
+    REQUIRE(codedMime != nullptr) ;
+    REQUIRE(codedMime->hasFormat("application/x-wordtsar-copy-id")) ;
+    QMimeData noRtf ;
+    noRtf.setText(codedMime->text()) ;
+    noRtf.setData("application/x-wordtsar-copy-id", codedMime->data("application/x-wordtsar-copy-id")) ;
+    REQUIRE(noRtf.hasFormat("text/rtf") == false) ;
+
+    cEditorCtrl pasted ;
+    pasted.GetDocument()->Clear() ;
+    pasted.PasteMimeData(&noRtf) ;
+    cDocument *pastedDoc = pasted.GetDocument() ;
+    TextAndBold(pastedDoc, text, bold) ;
+    CHECK(bold == "bold") ;
+    int tabs = 0 ;
+    int fonts = 0 ;
+    for (POSITION_T p = 0 ; p < pastedDoc->GetTextSize() ; p++)
+    {
+        if (pastedDoc->GetControlChar(p) == STYLE_TAB && pastedDoc->GetTab(p).type == TAB_CENTER)
+        {
+            tabs++ ;
+        }
+        if (pastedDoc->GetControlChar(p) == STYLE_FONT1)
+        {
+            fonts++ ;
+        }
+    }
+    CHECK(tabs == 1) ;
+    CHECK(fonts == 1) ;
 }
