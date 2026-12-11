@@ -217,6 +217,7 @@ set(PUGIXML_VERSION "1.15")
 set(SIMPLEINI_VERSION "4.22")
 set(PICOMATH_VERSION "1.1.0")
 set(KUBAZIP_VERSION "0.3.5")
+set(UNICODELIB_COMMIT "160b901244de959fa54bdfe110f1b7cd02902bd9")
 
 # Always ensure all dependencies are present (downloads missing ones using pinned versions)
 include(FetchContent)
@@ -260,10 +261,10 @@ if(NOT EXISTS "${WS_ZIP_DIR}")
 endif()
 
 if(NOT EXISTS "${WS_UNICODELIB_DIR}/unicodelib.h")
-    message(STATUS "  cpp-unicodelib: not found, downloading...")
+    message(STATUS "  cpp-unicodelib: not found, downloading ${UNICODELIB_COMMIT}...")
     FetchContent_Declare(cpp_unicodelib
         GIT_REPOSITORY https://github.com/yhirose/cpp-unicodelib.git
-        GIT_TAG master
+        GIT_TAG ${UNICODELIB_COMMIT}
         SOURCE_DIR "${WS_UNICODELIB_DIR}")
     FetchContent_Populate(cpp_unicodelib)
 endif()
@@ -336,7 +337,7 @@ if(UPDATE_DEPENDENCIES)
         "https://github.com/kuba--/zip.git"
         "${KUBAZIP_VERSION}" "v" "${WS_ZIP_DIR}")
 
-    message(STATUS "  cpp-unicodelib: master branch (manual update only)")
+    message(STATUS "  cpp-unicodelib ${UNICODELIB_COMMIT} (pinned, manual update only)")
 
     message(STATUS "")
     message(STATUS "=== Dependency check complete ===")
@@ -344,7 +345,7 @@ if(UPDATE_DEPENDENCIES)
 else()
     message(STATUS "Third-party dependencies (update checking disabled):")
     message(STATUS "  pugixml v${PUGIXML_VERSION}")
-    message(STATUS "  cpp-unicodelib (master)")
+    message(STATUS "  cpp-unicodelib ${UNICODELIB_COMMIT} (pinned)")
     message(STATUS "  simpleini v${SIMPLEINI_VERSION}")
     message(STATUS "  kuba--/zip v${KUBAZIP_VERSION}")
     message(STATUS "  chillout (local)")
