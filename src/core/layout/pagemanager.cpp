@@ -472,26 +472,21 @@ bool cPageManager::NeedNewPage(COORD_T lineHeight)
 /// @return bottom of the page's text area (absolute page Y, twips)
 ///
 /// @brief
-/// The page length is .PL when it is set and shorter than the paper,
-/// otherwise the paper height. The text ends at the page length minus the
-/// bottom margin, and at least one line below the top margin.
+/// The text ends at the paper height minus the bottom margin, or at .PL
+/// minus the bottom margin when .PL is set, shorter than the paper, and
+/// leaves room for one line below the top margin.
 ///
 /////////////////////////////////////////////////////////////////////////////
 COORD_T cPageManager::PageTextBottom(void) const
 {
     const COORD_T ONE_LINE = TWIPSPERINCH / 6.0;
 
-    COORD_T length = mLayoutState->GetPaperHeight();
-    if (mLayoutState->GetPageLength() > 0 && mLayoutState->GetPageLength() < length)
+    COORD_T bottom = mLayoutState->GetPaperHeight() - mLayoutState->GetBottomMargin();
+    COORD_T length = mLayoutState->GetPageLength();
+    if (length > 0 && length < mLayoutState->GetPaperHeight() &&
+        length - mLayoutState->GetBottomMargin() >= mLayoutState->GetTopMargin() + ONE_LINE)
     {
-        length = mLayoutState->GetPageLength();
-    }
-
-    COORD_T bottom = length - mLayoutState->GetBottomMargin();
-    COORD_T lowest = mLayoutState->GetTopMargin() + ONE_LINE;
-    if (bottom < lowest)
-    {
-        bottom = lowest;
+        bottom = length - mLayoutState->GetBottomMargin();
     }
     return bottom;
 }

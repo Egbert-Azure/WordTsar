@@ -971,6 +971,7 @@ eDotCommandStatus cDotCommandParser::ParsePageNumberColumn(const std::string& co
 ///
 /// The text ends at the lower of .PL and the paper height, minus .MB
 /// (cPageManager::PageTextBottom()). The paper size does not change.
+/// A .PL that leaves no room for one line between .MT and .MB is an error.
 ///
 /// Example: .pl 66 = 11 inches; .pl 60 with .mb 1i ends the text at 9 inches.
 ///
@@ -1001,10 +1002,10 @@ eDotCommandStatus cDotCommandParser::ParsePageLength(const std::string& command)
         length = current + twips;
     }
 
-    // At least one line
-    if (length < TWIPS_PER_LINE)
+    // no room for one line between .MT and .MB
+    if (length - mLayoutState->GetBottomMargin() < mLayoutState->GetTopMargin() + TWIPS_PER_LINE)
     {
-        length = TWIPS_PER_LINE;
+        return DOT_ERROR;
     }
 
     mLayoutState->SetPageLength(length);

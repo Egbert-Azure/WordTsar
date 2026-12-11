@@ -8642,6 +8642,67 @@ TEST_CASE("Layout - .PL is the page length: text ends at the lower of .PL and th
     CHECK(letter.pages == 3);
 }
 
+TEST_CASE("Layout - a .PL with no room for one line between .MT and .MB is an error and is ignored")
+{
+    ensureQApplication();
+
+    struct sResult
+    {
+        PAGE_T pages = 0;
+        int firstPageLines = 0;
+        COORD_T firstPageBottom = 0;
+        eDotCommandStatus status = DOT_GOOD;
+    };
+
+    // Letter, .mt and .mb 1 inch, 100 lines at 1/6 inch
+    auto run = [](const std::string& pl)
+    {
+        cDocument doc;
+        cLayout layout;
+        doc.Insert(pl + "\r.lh 8\r");
+        for (int i = 0; i < 100; i++)
+        {
+            doc.Insert("Line " + std::to_string(i) + "\r");
+        }
+        layout.LayoutDocument(&doc);
+
+        sResult result;
+        result.pages = layout.GetNumberOfPages();
+        result.status = layout.GetParagraphDotStatus(0);
+        for (PARAGRAPH_T para = 0; para < doc.GetNumberofParagraphs(); para++)
+        {
+            const sParagraphLayout* layoutPara = layout.GetParagraphLayout(para);
+            REQUIRE(layoutPara != nullptr);
+            for (const sLineLayout& line : layoutPara->lines)
+            {
+                if (line.isPrintable && line.pagenumber == 1)
+                {
+                    result.firstPageLines++;
+                    result.firstPageBottom = std::max(result.firstPageBottom, line.pagey + line.lineheight);
+                }
+            }
+        }
+        return result;
+    };
+
+    // No .pl: text ends at 11 - 1 = 10 in
+    sResult none = run("..");
+    REQUIRE(none.firstPageLines == 54);
+    REQUIRE(CoordsEqual(none.firstPageBottom, 10 * 1440));
+    REQUIRE(none.pages == 2);
+
+    // .pl 0, and .pl 2in (2 - 1 in leaves less than .mt plus one line)
+    for (const std::string pl : {".pl 0", ".pl 2in"})
+    {
+        CAPTURE(pl);
+        sResult bad = run(pl);
+        CHECK(bad.status == DOT_ERROR);
+        CHECK(bad.firstPageLines == none.firstPageLines);
+        CHECK(CoordsEqual(bad.firstPageBottom, none.firstPageBottom));
+        CHECK(bad.pages == none.pages);
+    }
+}
+
 TEST_CASE("Layout - .CW 12 spaces fixed-pitch text at 12/120 inch and leaves proportional text alone")
 {
     ensureQApplication();
@@ -10664,10 +10725,11 @@ TEST_CASE("Layout R2-2e: Incremental clamp to zero")
     result = f.parser.ParseDotCommand(".FM -2i");
     CHECK(result == DOT_GOOD);
 
-    // Page length: decrement past zero
+    // Page length: decrement past zero leaves no room for a line; an error that changes nothing
     f.parser.ParseDotCommand(".PL 3i");
     result = f.parser.ParseDotCommand(".PL -10i");
-    CHECK(result == DOT_GOOD);
+    CHECK(result == DOT_ERROR);
+    CHECK(CoordsEqual(f.state.GetPageLength(), 3 * 1440));
 
     // Paragraph spacing after: set then decrement
     f.parser.ParseDotCommand(".PSA 0.5i");
