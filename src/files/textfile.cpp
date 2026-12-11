@@ -998,6 +998,14 @@ bool cTextFile::LoadFile(std::string filename)
     if (encoding == eTextEncoding::SYSTEM_LOCALE)
     {
         size_t analyzeSize = std::min(static_cast<size_t>(8192), buffer.size());
+
+        // Sample end moved back to the start of a UTF-8 character it cuts
+        int backOff = 0;
+        while ((analyzeSize < buffer.size()) && (backOff < 3) && ((buffer[analyzeSize] & 0xC0) == 0x80))
+        {
+            analyzeSize--;
+            backOff++;
+        }
         encoding = DetectEncodingHeuristic(buffer, analyzeSize);
     }
 

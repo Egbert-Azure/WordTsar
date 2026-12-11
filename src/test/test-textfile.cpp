@@ -610,3 +610,37 @@ TEST_CASE("cTextFile::SaveFile - writes the document text tail after the text")
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+//===========================================================================
+// B6 - encoding detection
+//===========================================================================
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// Helper: load bytes as a text file and return its plain text with LF.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string LoadedText(const std::string &bytes)
+{
+    std::filesystem::path dir = MakeTempDir();
+    std::filesystem::path path = dir / "in.txt";
+    WriteFileBytes(path, bytes);
+
+    cDocument doc;
+    doc.Clear();
+    cTextFile file;
+    file.mDocument = &doc;
+    bool loaded = file.LoadFile(path.string());
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    REQUIRE(loaded);
+    return doc.GetPlainText(0, doc.GetTextSize(), "\n");
+}
+
+TEST_CASE("cTextFile::LoadFile - a UTF-8 character across the end of the 8192-byte sample stays UTF-8")
+{
+    std::string text = std::string(8191, 'a') + "\xC3\xA9\n";
+    CHECK(LoadedText(text).substr(8191) == "\xC3\xA9\n");
+}
