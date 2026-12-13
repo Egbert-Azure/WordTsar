@@ -2,6 +2,12 @@
 
 Release history for WordTsar, in reverse chronological order.
 
+## Unreleased
+
+**Additions**
+
+- In WordTsar.app, WORDTSAR_KEYLOG=1 writes every key and input method event the editor gets to ~/Library/Logs/WordTsar/keys.log. Without the variable nothing is written.
+
 ## 0.21.0 (2026-12-11) Upstream merge
 
 ### Merged from upstream WordTsar 0.5.1893

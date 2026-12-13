@@ -25,7 +25,10 @@
 #include "src/gui/editor/editorctrl.h"
 #include "src/core/document/document.h"
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QKeyEvent>
+#include <QTemporaryDir>
 
 #include <filesystem>
 #include <string>
@@ -251,6 +254,54 @@ TEST_CASE("GUI key - Option keys type the macOS character unless WordTsar uses t
         SendKey(editor, Qt::Key_M, Qt::AltModifier, QString::fromUtf8("µ"));
         CHECK(CountOf(editor.GetDocument()->GetText(), micro) == 1);
     }
+}
+
+
+TEST_CASE("GUI key - WORDTSAR_KEYLOG writes key and input method events to keys.log")
+{
+    ensureQApplication();
+
+    struct sRestoreHome
+    {
+        QByteArray home = qgetenv("HOME");
+        ~sRestoreHome() { qputenv("HOME", home); qunsetenv("WORDTSAR_KEYLOG"); }
+    } restoreHome;
+    QTemporaryDir home;
+    QTemporaryDir quietHome;
+    REQUIRE(home.isValid());
+    REQUIRE(quietHome.isValid());
+    const QString logPath = home.path() + "/Library/Logs/WordTsar/keys.log";
+
+    qputenv("HOME", home.path().toUtf8());
+    qputenv("WORDTSAR_KEYLOG", "1");
+    {
+        cEditorCtrl editor;
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_U, Qt::AltModifier, 0, 32, 0, QString::fromUtf8("¨"));
+        QApplication::sendEvent(&editor, &press);
+
+        QInputMethodEvent commit;
+        commit.setCommitString(QString::fromUtf8("ä"), -1, 1);
+        QApplication::sendEvent(&editor, &commit);
+    }
+
+    QFile log(logPath);
+    REQUIRE(log.open(QIODevice::ReadOnly) == true);
+    const QString text = QString::fromUtf8(log.readAll());
+    CHECK(text.contains("KeyPress"));
+    CHECK(text.contains("text=[U+00A8]"));
+    CHECK(text.contains("native=32"));
+    CHECK(text.contains("commit=[U+00E4]"));
+    CHECK(text.contains("replace=-1,1"));
+
+    // Without the variable nothing is written
+    qunsetenv("WORDTSAR_KEYLOG");
+    qputenv("HOME", quietHome.path().toUtf8());
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        CommitText(editor, QString::fromUtf8("ä"));
+    }
+    CHECK(QDir(quietHome.path() + "/Library").exists() == false);
 }
 
 

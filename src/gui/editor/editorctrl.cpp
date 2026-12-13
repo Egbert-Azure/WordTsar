@@ -100,6 +100,9 @@
 #include <QDialog>
 #include <QFontInfo>
 #include <QFontDatabase>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <algorithm>  // for std::sort, std::min
 #include <cmath>      // for std::abs
 #include <ctime>      // for time(), strftime()
@@ -162,6 +165,81 @@ bool FuzzyCompare(double a, double b);  // Defined in document.cpp
 // macOS needs a halved rate because its compositing is different.
 
 constexpr double INDICATOR_SPACE_PIXELS = 60.0;  // Space for right margin line + indicators
+
+namespace
+{
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text [in] text to show
+///
+/// @return the code points of text as "U+00E4 U+0061"
+///
+/////////////////////////////////////////////////////////////////////////////
+QString CodePoints(const QString& text)
+{
+    QStringList points;
+    for (char32_t point : text.toUcs4())
+    {
+        points << QString("U+%1").arg(static_cast<uint>(point), 4, 16, QChar('0')).toUpper();
+    }
+    return points.join(' ');
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  event [in] event reaching the editor
+///
+/// @brief
+/// With WORDTSAR_KEYLOG=1, appends key events and input method events to
+/// ~/Library/Logs/WordTsar/keys.log, one line each.
+///
+/////////////////////////////////////////////////////////////////////////////
+void LogInputEvent(const QEvent* event)
+{
+    if (qEnvironmentVariable("WORDTSAR_KEYLOG") != "1")
+    {
+        return;
+    }
+
+    QString line;
+    QEvent::Type type = event->type();
+    if ((type == QEvent::KeyPress) || (type == QEvent::KeyRelease) || (type == QEvent::ShortcutOverride))
+    {
+        const QKeyEvent* key = static_cast<const QKeyEvent*>(event);
+        const char* name = (type == QEvent::KeyPress) ? "KeyPress" : ((type == QEvent::KeyRelease) ? "KeyRelease" : "ShortcutOverride");
+        line = QString("%1 key=0x%2 modifiers=0x%3 text=[%4] native=%5 repeat=%6")
+                   .arg(name)
+                   .arg(key->key(), 0, 16)
+                   .arg(static_cast<uint>(key->modifiers()), 0, 16)
+                   .arg(CodePoints(key->text()))
+                   .arg(key->nativeVirtualKey())
+                   .arg(key->isAutoRepeat() ? 1 : 0);
+    }
+    else if (type == QEvent::InputMethod)
+    {
+        const QInputMethodEvent* im = static_cast<const QInputMethodEvent*>(event);
+        line = QString("InputMethod preedit=[%1] commit=[%2] replace=%3,%4")
+                   .arg(CodePoints(im->preeditString()))
+                   .arg(CodePoints(im->commitString()))
+                   .arg(im->replacementStart())
+                   .arg(im->replacementLength());
+    }
+    else
+    {
+        return;
+    }
+
+    QString dir = QDir::homePath() + "/Library/Logs/WordTsar";
+    QDir().mkpath(dir);
+    QFile file(dir + "/keys.log");
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+    {
+        QString stamp = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss.zzz");
+        file.write((stamp + " " + line + "\n").toUtf8());
+    }
+}
+}
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -3791,6 +3869,24 @@ bool cEditorCtrl::IdleLayout(void)
     }
 
     return true;  // CONTINUE to next paragraph
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  event [in] event for the editor
+///
+/// @return true if the event was recognized
+///
+/// @brief
+/// Logs key and input method events (WORDTSAR_KEYLOG=1), then hands the
+/// event to QWidget.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorCtrl::event(QEvent* event)
+{
+    LogInputEvent(event);
+    return QWidget::event(event);
 }
 
 

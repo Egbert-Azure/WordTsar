@@ -285,6 +285,7 @@ public slots:
 
 protected:
     // --- Qt event handlers ---
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
