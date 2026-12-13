@@ -407,6 +407,21 @@ TEST_CASE("GUI input method - pending text, commits with replacement and the car
         CHECK(CountOf(editor.GetDocument()->GetText(), "äello") == 1);
     }
 
+    // Far into a long paragraph the positions advance with the cursor while typing
+    {
+        cEditorCtrl editor;
+        editor.GetDocument()->Insert(std::string(1500, 'x'));
+        const int cursor = editor.inputMethodQuery(Qt::ImCursorPosition).toInt();
+        const int absolute = editor.inputMethodQuery(Qt::ImAbsolutePosition).toInt();
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        CHECK(editor.inputMethodQuery(Qt::ImCursorPosition).toInt() == cursor + 1);
+        CHECK(editor.inputMethodQuery(Qt::ImAbsolutePosition).toInt() == absolute + 1);
+        CHECK(editor.inputMethodQuery(Qt::ImTextBeforeCursor).toString().endsWith("xa"));
+        Commit(editor, QString::fromUtf8("ä"), -1, 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "xä") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "a") == 0);
+    }
+
     // A preedit followed by a commit of ä leaves only ä; Undo removes it in one step
     {
         cEditorCtrl editor;

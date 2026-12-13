@@ -4548,8 +4548,11 @@ void cEditorCtrl::CommitInputMethodText(const QString& text, int replaceStart, i
 ///                         before + after
 ///
 /// @brief
-/// The cursor's paragraph, up to 1000 graphemes on each side of the
-/// cursor, without formatting codes, control characters and the line end.
+/// The cursor's paragraph without formatting codes, control characters
+/// and the line end: from a window start up to 2000 graphemes before the
+/// cursor, to 1000 graphemes after it. The window start is set 1000
+/// graphemes before the cursor (or at the paragraph start) and kept while
+/// the cursor stays in the paragraph and within 2000 graphemes after it.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::SurroundingText(QString& before, QString& after, std::vector<POSITION_T>& positions, std::vector<int>& offsets) const
@@ -4568,8 +4571,18 @@ void cEditorCtrl::SurroundingText(QString& before, QString& after, std::vector<P
     POSITION_T cursor = mDocument->GetPosition() ;
     POSITION_T start = 0 ;
     POSITION_T end = 0 ;
-    mDocument->GetParagraphStartandEnd(mDocument->GetParagraphFromPosition(cursor), start, end) ;
-    start = std::max(start, cursor - window) ;
+    PARAGRAPH_T paragraph = mDocument->GetParagraphFromPosition(cursor) ;
+    mDocument->GetParagraphStartandEnd(paragraph, start, end) ;
+
+    // The window start stays put while the cursor is in the same paragraph
+    // and within two windows after it, so positions advance with typing
+    if ((paragraph != mImWindowParagraph) || (mImWindowStart < start) || (mImWindowStart > cursor) ||
+        (cursor - mImWindowStart > 2 * window))
+    {
+        mImWindowStart = std::max(start, cursor - window) ;
+        mImWindowParagraph = paragraph ;
+    }
+    start = mImWindowStart ;
     end = std::min(end, cursor + window) ;
 
     for (POSITION_T pos = start; pos <= end; pos++)

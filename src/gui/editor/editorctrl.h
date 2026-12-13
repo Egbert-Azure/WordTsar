@@ -418,6 +418,8 @@ private:
     int mWheelAngleRemainder = 0;         // Wheel angle delta not yet turned into whole lines
     QString mPreedit;                     // Input method text pending at the caret, not in the document
     QString mHeldAccent;                  // Option dead key accent waiting for the next key
+    mutable POSITION_T mImWindowStart = -1;       // Start of the input method text window (SurroundingText)
+    mutable PARAGRAPH_T mImWindowParagraph = -1;  // Paragraph of mImWindowStart
 
     // Visual display colors (Qt-specific)
     QColor mBGroundColour;                // Background color
