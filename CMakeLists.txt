@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # The Qt GUI (WordTsar) is optional, so the TUI backend (ws) can be
-# built without Qt (e.g. on cross-platform CI runners that only verify the TUI).
+# built without Qt.
 option(BUILD_GUI "Build the Qt GUI (WordTsar)" ON)
 
 # Minimum macOS version. A non-empty CMAKE_OSX_DEPLOYMENT_TARGET from the
