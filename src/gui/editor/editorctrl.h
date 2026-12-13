@@ -262,6 +262,9 @@ public:
     POSITION_T PositionFromPoint(const QPoint& point);
     void mousePressEvent(QMouseEvent* event) override;
 
+    // --- Input method (preedit at the caret, commits, queries) ---
+    QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
+
     // --- Input mode management ---
     void SetInputMode(eInputMode mode);
     eInputMode GetInputMode(void) const;
@@ -307,6 +310,14 @@ private:
     // --- Key path helpers ---
     bool KeyEventToStroke(QKeyEvent* event, sKeyStroke& stroke) const;
 
+    // --- Input method helpers ---
+    // Visible text of the caret's paragraph around the caret, without
+    // formatting codes: before and after the caret, and for each grapheme
+    // its document position and UTF-16 offset
+    void SurroundingText(QString& before, QString& after, std::vector<POSITION_T>& positions, std::vector<int>& offsets) const;
+    void CommitInputMethodText(const QString& text, int replaceStart, int replaceLength);
+    void EndPendingText(void);
+
     // --- Initialization helper ---
     // Common initialization shared by both constructors
     void Init(void) ;
@@ -322,6 +333,8 @@ private:
     void SyncCaretToQt(void);
     // Caret area in widget pixels, padded by one pixel; empty if the caret is empty
     QRect CaretPixelRect(void) const;
+    // caret in widget pixels
+    QRect CaretToPixels(const QRectF& caret) const;
 
     // --- Dialog helpers ---
     // Helper method to build file filter string for dialogs
@@ -402,6 +415,7 @@ private:
     double mPageScale;                    // Dynamic page zoom scale
     COORD_T mHorizScrollOffset;           // Horizontal scroll in twips (follows the caret)
     int mWheelAngleRemainder = 0;         // Wheel angle delta not yet turned into whole lines
+    QString mPreedit;                     // Input method text pending at the caret, not in the document
 
     // Visual display colors (Qt-specific)
     QColor mBGroundColour;                // Background color

@@ -101,6 +101,7 @@
 #include <QFontInfo>
 #include <QFontDatabase>
 #include <QDateTime>
+#include <QInputMethod>
 #include <QDir>
 #include <QFile>
 #include <algorithm>  // for std::sort, std::min
@@ -1461,6 +1462,23 @@ QRect cEditorCtrl::CaretPixelRect(void) const
         return QRect();
     }
 
+    return CaretToPixels(mCaretPosQt).adjusted(-1, -1, 1, 1);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  caret [in] caret rectangle in twips
+///
+/// @return QRect - the caret in widget pixels
+///
+/// @brief
+/// Maps the caret through the same scale and translation the caret
+/// painter uses.
+///
+/////////////////////////////////////////////////////////////////////////////
+QRect cEditorCtrl::CaretToPixels(const QRectF& caret) const
+{
     QTransform toPixels;
     toPixels.scale(mPageScale, mPageScale);
     if (mDisplaySettings.mode == DISPLAY_PAGE)
@@ -1468,7 +1486,7 @@ QRect cEditorCtrl::CaretPixelRect(void) const
         toPixels.translate(mDisplaySettings.pageBorder, mDisplaySettings.pageBorder);
     }
     toPixels.translate(-mHorizScrollOffset, 0);
-    return toPixels.mapRect(mCaretPosQt).toAlignedRect().adjusted(-1, -1, 1, 1);
+    return toPixels.mapRect(caret).toAlignedRect();
 }
 
 
@@ -2020,6 +2038,23 @@ void cEditorCtrl::paintEvent(QPaintEvent* event)
 
     // Restore painter state (end of TWIPS drawing)
     painter.restore();
+
+    // Input method text pending at the caret, underlined
+    if (!mPreedit.isEmpty() && mCaretPosQt.width() > 0 && mCaretPosQt.height() > 0)
+    {
+        QRect caret = CaretToPixels(mCaretPosQt);
+        QFont font = this->font();
+        font.setPixelSize(std::max(1, caret.height() * 3 / 4));
+        font.setUnderline(true);
+        QFontMetrics metrics(font);
+        QRect box(caret.left(), caret.top(), metrics.horizontalAdvance(mPreedit) + 1, caret.height());
+        painter.save();
+        painter.fillRect(box, mBGroundColour);
+        painter.setFont(font);
+        painter.setPen(mTextColour);
+        painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, mPreedit);
+        painter.restore();
+    }
 
     // Draw caret if positioned (uses mPageScale to match document content)
     if (mCaretPosQt.width() > 0 && mCaretPosQt.height() > 0)
@@ -3913,6 +3948,13 @@ void cEditorCtrl::keyPressEvent(QKeyEvent* event)
     try
     {
 
+    // No key runs a command or types while input method text is pending
+    if (!mPreedit.isEmpty())
+    {
+        event->accept();
+        return;
+    }
+
     bool handled = false;
     sKeyStroke stroke;
 
@@ -4259,16 +4301,13 @@ void cEditorCtrl::FinishCommand(bool postUpdate)
 /// @return nothing
 ///
 /// @brief
-/// Handle Input Method Editor (IME) events for CJK text input.
-/// Per Qt documentation: preeditString() should NOT affect undo/redo stack,
-/// only commitString() should. This ensures proper undo granularity for
-/// Japanese, Chinese, Korean, and other IME-based input.
-///
-/// When text is committed (IME finishes conversion), we close any open
-/// typing group so each IME commit becomes a separate undo step.
+/// Input method events: dead keys, press and hold, Unicode Hex Input and
+/// CJK input methods. The preedit string is shown at the caret and is not
+/// in the document or the undo history. The commit string replaces the
+/// event's replacement range, relative to the cursor, as one undo step.
+/// Nothing is typed while a ^K, ^Q, ^O or ^P prefix is pending.
 ///
 /// @see https://doc.qt.io/qt-6/qinputmethodevent.html
-/// @see https://firefox-source-docs.mozilla.org/editor/IMEHandlingGuide.html
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
@@ -4282,39 +4321,22 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
 
     try
     {
-        QString commitString = event->commitString();
+        bool pending = (mInput != nullptr) && mInput->CheckControlMode() ;
+        bool commit = !event->commitString().isEmpty() || (event->replacementLength() > 0) ;
 
-        if (!commitString.isEmpty() && (mInput != nullptr) && mInput->CheckControlMode())
+        mPreedit = pending ? QString() : event->preeditString() ;
+
+        if (commit && !pending)
         {
-            // Nothing is typed while a prefix is pending
-            event->accept();
-        }
-        else if (!commitString.isEmpty())
-        {
-            // IME is committing text - close any open typing group
-            // so this commit becomes a separate undo step
-            CloseTypingGroup();
-
-            // Insert the committed text
-            InsertText(commitString.toStdString());
-
-            // Accept the event
-            event->accept();
-
-            // Incremental layout + caret + scroll + paint (shared with keyPressEvent)
-            PerformPostCommandUpdate() ;
-            mDoDrawCaret = false ;  // Force full repaint (not caret-only blink shortcut)
-
-            // Restart background layout
-            QTimer::singleShot(1, this, SLOT(OnIdle()));
+            CommitInputMethodText(event->commitString(), event->replacementStart(), event->replacementLength()) ;
         }
         else
         {
-            // Preedit only (composition in progress)
-            // Per Qt docs: preedit should NOT affect undo/redo stack
-            // Let base class handle display of composition underline
-            QWidget::inputMethodEvent(event);
+            mDoDrawCaret = false ;
+            update() ;
         }
+
+        event->accept();
     }
     catch (const std::bad_alloc&)
     {
@@ -4322,6 +4344,211 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
         EmergencySaveFile(const_cast<char*>("Out of memory in inputMethodEvent"));
         ShowError("Fatal Error", mRecoveryKeep ? "Out of memory. Your document will be offered for recovery the next time WordTsar starts." : "Out of memory.");
         Quit();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text          [in] committed text
+/// @param  replaceStart  [in] start of the text it replaces, in UTF-16 units
+///                            relative to the cursor
+/// @param  replaceLength [in] length of the text it replaces, in UTF-16 units
+///
+/// @brief
+/// Deletes the visible characters in the replacement range, keeping
+/// formatting codes, and inserts text where the range starts. The whole
+/// commit is one undo step.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::CommitInputMethodText(const QString& text, int replaceStart, int replaceLength)
+{
+    BeginCommand() ;
+    CloseTypingGroup() ;
+    mDocument->BeginUndoGroup() ;
+    mTypingGroupActive = true ;
+
+    if ((replaceStart != 0) || (replaceLength > 0))
+    {
+        QString before ;
+        QString after ;
+        std::vector<POSITION_T> positions ;
+        std::vector<int> offsets ;
+        SurroundingText(before, after, positions, offsets) ;
+
+        POSITION_T cursor = mDocument->GetPosition() ;
+        int from = static_cast<int>(before.size()) + replaceStart ;
+        int to = from + std::max(0, replaceLength) ;
+
+        std::vector<POSITION_T> doomed ;
+        POSITION_T insertAt = cursor ;
+        bool insertSet = (replaceStart == 0) ;
+        for (size_t loop = 0; loop < positions.size(); loop++)
+        {
+            if ((offsets[loop] >= from) && (insertSet == false))
+            {
+                insertAt = positions[loop] ;
+                insertSet = true ;
+            }
+            if ((offsets[loop] >= from) && (offsets[loop] < to))
+            {
+                doomed.push_back(positions[loop]) ;
+            }
+        }
+
+        for (auto doomedPos = doomed.rbegin(); doomedPos != doomed.rend(); ++doomedPos)
+        {
+            mDocument->Delete(*doomedPos, 1) ;
+            if (*doomedPos < insertAt)
+            {
+                insertAt-- ;
+            }
+        }
+        mDocument->SetPosition(insertAt) ;
+        mCaretDocumentPosition = insertAt ;
+    }
+
+    InsertText(text.toStdString()) ;
+    CloseTypingGroup() ;
+
+    FinishCommand() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  before    [out] visible text before the cursor
+/// @param  after     [out] visible text after the cursor
+/// @param  positions [out] document position of each visible grapheme
+/// @param  offsets   [out] UTF-16 offset of each visible grapheme in
+///                         before + after
+///
+/// @brief
+/// The cursor's paragraph, up to 1000 graphemes on each side of the
+/// cursor, without formatting codes, control characters and the line end.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::SurroundingText(QString& before, QString& after, std::vector<POSITION_T>& positions, std::vector<int>& offsets) const
+{
+    before.clear() ;
+    after.clear() ;
+    positions.clear() ;
+    offsets.clear() ;
+
+    if (mDocument == nullptr)
+    {
+        return ;
+    }
+
+    const POSITION_T window = 1000 ;
+    POSITION_T cursor = mDocument->GetPosition() ;
+    POSITION_T start = 0 ;
+    POSITION_T end = 0 ;
+    mDocument->GetParagraphStartandEnd(mDocument->GetParagraphFromPosition(cursor), start, end) ;
+    start = std::max(start, cursor - window) ;
+    end = std::min(end, cursor + window) ;
+
+    for (POSITION_T pos = start; pos <= end; pos++)
+    {
+        std::string ch = mDocument->GetCharNoAdvance(pos) ;
+        if (ch.empty() || (static_cast<unsigned char>(ch[0]) < 0x20) || (static_cast<unsigned char>(ch[0]) == MARKER_CHAR))
+        {
+            continue ;
+        }
+        QString& side = (pos < cursor) ? before : after ;
+        positions.push_back(pos) ;
+        offsets.push_back(static_cast<int>((pos < cursor) ? before.size() : before.size() + after.size())) ;
+        side += QString::fromStdString(ch) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  query [in] the property asked for
+///
+/// @return the property
+///
+/// @brief
+/// Positions are UTF-16 offsets in the text of SurroundingText(), whose
+/// start counts as 0, so ImAbsolutePosition equals ImCursorPosition. The
+/// anchor is the cursor: a block is not a selection that typing replaces.
+/// The cursor rectangle is the caret's.
+///
+/////////////////////////////////////////////////////////////////////////////
+QVariant cEditorCtrl::inputMethodQuery(Qt::InputMethodQuery query) const
+{
+    if (!mDocument || !mLayout)
+    {
+        return QWidget::inputMethodQuery(query) ;
+    }
+
+    switch (query)
+    {
+        case Qt::ImEnabled:
+            return true ;
+
+        case Qt::ImHints:
+            return static_cast<int>(inputMethodHints() | Qt::ImhMultiLine) ;
+
+        case Qt::ImCursorRectangle:
+        {
+            QRectF caret(mCaretX, mCaretY, mCaretWidth, mCaretHeight) ;
+            if (caret.isEmpty())
+            {
+                return QWidget::inputMethodQuery(query) ;
+            }
+            return CaretToPixels(caret) ;
+        }
+
+        case Qt::ImCursorPosition:
+        case Qt::ImAbsolutePosition:
+        case Qt::ImAnchorPosition:
+        case Qt::ImSurroundingText:
+        case Qt::ImTextBeforeCursor:
+        case Qt::ImTextAfterCursor:
+        {
+            QString before ;
+            QString after ;
+            std::vector<POSITION_T> positions ;
+            std::vector<int> offsets ;
+            SurroundingText(before, after, positions, offsets) ;
+            if (query == Qt::ImSurroundingText)
+            {
+                return before + after ;
+            }
+            if (query == Qt::ImTextBeforeCursor)
+            {
+                return before ;
+            }
+            if (query == Qt::ImTextAfterCursor)
+            {
+                return after ;
+            }
+            return static_cast<int>(before.size()) ;
+        }
+
+        default:
+            return QWidget::inputMethodQuery(query) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Ends pending input method text: the input method commits it, and what
+/// it leaves is dropped.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::EndPendingText(void)
+{
+    if (!mPreedit.isEmpty())
+    {
+        QGuiApplication::inputMethod()->commit() ;
+        mPreedit.clear() ;
+        mDoDrawCaret = false ;
+        update() ;
     }
 }
 
@@ -4405,6 +4632,7 @@ eHelpDisplay cEditorCtrl::GetFocusedHelp(void)
 void cEditorCtrl::focusOutEvent(QFocusEvent* event)
 {
     mHasFocusDim = false;
+    mPreedit.clear();
     update();
     QWidget::focusOutEvent(event);
 }
@@ -8274,6 +8502,8 @@ POSITION_T cEditorCtrl::PositionFromPoint(const QPoint& point)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::mousePressEvent(QMouseEvent* event)
 {
+    EndPendingText();
+
     // Clear search highlighting on mouse click
     mSearchBlockSet = false;
     mStartSearchBlock = 0;

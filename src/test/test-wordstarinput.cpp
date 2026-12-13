@@ -28,6 +28,9 @@
 #include <QDir>
 #include <QFile>
 #include <QKeyEvent>
+#include <QMouseEvent>
+#include <QFocusEvent>
+#include <QTransform>
 #include <QTemporaryDir>
 
 #include <filesystem>
@@ -302,6 +305,174 @@ TEST_CASE("GUI key - WORDTSAR_KEYLOG writes key and input method events to keys.
         CommitText(editor, QString::fromUtf8("ä"));
     }
     CHECK(QDir(quietHome.path() + "/Library").exists() == false);
+}
+
+
+namespace {
+void Preedit(QWidget& widget, const QString& text)
+{
+    QList<QInputMethodEvent::Attribute> attributes;
+    attributes << QInputMethodEvent::Attribute(QInputMethodEvent::Cursor, text.size(), 1);
+    QInputMethodEvent event(text, attributes);
+    QApplication::sendEvent(&widget, &event);
+}
+
+void Commit(QWidget& widget, const QString& text, int start = 0, int length = 0)
+{
+    QInputMethodEvent event;
+    event.setCommitString(text, start, length);
+    QApplication::sendEvent(&widget, &event);
+}
+}
+
+
+TEST_CASE("GUI input method - pending text, commits with replacement and the caret rectangle")
+{
+    ensureQApplication();
+
+    const std::string diaeresis = "\xC2\xA8";
+
+    // Option+U, then a letter: the accent is pending text, the commit is the letter
+    const char* letters[] = { "ä", "ö", "ü", "Ä", "Ö", "Ü" };
+    for (const char* letter : letters)
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        Preedit(editor, QString::fromUtf8("¨"));
+        CHECK(editor.GetDocument()->GetText() == before);
+        CHECK(editor.inputMethodQuery(Qt::ImEnabled).toBool() == true);
+        Commit(editor, QString::fromUtf8(letter));
+        CHECK(CountOf(editor.GetDocument()->GetText(), letter) == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+    }
+
+    // Option+U, space gives the accent; Option+U, x gives the accent and x
+    {
+        cEditorCtrl editor;
+        Preedit(editor, QString::fromUtf8("¨"));
+        Commit(editor, QString::fromUtf8("¨"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 1);
+    }
+    {
+        cEditorCtrl editor;
+        Preedit(editor, QString::fromUtf8("¨"));
+        Commit(editor, QString::fromUtf8("¨"));
+        Commit(editor, "x");
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis + "x") == 1);
+    }
+
+    // Option+E, e gives é
+    {
+        cEditorCtrl editor;
+        Preedit(editor, QString::fromUtf8("´"));
+        Commit(editor, QString::fromUtf8("é"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), "é") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "\xC2\xB4") == 0);
+    }
+
+    // Press and hold on a: the commit replaces the a before the cursor, the
+    // formatting code after it stays, and Undo removes the ä in one step
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_X, Qt::NoModifier, "x");
+        SendKey(editor, Qt::Key_Space, Qt::NoModifier, " ");
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        editor.GetDocument()->BeginBold();
+        const size_t markers = CountOf(editor.GetDocument()->GetText(), std::string(1, static_cast<char>(MARKER_CHAR)));
+        CHECK(editor.inputMethodQuery(Qt::ImCursorPosition).toInt() == 3);
+        CHECK(editor.inputMethodQuery(Qt::ImAbsolutePosition).toInt() == 3);
+        CHECK(editor.inputMethodQuery(Qt::ImAnchorPosition).toInt() == 3);
+        CHECK(editor.inputMethodQuery(Qt::ImTextBeforeCursor).toString() == "x a");
+        CHECK(editor.inputMethodQuery(Qt::ImSurroundingText).toString() == "x a");
+
+        Commit(editor, QString::fromUtf8("ä"), -1, 1);
+        const std::string after = editor.GetDocument()->GetText();
+        CHECK(CountOf(after, "ä") == 1);
+        CHECK(CountOf(after, "a") == 0);
+        CHECK(CountOf(after, std::string(1, static_cast<char>(MARKER_CHAR))) == markers);
+
+        editor.Undo();
+        CHECK(CountOf(editor.GetDocument()->GetText(), "ä") == 0);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "a") == 1);
+    }
+
+    // A preedit followed by a commit of ä leaves only ä; Undo removes it in one step
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_X, Qt::NoModifier, "x");
+        SendKey(editor, Qt::Key_Space, Qt::NoModifier, " ");
+        const std::string before = editor.GetDocument()->GetText();
+        Preedit(editor, QString::fromUtf8("¨"));
+        Commit(editor, QString::fromUtf8("ä"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), "ä") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+        SendKey(editor, Qt::Key_B, Qt::NoModifier, "b");
+        editor.Undo();
+        editor.Undo();
+        CHECK(editor.GetDocument()->GetText() == before);
+    }
+
+    // Unicode Hex Input: digits are pending text, no key runs a command or is
+    // typed while they are, and the commit is the character
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        Preedit(editor, "0");
+        SendKey(editor, Qt::Key_K, Qt::AltModifier, QString::fromUtf8("˚"));
+        CHECK(editor.mInput->CheckControlMode() == false);
+        Preedit(editor, "00");
+        SendKey(editor, Qt::Key_E, Qt::AltModifier, QString());
+        SendKey(editor, Qt::Key_S, Qt::AltModifier, QString::fromUtf8("ß"));
+        SendKey(editor, Qt::Key_B, Qt::NoModifier, "b");
+        Preedit(editor, "00E4");
+        CHECK(editor.GetDocument()->GetText() == before);
+        CHECK(editor.mInput->CheckControlMode() == false);
+        Commit(editor, QString::fromUtf8("ä"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), "ä") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "b") == 0);
+    }
+
+    // An empty input method event, a mouse click or focus out ends the
+    // pending text; keys type again
+    {
+        cEditorCtrl editor;
+        Preedit(editor, QString::fromUtf8("¨"));
+        QInputMethodEvent cancel;
+        QApplication::sendEvent(&editor, &cancel);
+        SendKey(editor, Qt::Key_B, Qt::NoModifier, "b");
+        CHECK(CountOf(editor.GetDocument()->GetText(), "b") == 1);
+
+        Preedit(editor, QString::fromUtf8("¨"));
+        QMouseEvent click(QEvent::MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&editor, &click);
+        SendKey(editor, Qt::Key_C, Qt::NoModifier, "c");
+        CHECK(CountOf(editor.GetDocument()->GetText(), "c") == 1);
+
+        Preedit(editor, QString::fromUtf8("¨"));
+        QFocusEvent focusOut(QEvent::FocusOut, Qt::OtherFocusReason);
+        QApplication::sendEvent(&editor, &focusOut);
+        SendKey(editor, Qt::Key_D, Qt::NoModifier, "d");
+        CHECK(CountOf(editor.GetDocument()->GetText(), "d") == 1);
+    }
+
+    // The cursor rectangle is the caret's, so the accent menu opens at the caret
+    {
+        cEditorCtrl editor;
+        editor.resize(800, 600);
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        SendKey(editor, Qt::Key_B, Qt::NoModifier, "b");
+
+        QTransform toPixels;
+        toPixels.scale(editor.GetPageScale(), editor.GetPageScale());
+        if (editor.GetDisplayMode() == DISPLAY_PAGE)
+        {
+            toPixels.translate(editor.GetDisplaySettings().pageBorder, editor.GetDisplaySettings().pageBorder);
+        }
+        toPixels.translate(-editor.GetHorizontalScroll(), 0);
+        QRectF caret(editor.GetCaretX(), editor.GetCaretY(), editor.GetCaretWidth(), editor.GetCaretHeight());
+        REQUIRE(caret.isEmpty() == false);
+        CHECK(editor.inputMethodQuery(Qt::ImCursorRectangle).toRect() == toPixels.mapRect(caret).toAlignedRect());
+    }
 }
 
 

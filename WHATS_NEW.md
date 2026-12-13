@@ -8,6 +8,10 @@ Release history for WordTsar, in reverse chronological order.
 
 - In WordTsar.app, WORDTSAR_KEYLOG=1 writes every key and input method event the editor gets to ~/Library/Logs/WordTsar/keys.log. Without the variable nothing is written.
 
+**Fixes**
+
+- Fixed: in WordTsar.app, input method text did not work. Press and hold on a, then picking ä, gave aä, and the accent menu opened at the middle of the window's top edge. Pending text such as the ¨ after Option+U, or the digits of Unicode Hex Input, now shows underlined at the caret and is not in the document; the accent menu opens at the caret; a picked accent replaces the letter; and each input method commit is one undo step. While text is pending, no key runs a command or is typed.
+
 ## 0.21.0 (2026-12-11) Upstream merge
 
 ### Merged from upstream WordTsar 0.5.1893
