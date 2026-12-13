@@ -317,6 +317,7 @@ private:
     void SurroundingText(QString& before, QString& after, std::vector<POSITION_T>& positions, std::vector<int>& offsets) const;
     void CommitInputMethodText(const QString& text, int replaceStart, int replaceLength);
     void EndPendingText(void);
+    bool HandleDeadAccent(QKeyEvent* event);
 
     // --- Initialization helper ---
     // Common initialization shared by both constructors
@@ -416,6 +417,7 @@ private:
     COORD_T mHorizScrollOffset;           // Horizontal scroll in twips (follows the caret)
     int mWheelAngleRemainder = 0;         // Wheel angle delta not yet turned into whole lines
     QString mPreedit;                     // Input method text pending at the caret, not in the document
+    QString mHeldAccent;                  // Option dead key accent waiting for the next key
 
     // Visual display colors (Qt-specific)
     QColor mBGroundColour;                // Background color

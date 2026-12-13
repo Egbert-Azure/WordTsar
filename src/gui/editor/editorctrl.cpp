@@ -189,6 +189,36 @@ QString CodePoints(const QString& text)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  accent [in] spacing accent
+/// @param  bases  [out] letters the macOS US layout combines with it
+///
+/// @return the combining mark of an Option dead key accent (¨ ´ ` ˆ ˜),
+///         or a null QChar
+///
+/////////////////////////////////////////////////////////////////////////////
+QChar CombiningMark(QChar accent, QString* bases = nullptr)
+{
+    QChar mark ;
+    QString letters ;
+    switch (accent.unicode())
+    {
+        case 0x00A8: mark = QChar(0x0308) ; letters = "aeiouyAEIOUY" ; break ;   // ¨
+        case 0x00B4: mark = QChar(0x0301) ; letters = "aeiouAEIOU" ;   break ;   // ´
+        case 0x0060: mark = QChar(0x0300) ; letters = "aeiouAEIOU" ;   break ;   // `
+        case 0x02C6: mark = QChar(0x0302) ; letters = "aeiouAEIOU" ;   break ;   // ˆ
+        case 0x02DC: mark = QChar(0x0303) ; letters = "anoANO" ;       break ;   // ˜
+        default:     break ;
+    }
+    if (bases != nullptr)
+    {
+        *bases = letters ;
+    }
+    return mark ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  event [in] event reaching the editor
 ///
 /// @brief
@@ -2039,20 +2069,21 @@ void cEditorCtrl::paintEvent(QPaintEvent* event)
     // Restore painter state (end of TWIPS drawing)
     painter.restore();
 
-    // Input method text pending at the caret, underlined
-    if (!mPreedit.isEmpty() && mCaretPosQt.width() > 0 && mCaretPosQt.height() > 0)
+    // Input method text or a held dead key accent pending at the caret, underlined
+    QString pendingText = mPreedit.isEmpty() ? mHeldAccent : mPreedit;
+    if (!pendingText.isEmpty() && mCaretPosQt.width() > 0 && mCaretPosQt.height() > 0)
     {
         QRect caret = CaretToPixels(mCaretPosQt);
         QFont font = this->font();
         font.setPixelSize(std::max(1, caret.height() * 3 / 4));
         font.setUnderline(true);
         QFontMetrics metrics(font);
-        QRect box(caret.left(), caret.top(), metrics.horizontalAdvance(mPreedit) + 1, caret.height());
+        QRect box(caret.left(), caret.top(), metrics.horizontalAdvance(pendingText) + 1, caret.height());
         painter.save();
         painter.fillRect(box, mBGroundColour);
         painter.setFont(font);
         painter.setPen(mTextColour);
-        painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, mPreedit);
+        painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, pendingText);
         painter.restore();
     }
 
@@ -3955,6 +3986,12 @@ void cEditorCtrl::keyPressEvent(QKeyEvent* event)
         return;
     }
 
+    if (HandleDeadAccent(event))
+    {
+        event->accept();
+        return;
+    }
+
     bool handled = false;
     sKeyStroke stroke;
 
@@ -4050,6 +4087,85 @@ void cEditorCtrl::keyPressEvent(QKeyEvent* event)
         ShowError("Fatal Error", mRecoveryKeep ? "Out of memory. Your document will be offered for recovery the next time WordTsar starts." : "Out of memory.");
         Quit();
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  event [in] key event
+///
+/// @return true if the key was used here
+///
+/// @brief
+/// Option dead keys that arrive as key events with their spacing accent
+/// (Option+U ¨, E ´, ` `, I ˆ, N ˜, without Shift) are held, not typed.
+/// The next typed key combines with the held accent (NFC) if the macOS US
+/// layout combines them; space types the accent; a key that does not
+/// combine types the accent, then itself.
+/// A command key drops the accent and runs. Modifier keys keep it.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorCtrl::HandleDeadAccent(QKeyEvent* event)
+{
+    int key = event->key();
+    if ((key == Qt::Key_Shift) || (key == Qt::Key_Alt) || (key == Qt::Key_Control) || (key == Qt::Key_Meta) ||
+        (key == Qt::Key_CapsLock) || (key == Qt::Key_AltGr))
+    {
+        return false;
+    }
+
+    Qt::KeyboardModifiers modifiers = event->modifiers();
+    bool shift = (modifiers & Qt::ShiftModifier) != 0 ;
+    bool ctrl = (modifiers & Qt::ControlModifier) != 0 ;
+    bool alt = (modifiers & Qt::AltModifier) != 0 ;
+    bool meta = (modifiers & Qt::MetaModifier) != 0 ;
+    QString text = event->text();
+
+    if (mHeldAccent.isEmpty())
+    {
+        bool pending = (mInput != nullptr) && mInput->CheckControlMode() ;
+        if (alt && !shift && !ctrl && !meta && !pending && (text.size() == 1) && !CombiningMark(text.at(0)).isNull())
+        {
+            mHeldAccent = text;
+            mDoDrawCaret = false;
+            update();
+            return true;
+        }
+        return false;
+    }
+
+    QString accent = mHeldAccent;
+    mHeldAccent.clear();
+    mDoDrawCaret = false;
+    update();
+
+    sKeyStroke stroke;
+    if ((KeyEventToStroke(event, stroke) == false) || (stroke.kind != KEYSTROKE_TEXT) || stroke.ctrl || stroke.alt || stroke.utf8.empty())
+    {
+        return false;
+    }
+
+    QString bases;
+    QChar mark = CombiningMark(accent.at(0), &bases);
+    if (text == " ")
+    {
+        FeedKey(TextKeyStroke(accent.toStdString(), false, false, false));
+        return true;
+    }
+    if (text.startsWith(accent) || text.normalized(QString::NormalizationForm_D).contains(mark))
+    {
+        return false;
+    }
+
+    if ((text.size() == 1) && bases.contains(text.at(0)))
+    {
+        QString combined = (text + mark).normalized(QString::NormalizationForm_C);
+        FeedKey(TextKeyStroke(combined.toStdString(), shift, false, false));
+        return true;
+    }
+
+    FeedKey(TextKeyStroke(accent.toStdString(), false, false, false));
+    return false;
 }
 
 
@@ -4325,6 +4441,7 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
         bool commit = !event->commitString().isEmpty() || (event->replacementLength() > 0) ;
 
         mPreedit = pending ? QString() : event->preeditString() ;
+        mHeldAccent.clear() ;
 
         if (commit && !pending)
         {
@@ -4543,6 +4660,12 @@ QVariant cEditorCtrl::inputMethodQuery(Qt::InputMethodQuery query) const
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::EndPendingText(void)
 {
+    if (!mHeldAccent.isEmpty())
+    {
+        mHeldAccent.clear() ;
+        mDoDrawCaret = false ;
+        update() ;
+    }
     if (!mPreedit.isEmpty())
     {
         QGuiApplication::inputMethod()->commit() ;
@@ -4633,6 +4756,7 @@ void cEditorCtrl::focusOutEvent(QFocusEvent* event)
 {
     mHasFocusDim = false;
     mPreedit.clear();
+    mHeldAccent.clear();
     update();
     QWidget::focusOutEvent(event);
 }

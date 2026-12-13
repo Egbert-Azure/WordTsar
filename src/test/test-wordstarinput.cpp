@@ -476,6 +476,121 @@ TEST_CASE("GUI input method - pending text, commits with replacement and the car
 }
 
 
+TEST_CASE("GUI key - an Option dead key that arrives as a key event combines with the next letter")
+{
+    ensureQApplication();
+
+    const std::string diaeresis = "\xC2\xA8";
+    const QString optionU = QString::fromUtf8("¨");
+
+    struct sCase
+    {
+        int key;
+        Qt::KeyboardModifiers modifiers;
+        const char* text;
+        const char* result;
+    };
+    const sCase cases[] = {
+        { Qt::Key_A, Qt::NoModifier, "a", "ä" },
+        { Qt::Key_O, Qt::NoModifier, "o", "ö" },
+        { Qt::Key_U, Qt::NoModifier, "u", "ü" },
+        { Qt::Key_A, Qt::ShiftModifier, "A", "Ä" },
+        { Qt::Key_O, Qt::ShiftModifier, "O", "Ö" },
+        { Qt::Key_U, Qt::ShiftModifier, "U", "Ü" },
+    };
+    for (const sCase& test : cases)
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        CHECK(editor.GetDocument()->GetText() == before);
+
+        // Shift pressed on its own before Shift+letter keeps the accent
+        if (test.modifiers == Qt::ShiftModifier)
+        {
+            SendKey(editor, Qt::Key_Shift, Qt::ShiftModifier, QString());
+        }
+        SendKey(editor, test.key, test.modifiers, test.text);
+        CHECK(CountOf(editor.GetDocument()->GetText(), test.result) == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+    }
+
+    // The letter already composed by macOS is typed once
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, QString::fromUtf8("ä"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), "ä") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+    }
+
+    // Space gives the accent; a letter that does not combine gives the accent and the letter
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        SendKey(editor, Qt::Key_Space, Qt::NoModifier, " ");
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), " ") == 0);
+    }
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        SendKey(editor, Qt::Key_X, Qt::NoModifier, "x");
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis + "x") == 1);
+    }
+
+    // Option+E, e gives é; Option+S gives ß
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_E, Qt::AltModifier, QString::fromUtf8("´"));
+        SendKey(editor, Qt::Key_E, Qt::NoModifier, "e");
+        CHECK(CountOf(editor.GetDocument()->GetText(), "é") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "\xC2\xB4") == 0);
+    }
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_S, Qt::AltModifier, QString::fromUtf8("ß"));
+        CHECK(CountOf(editor.GetDocument()->GetText(), "ß") == 1);
+    }
+
+    // Option+Shift+U types the accent at once
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier | Qt::ShiftModifier, optionU);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 1);
+    }
+
+    // A WordStar command key cancels the accent and runs
+    {
+        cEditorCtrl editor;
+        const std::string before = editor.GetDocument()->GetText();
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        SendKey(editor, Qt::Key_K, Qt::ControlModifier, QString());
+        CHECK(editor.mInput->CheckControlMode() == true);
+        CHECK(editor.GetDocument()->GetText() == before);
+    }
+
+    // Nothing is typed while a prefix is pending
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_K, Qt::ControlModifier, QString());
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+    }
+
+    // Focus out drops a held accent
+    {
+        cEditorCtrl editor;
+        SendKey(editor, Qt::Key_U, Qt::AltModifier, optionU);
+        QFocusEvent focusOut(QEvent::FocusOut, Qt::OtherFocusReason);
+        QApplication::sendEvent(&editor, &focusOut);
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        CHECK(CountOf(editor.GetDocument()->GetText(), "a") == 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), diaeresis) == 0);
+    }
+}
+
+
 namespace {
 class cKeyCountEditor : public cEditorCtrl
 {

@@ -11,6 +11,7 @@ Release history for WordTsar, in reverse chronological order.
 **Fixes**
 
 - Fixed: in WordTsar.app, input method text did not work. Press and hold on a, then picking ä, gave aä, and the accent menu opened at the middle of the window's top edge. Pending text such as the ¨ after Option+U, or the digits of Unicode Hex Input, now shows underlined at the caret and is not in the document; the accent menu opens at the caret; a picked accent replaces the letter; and each input method commit is one undo step. While text is pending, no key runs a command or is typed.
+- Fixed: in WordTsar.app, an Option dead key that reaches the editor as a key with its accent (Option+U ¨, Option+E ´, Option+` `, Option+I ˆ, Option+N ˜) typed the bare accent. It is now held and combined with the next letter as macOS does: Option+U then a gives ä, Shift+A gives Ä, Option+E then e gives é. Space gives the accent itself, a letter that does not combine gives the accent and the letter, and a command key drops the accent. Option+Shift+U still types ¨.
 
 ## 0.21.0 (2026-12-11) Upstream merge
 
