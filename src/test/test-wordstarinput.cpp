@@ -396,6 +396,17 @@ TEST_CASE("GUI input method - pending text, commits with replacement and the car
         CHECK(CountOf(editor.GetDocument()->GetText(), "a") == 1);
     }
 
+    // Press and hold in overwrite mode: the a overwrites h, ä replaces only the a
+    {
+        cEditorCtrl editor;
+        editor.GetDocument()->Insert("hello");
+        editor.GetDocument()->SetPosition(0);
+        editor.mInsertMode = false;
+        SendKey(editor, Qt::Key_A, Qt::NoModifier, "a");
+        Commit(editor, QString::fromUtf8("ä"), -1, 1);
+        CHECK(CountOf(editor.GetDocument()->GetText(), "äello") == 1);
+    }
+
     // A preedit followed by a commit of ä leaves only ä; Undo removes it in one step
     {
         cEditorCtrl editor;

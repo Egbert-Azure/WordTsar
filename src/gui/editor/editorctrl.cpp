@@ -4474,7 +4474,8 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
 ///
 /// @brief
 /// Deletes the visible characters in the replacement range, keeping
-/// formatting codes, and inserts text where the range starts. The whole
+/// formatting codes, and inserts text where the range starts, without
+/// overwriting. A commit without a range follows overwrite mode. The whole
 /// commit is one undo step.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -4485,7 +4486,9 @@ void cEditorCtrl::CommitInputMethodText(const QString& text, int replaceStart, i
     mDocument->BeginUndoGroup() ;
     mTypingGroupActive = true ;
 
-    if ((replaceStart != 0) || (replaceLength > 0))
+    bool replacing = (replaceStart != 0) || (replaceLength > 0) ;
+    bool insertMode = mInsertMode ;
+    if (replacing)
     {
         QString before ;
         QString after ;
@@ -4523,9 +4526,13 @@ void cEditorCtrl::CommitInputMethodText(const QString& text, int replaceStart, i
         }
         mDocument->SetPosition(insertAt) ;
         mCaretDocumentPosition = insertAt ;
+
+        // The replaced text is gone; overwrite mode must not delete more
+        mInsertMode = true ;
     }
 
     InsertText(text.toStdString()) ;
+    mInsertMode = insertMode ;
     CloseTypingGroup() ;
 
     FinishCommand() ;
