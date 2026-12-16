@@ -2,7 +2,7 @@
 
 Release history for WordTsar, in reverse chronological order.
 
-## Unreleased
+## 0.21.1 (2026-12-16) Umlauts and input methods
 
 **Additions**
 
