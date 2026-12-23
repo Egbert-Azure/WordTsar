@@ -19870,3 +19870,56 @@ TEST_CASE("Find backwards takes the match right before the cursor and none at it
     editor.FindAgain();
     CHECK(editor.mSearchBlockSet == false);
 }
+
+
+namespace
+{
+
+class cOpenNameEditor : public cEditorCtrl
+{
+public:
+    std::string PromptForLoadFile(void) override
+    {
+        return mOpenName;
+    }
+
+    std::string mOpenName;
+};
+
+}
+
+
+TEST_CASE("Opening a file puts the cursor where it was when the file was saved")
+{
+    ensureQApplication();
+    auto dir = std::filesystem::temp_directory_path() / "wordtsar_open_cursor";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+
+    cOpenNameEditor editor;
+    cDocument* doc = editor.GetDocument();
+    editor.mOpenName = (dir / "saved.ws").string();
+    doc->Insert("one two three four\r");
+    doc->SetPosition(8);
+    REQUIRE(editor.SaveFile(editor.mOpenName));
+
+    doc->Clear();
+    doc->Insert("another\r");
+    doc->SetPosition(3);
+    editor.MarkDocumentSaved();
+
+    SUBCASE("File > Open")
+    {
+        CHECK(editor.Open() == true);
+    }
+
+    SUBCASE("Ctrl+O in Modern mode")
+    {
+        editor.SetInputMode(INPUT_MODERN);
+        CHECK(editor.mInput->HandleKey(CTRL_O, false) == true);
+    }
+
+    CHECK(doc->GetParagraphText(0).rfind("one two", 0) == 0);
+    CHECK(doc->GetPosition() == 8);
+    std::filesystem::remove_all(dir);
+}

@@ -8399,18 +8399,9 @@ bool cEditorCtrl::Open(void)
         return false;
     }
 
-    cDocument* doc = GetDocument();
-    POSITION_T position = doc ? doc->GetPosition() : 0;
     SetEnabled(false);
-
     bool ok = LoadFile(filename);
-
     SetEnabled(true);
-
-    if (doc)
-    {
-        doc->SetPosition(position);
-    }
 
     return ok;
 }

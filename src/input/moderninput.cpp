@@ -378,17 +378,9 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
             std::string filename = mEditor->PromptForLoadFile() ;
             if ((filename.empty() == false) && (mEditor->SaveBeforeReplace() == true))
             {
-                cDocument* doc = mEditor->GetDocument() ;
                 mEditor->SetEnabled(false) ;
-
                 mEditor->LoadFile(filename) ;
-
                 mEditor->SetEnabled(true) ;
-
-                if (doc)
-                {
-                    doc->SetPosition(0) ;
-                }
             }
             handled = true ;
             break ;
