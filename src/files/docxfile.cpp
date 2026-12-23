@@ -1378,13 +1378,15 @@ void cDOCXFile::InsertCellText(pugi::xml_node cellNode)
 /// @param  cell [in] a w:tc table-cell XML node
 ///
 /// @return the number of grid columns the cell occupies (w:gridSpan), 1 if
-///         absent
+///         absent, MAX_TABLE_COLUMNS at most
 ///
 /// @brief
 /// Read a table cell's horizontal span so a merged cell can be counted as
 /// occupying multiple grid columns instead of just one.
 ///
 /////////////////////////////////////////////////////////////////////////////
+static const int MAX_TABLE_COLUMNS = 63 ;      // Word's limit
+
 static int GetCellGridSpan(pugi::xml_node cell)
 {
     std::string val = cell.child("w:tcPr").child("w:gridSpan").attribute("w:val").value() ;
@@ -1394,7 +1396,7 @@ static int GetCellGridSpan(pugi::xml_node cell)
     }
 
     int span = atoi(val.c_str()) ;
-    return (span > 0) ? span : 1 ;
+    return (span > 0) ? std::min(span, MAX_TABLE_COLUMNS) : 1 ;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1591,6 +1593,7 @@ int cDOCXFile::FindCharacterStyle(std::string &style)
 /// FindParagraphStyle() returns -1 for an unresolved one, either of which
 /// is a real, unbounded index into mParagraphStyles when styles.xml
 /// defines no paragraph styles at all, or references one that's missing.
+/// The chain ends at a missing base style or at one already in it.
 ///
 /////////////////////////////////////////////////////////////////////////////
 sDOCXParagraphStyle cDOCXFile::MergeParagraphStyles(int style)
@@ -1606,8 +1609,12 @@ sDOCXParagraphStyle cDOCXFile::MergeParagraphStyles(int style)
     while(mParagraphStyles[style].basedon.length() != 0)
     {
         style = FindParagraphStyle(mParagraphStyles[style].basedon) ;
+        if(style < 0 || std::find(styles.begin(), styles.end(), style) != styles.end())
+        {
+            break ;
+        }
         styles.push_front(style) ;
-    } ;
+    }
 
     sDOCXParagraphStyle pstyle = mParagraphStyles[styles[0]] ;
     for(size_t loop = 1 ; loop < styles.size(); loop++)
@@ -1714,6 +1721,7 @@ sDOCXParagraphStyle cDOCXFile::MergeParagraphStyles(int style)
 /// Walk the basedOn chain for a character style, collecting all ancestor
 /// styles, then merge from root to leaf. Font size overrides when
 /// non-empty. Boolean attributes use XOR to toggle inheritance.
+/// The chain ends at a missing base style or at one already in it.
 ///
 /////////////////////////////////////////////////////////////////////////////
 sDOCXCharacterStyle cDOCXFile::MergeCharacterStyles(int style)
@@ -1724,8 +1732,12 @@ sDOCXCharacterStyle cDOCXFile::MergeCharacterStyles(int style)
     while(mCharacterStyles[style].basedon.length() != 0)
     {
         style = FindCharacterStyle(mCharacterStyles[style].basedon) ;
+        if(style < 0 || std::find(styles.begin(), styles.end(), style) != styles.end())
+        {
+            break ;
+        }
         styles.push_front(style) ;
-    } ;
+    }
 
     sDOCXCharacterStyle cstyle = mCharacterStyles[styles[0]] ;
     for(size_t loop = 1 ; loop < styles.size(); loop++)

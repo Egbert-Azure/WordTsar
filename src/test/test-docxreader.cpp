@@ -66,7 +66,7 @@ void ensureQApplication()
 ///
 /////////////////////////////////////////////////////////////////////////////
 static void BuildTestDocx(const std::string &path, const std::string &bodyXml, const std::string &numberingXml = "",
-                          const std::string &footnotesXml = "")
+                          const std::string &footnotesXml = "", const std::string &styleXml = "")
 {
     zip_t *zip = zip_open(path.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'w') ;
     REQUIRE(zip != nullptr) ;
@@ -83,7 +83,7 @@ static void BuildTestDocx(const std::string &path, const std::string &bodyXml, c
     } ;
 
     std::string stylesXml =
-        "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"></w:styles>" ;
+        "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" + styleXml + "</w:styles>" ;
 
     std::string documentXml =
         "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
@@ -689,4 +689,52 @@ TEST_CASE("DOCX reader - line and page breaks separate the text around them")
     std::filesystem::remove(path) ;
 
     CHECK(text.find("One\nTwo\nThree\nFour\nFive\nSix\n.pa\nSeven\n") != std::string::npos) ;
+}
+
+
+TEST_CASE("DOCX reader - a huge grid span and a style based on itself or on a missing style still load")
+{
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_badstyles.docx" ;
+
+    // a span is read as 63 columns at most
+    BuildTestDocx(path.string(),
+                  "<w:tbl><w:tr>"
+                  "<w:tc><w:tcPr><w:gridSpan w:val=\"1000\"/></w:tcPr><w:p><w:r><w:t>Left</w:t></w:r></w:p></w:tc>"
+                  "<w:tc><w:p><w:r><w:t>Right</w:t></w:r></w:p></w:tc>"
+                  "</w:tr></w:tbl>") ;
+    std::string row ;
+    for (const std::string &paragraph : LoadDOCXParagraphs(path.string()))
+    {
+        if (paragraph.rfind("Left", 0) == 0)
+        {
+            row = paragraph ;
+        }
+    }
+    std::string expected = "Left" + std::string(63, static_cast<char>(MARKER_CHAR)) + "Right" ;
+    CHECK(row.substr(0, row.find_last_not_of("\r\n") + 1) == expected) ;
+
+    // paragraph and character styles based on themselves, on each other and on a missing style
+    BuildTestDocx(path.string(),
+                  "<w:p><w:pPr><w:pStyle w:val=\"Self\"/></w:pPr><w:r><w:t>One</w:t></w:r></w:p>"
+                  "<w:p><w:pPr><w:pStyle w:val=\"PairA\"/></w:pPr><w:r><w:t>Two</w:t></w:r></w:p>"
+                  "<w:p><w:pPr><w:pStyle w:val=\"Orphan\"/></w:pPr><w:r><w:t>Three</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:rPr><w:rStyle w:val=\"CharSelf\"/></w:rPr><w:t>Four</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:rPr><w:rStyle w:val=\"CharOrphan\"/></w:rPr><w:t>Five</w:t></w:r></w:p>",
+                  "", "",
+                  "<w:style w:type=\"paragraph\" w:styleId=\"Self\"><w:basedOn w:val=\"Self\"/></w:style>"
+                  "<w:style w:type=\"paragraph\" w:styleId=\"PairA\"><w:basedOn w:val=\"PairB\"/></w:style>"
+                  "<w:style w:type=\"paragraph\" w:styleId=\"PairB\"><w:basedOn w:val=\"PairA\"/></w:style>"
+                  "<w:style w:type=\"paragraph\" w:styleId=\"Orphan\"><w:basedOn w:val=\"Gone\"/></w:style>"
+                  "<w:style w:type=\"character\" w:styleId=\"CharSelf\"><w:basedOn w:val=\"CharSelf\"/></w:style>"
+                  "<w:style w:type=\"character\" w:styleId=\"CharOrphan\"><w:basedOn w:val=\"Gone\"/></w:style>") ;
+    std::string text ;
+    for (const std::string &paragraph : LoadDOCXParagraphs(path.string()))
+    {
+        text += paragraph ;
+    }
+    std::filesystem::remove(path) ;
+    for (const char *word : { "One", "Two", "Three", "Four", "Five" })
+    {
+        CHECK(text.find(word) != std::string::npos) ;
+    }
 }
