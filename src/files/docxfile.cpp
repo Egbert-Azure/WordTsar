@@ -194,8 +194,18 @@ cDOCXFile * gDOCXFile = nullptr ;
 /////////////////////////////////////////////////////////////////////////////
 static void CollectRuns(pugi::xml_node parent, std::vector<pugi::xml_node> &runs)
 {
-    for(pugi::xml_node child = parent.first_child() ; child ; child = child.next_sibling())
+    // the next node to visit on each open level
+    std::vector<pugi::xml_node> levels{ parent.first_child() } ;
+    while(!levels.empty())
     {
+        pugi::xml_node child = levels.back() ;
+        if(!child)
+        {
+            levels.pop_back() ;
+            continue ;
+        }
+        levels.back() = child.next_sibling() ;
+
         std::string name = child.name() ;
         if(name == "w:r")
         {
@@ -205,11 +215,11 @@ static void CollectRuns(pugi::xml_node parent, std::vector<pugi::xml_node> &runs
                 name == "w:smartTag" || name == "w:customXml" || name == "w:dir" ||
                 name == "w:bdo" || name == "w:fldSimple")
         {
-            CollectRuns(child, runs) ;
+            levels.push_back(child.first_child()) ;
         }
         else if(name == "w:sdt")
         {
-            CollectRuns(child.child("w:sdtContent"), runs) ;
+            levels.push_back(child.child("w:sdtContent").first_child()) ;
         }
     }
 }
@@ -329,27 +339,30 @@ static bool IsPageBreak(pugi::xml_node node)
 /////////////////////////////////////////////////////////////////////////////
 static void CollectBlocks(pugi::xml_node parent, std::initializer_list<const char *> names, std::vector<pugi::xml_node> &out)
 {
-    for(pugi::xml_node child = parent.first_child() ; child ; child = child.next_sibling())
+    // the next node to visit on each open level
+    std::vector<pugi::xml_node> levels{ parent.first_child() } ;
+    while(!levels.empty())
     {
+        pugi::xml_node child = levels.back() ;
+        if(!child)
+        {
+            levels.pop_back() ;
+            continue ;
+        }
+        levels.back() = child.next_sibling() ;
+
         std::string name = child.name() ;
         if(name == "w:sdt")
         {
-            CollectBlocks(child.child("w:sdtContent"), names, out) ;
+            levels.push_back(child.child("w:sdtContent").first_child()) ;
         }
         else if(name == "w:customXml")
         {
-            CollectBlocks(child, names, out) ;
+            levels.push_back(child.first_child()) ;
         }
-        else
+        else if(std::find(names.begin(), names.end(), name) != names.end())
         {
-            for(const char *wanted : names)
-            {
-                if(name == wanted)
-                {
-                    out.push_back(child) ;
-                    break ;
-                }
-            }
+            out.push_back(child) ;
         }
     }
 }

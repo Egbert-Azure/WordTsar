@@ -29,6 +29,7 @@
 #include "src/core/document/document.h"
 #include "src/gui/editor/editorctrl.h"
 #include "src/files/docxfile.h"
+#include "src/files/rtffile.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include <QApplication>
 #include "zip.h"
@@ -832,4 +833,44 @@ TEST_CASE("DOCX reader - a line that starts with a dot after a line break is tex
         }
         CHECK(text.find("One\n.5 percent\n.pa stays") != std::string::npos) ;
     }
+}
+
+
+TEST_CASE("DOCX and RTF readers - very deep nesting loads")
+{
+    ensureQApplication() ;
+    const size_t depth = 200000 ;
+    auto repeat = [](const std::string &text, size_t count)
+    {
+        std::string out ;
+        for (size_t i = 0 ; i < count ; i++)
+        {
+            out += text ;
+        }
+        return out ;
+    } ;
+
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_nested.docx" ;
+    BuildTestDocx(path.string(), repeat("<w:customXml>", depth) + "<w:p>" + repeat("<w:ins>", depth) +
+                                 "<w:r><w:t>deep</w:t></w:r>" + repeat("</w:ins>", depth) +
+                                 "<w:r><w:t> after</w:t></w:r></w:p>" + repeat("</w:customXml>", depth) +
+                                 "<w:p><w:r><w:t>last</w:t></w:r></w:p>") ;
+    std::string docx ;
+    for (const std::string &paragraph : LoadDOCXParagraphs(path.string()))
+    {
+        docx += paragraph ;
+    }
+    std::filesystem::remove(path) ;
+    CHECK(docx.find("deep after\r") != std::string::npos) ;
+    CHECK(docx.find("last\r") != std::string::npos) ;
+
+    // RTF groups past the limit are left out and reported
+    cEditorCtrl editor ;
+    editor.GetDocument()->Clear() ;
+    cRTFFile reader(&editor) ;
+    REQUIRE(reader.LoadRTFString("{\\rtf1 before" + repeat("{x\\}", depth) + repeat("}", depth) + " after\\par}")) ;
+    std::string rtf = editor.GetDocument()->GetPlainText(0, editor.GetDocument()->GetTextSize(), "\n") ;
+    CHECK(rtf.find("before") != std::string::npos) ;
+    CHECK(rtf.find(" after") != std::string::npos) ;
+    CHECK(reader.GetImportLosses() == std::vector<std::string>{ "Groups nested too deeply, with their text (1)" }) ;
 }

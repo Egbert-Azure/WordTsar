@@ -150,6 +150,7 @@ private:
 
     // Group and control parsing
     void ParseStartGroup(void) ;
+    void SkipGroup(void) ;
     void ParseEndGroup(void) ;
     void ParseControl(void) ;
     void ParseControlWord(void) ;

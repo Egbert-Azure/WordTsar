@@ -91,6 +91,9 @@
 // Elements cRTFWriter writes for a comment line
 static constexpr size_t COMMENT_ELEMENTS = 6 ;
 
+// Groups nested deeper are left out
+static constexpr size_t MAX_GROUP_DEPTH = 1000 ;
+
 
 cRTFParser::cRTFParser(FILE *fp, cDocument *doc, cRTFFile *rtffile)
 {
@@ -269,7 +272,15 @@ void cRTFParser::Parse(void)
         switch(mChar)
         {
             case '{' :
-                ParseStartGroup() ;
+                // mFallbackCount has one entry for each open group and one for the outside
+                if(mFallbackCount.size() > MAX_GROUP_DEPTH)
+                {
+                    SkipGroup() ;
+                }
+                else
+                {
+                    ParseStartGroup() ;
+                }
                 break ;
 
             case '}' :
@@ -308,6 +319,36 @@ void cRTFParser::ParseStartGroup(void)
         mGroup = newgroup ;
     }
     mFallbackCount.push_back(mFallbackCount.back()) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Moves past a group whose opening brace has been read, with all groups in
+/// it, and counts it as left out.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFParser::SkipGroup(void)
+{
+    size_t open = 1 ;
+    while(open > 0 && mRTFIndex < mRTF.length())
+    {
+        GetChar() ;
+        if(mChar == '\\')
+        {
+            GetChar() ;
+        }
+        else if(mChar == '{')
+        {
+            open++ ;
+        }
+        else if(mChar == '}')
+        {
+            open-- ;
+        }
+    }
+    NoteLoss("Groups nested too deeply, with their text") ;
 }
 
 
