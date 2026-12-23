@@ -44,7 +44,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a malformed dot command value such as .mt 1..5, .po ((1 or .sr abc set a wrong value or 0. It is now an error and changes nothing.
 - Fixed: a Word file with a very large list start number hung WordTsar. Start numbers above 32767 are read as 32767, and list letters past 780 as digits.
 - Fixed: a note that a Word file refers to more than once was copied for every reference. It is now read once, at the first reference.
-- Fixed: running out of memory while a WordStar, RTF or Word file was opened ended the program. The file is now reported as not opened.
+- Fixed: running out of memory, or another error in the reader, while a WordStar, RTF or Word file was opened or inserted ended the program. The file is now reported as too large or damaged.
 - Fixed: replacing backwards through a document never ended when the replacement contained the search text. After a backward replacement the cursor is now at the start of the new text.
 - Fixed: text pasted into ws by the terminal was read as keys, so a control character in it ran a command. It now goes in as text, as one undo step. Tabs and line breaks stay; other control characters are dropped. In a text field a paste is one line. While ^P, ^K or another command key waits, a paste only cancels it. The rest of a paste that arrives late is text too. If the terminal never sends the end of a paste, keys go in as text; pause a second, press Esc and pause again to get the commands back. This needs a terminal with bracketed paste, such as Terminal or iTerm2.
 - Fixed: the page number variable &#& in the text printed the number of the last page on every page, in WordTsar.app and ws. Each page now prints its own number.

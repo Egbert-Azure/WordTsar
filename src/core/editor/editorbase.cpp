@@ -1358,6 +1358,45 @@ std::string cEditorBase::SaveLossesMessage(const std::string& filename, const st
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  filename [in] file that could not be opened
+/// @param  reason   [in] cFile::GetLoadError(), may be empty
+///
+/// @return the error message
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::OpenFailedMessage(const std::string& filename, const std::string& reason)
+{
+    std::string message = "Cannot open " + filename ;
+    if (reason.empty() == false)
+    {
+        message += "\n" + reason ;
+    }
+    return message ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] file that could not be inserted
+/// @param  reason   [in] cFile::GetLoadError(), may be empty
+/// @param  partial  [in] true when some of its text was inserted
+///
+/// @return the error message
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::InsertFailedMessage(const std::string& filename, const std::string& reason, bool partial)
+{
+    std::string message = (partial ? "Only part of the file was inserted: " : "Cannot insert ") + filename ;
+    if (reason.empty() == false)
+    {
+        message += "\n" + reason ;
+    }
+    return message ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  filename [in] file just opened
 /// @param  losses   [in] what its reader left out (cFile::GetImportLosses)
 ///

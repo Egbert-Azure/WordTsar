@@ -63,6 +63,9 @@ public:
     std::vector<std::string> GetImportLosses(void) const ;
     void NoteImportLoss(const std::string &what, size_t count = 1) ;
 
+    // Why the last LoadFile() failed, empty when the reader gives no reason
+    const std::string& GetLoadError(void) const { return mLoadError ; }
+
 //protected:
     void UpdateProgress(int percent) ;
 
@@ -89,6 +92,10 @@ protected:
         size_t wideCharacters = 0 ;     // characters above U+FFFF
     } ;
     void CountContent(sContentCount &count) ;
+
+    static constexpr const char *TOO_LARGE_OR_DAMAGED = "The file is too large or damaged." ;
+    std::string mLoadError ;
+
     static void AddLoss(std::vector<std::string> &losses, const std::string &what, size_t count) ;
 
 private:

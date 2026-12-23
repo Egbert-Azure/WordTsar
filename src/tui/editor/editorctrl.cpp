@@ -1296,6 +1296,7 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
     }
 
     std::vector<std::string> openLosses = fileReader->GetImportLosses();
+    std::string loadError = fileReader->GetLoadError();
     delete fileReader;
 
     if (success)
@@ -1355,7 +1356,7 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
     {
         ResetAfterFailedLoad();
         Repaint();
-        ShowError("Error", "Cannot open " + filepath.string());
+        ShowError("Error", OpenFailedMessage(filepath.string(), loadError));
     }
 
     return success;
@@ -1425,7 +1426,9 @@ bool cWSEditorCtrl::InsertFileAtCursor(const std::string& filename)
         mHost->HostShowLoadProgress(mLoadingFileName, 0);
     }
 
+    POSITION_T sizeBefore = mDocument->GetTextSize();
     bool success = fileReader->LoadFile(filename);
+    bool partial = (success == false) && (mDocument->GetTextSize() != sizeBefore);
 
     if (mHost != nullptr)
     {
@@ -1435,14 +1438,19 @@ bool cWSEditorCtrl::InsertFileAtCursor(const std::string& filename)
     mDocument->EndUndoGroup();
     mDocument->SetLoading(false);
 
+    std::string loadError = fileReader->GetLoadError();
     delete fileReader;
 
-    if (success)
+    if (success || partial)
     {
         LayoutDocument(true);
         CalculateCaretPosition();
         ScrollIntoView();
         Repaint();
+    }
+    if (loadError.empty() == false)
+    {
+        ShowError("Error", InsertFailedMessage(filepath.string(), loadError, partial));
     }
 
     return success;

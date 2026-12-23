@@ -812,7 +812,7 @@ static bool IsWordStarContent(const std::string& filename)
  * @param filename The path to the WordStar file to be loaded
  * 
  * @return true if the file was successfully loaded and parsed, false
- *         otherwise, also when memory runs out
+ *         otherwise, also when reading throws
  * 
  * @details The loading process includes:
  * - Opening the file in binary mode
@@ -833,12 +833,14 @@ static bool IsWordStarContent(const std::string& filename)
 bool cWordstarFile::LoadFile(std::string filename)
 {
     mFile = nullptr ;
+    mLoadError.clear() ;
     try
     {
         return ReadFile(filename) ;
     }
-    catch(const std::bad_alloc &)
+    catch(const std::exception &)
     {
+        mLoadError = TOO_LARGE_OR_DAMAGED ;
         if(mFile != nullptr)
         {
             fclose(mFile) ;

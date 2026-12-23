@@ -5566,6 +5566,12 @@ void cEditorCtrl::InvalidCommand(const std::string& command)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::ShowError(const std::string& title, const std::string& message)
 {
+    const char* qtTesting = std::getenv("QT_TESTING");
+    if (qtTesting != nullptr && std::strcmp(qtTesting, "1") == 0)
+    {
+        return;
+    }
+
     QMessageBox msgBox(QMessageBox::Critical, QString::fromStdString(title), QString::fromStdString(message), QMessageBox::Ok, this);
     msgBox.exec();
 }
@@ -7747,6 +7753,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
     }
 
     std::vector<std::string> openLosses = fileReader->GetImportLosses();
+    std::string loadError = fileReader->GetLoadError();
     delete fileReader;
 
     if (success)
@@ -7827,11 +7834,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
         ResetAfterFailedLoad();
         update();
 
-        const char* qtTesting = std::getenv("QT_TESTING");
-        if (qtTesting == nullptr || std::strcmp(qtTesting, "1") != 0)
-        {
-            ShowError("Error", "Cannot open " + filename);
-        }
+        ShowError("Error", OpenFailedMessage(filename, loadError));
     }
 
     return success;
@@ -7906,7 +7909,9 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
 
     progress.show();
 
+    POSITION_T sizeBefore = mDocument->GetTextSize();
     bool success = fileReader->LoadFile(filename);
+    bool partial = (success == false) && (mDocument->GetTextSize() != sizeBefore);
 
     mProgress = nullptr;
     StopProgress();
@@ -7914,14 +7919,19 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
     mDocument->EndUndoGroup();
     mDocument->SetLoading(false);
 
+    std::string loadError = fileReader->GetLoadError();
     delete fileReader;
 
-    if (success)
+    if (success || partial)
     {
         LayoutDocument(true);
         CalculateCaretPosition();
         ScrollIntoView();
         update();
+    }
+    if (loadError.empty() == false)
+    {
+        ShowError("Error", InsertFailedMessage(filename, loadError, partial));
     }
 
     return success;

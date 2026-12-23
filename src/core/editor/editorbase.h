@@ -341,6 +341,8 @@ public:
     virtual bool AskSaveLosses(const std::string& filename, const std::vector<std::string>& losses);   // "Saving as NAME leaves out: ... Save anyway?"; No focused in ws
     virtual void ShowOpenLosses(const std::string& filename, const std::vector<std::string>& losses);  // "Opening NAME left out: ..."
     static std::string SaveLossesMessage(const std::string& filename, const std::vector<std::string>& losses);
+    static std::string OpenFailedMessage(const std::string& filename, const std::string& reason);
+    static std::string InsertFailedMessage(const std::string& filename, const std::string& reason, bool partial);
     static std::string OpenLossesMessage(const std::string& filename, const std::vector<std::string>& losses);
 
     // Notes (^ONF, ^ONE): the note text is edited by a second editor on a

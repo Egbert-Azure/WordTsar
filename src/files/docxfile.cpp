@@ -90,7 +90,6 @@
 #include <string>
 #include <deque>
 #include <iomanip>
-#include <new>
 #include <cstring>
 #include <algorithm>
 #include <cmath>
@@ -378,17 +377,19 @@ static std::vector<pugi::xml_node> ChildBlocks(pugi::xml_node parent, std::initi
 ///
 /// @param  filename [in] path to the DOCX file to load
 ///
-/// @return true on success, false on failure, also when memory runs out
+/// @return true on success, false on failure, also when reading throws
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cDOCXFile::LoadFile(std::string filename)
 {
+    mLoadError.clear() ;
     try
     {
         return ReadFile(filename) ;
     }
-    catch(const std::bad_alloc &)
+    catch(const std::exception &)
     {
+        mLoadError = TOO_LARGE_OR_DAMAGED ;
         return false ;
     }
 }

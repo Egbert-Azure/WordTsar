@@ -58,7 +58,6 @@
 #include <stdexcept>
 #include <fstream>
 #include <iostream>
-#include <new>
 #include <string>
 
 #include "rtffile.h"
@@ -133,7 +132,7 @@ bool cRTFFile::CheckType(std::string filename)
 ///
 /// @param  std::string input [in] RTF content as a string
 ///
-/// @return true on success, false when memory runs out
+/// @return true on success, false when reading throws
 ///
 /// @brief
 /// Parse RTF content from a string into the document.
@@ -141,12 +140,14 @@ bool cRTFFile::CheckType(std::string filename)
 /////////////////////////////////////////////////////////////////////////////
 bool cRTFFile::LoadRTFString(std::string input)
 {
+    mLoadError.clear() ;
     try
     {
         cRTFParser parser(input, mEditor->GetDocument(), this) ;
     }
-    catch (const std::bad_alloc &)
+    catch (const std::exception &)
     {
+        mLoadError = TOO_LARGE_OR_DAMAGED ;
         return false ;
     }
 
@@ -158,7 +159,7 @@ bool cRTFFile::LoadRTFString(std::string input)
 /// @param  std::string filename [in] path to the RTF file to load
 ///
 /// @return true if the file was loaded successfully, false otherwise, also
-///         when memory runs out
+///         when reading throws
 ///
 /// @brief
 /// Load and parse an RTF file from disk into the document.
@@ -167,6 +168,7 @@ bool cRTFFile::LoadRTFString(std::string input)
 bool cRTFFile::LoadFile(std::string filename)
 {
     bool retval = false ;
+    mLoadError.clear() ;
 
     FILE *fp;
 
@@ -199,8 +201,9 @@ bool cRTFFile::LoadFile(std::string filename)
             cRTFParser parser(fp, mEditor->GetDocument(), this) ;
             retval = true ;
         }
-        catch (const std::bad_alloc &)
+        catch (const std::exception &)
         {
+            mLoadError = TOO_LARGE_OR_DAMAGED ;
             retval = false ;
         }
 

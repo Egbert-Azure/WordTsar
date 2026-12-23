@@ -27,6 +27,7 @@
 #include "src/gui/dialogs/colordialog.h"
 #include "src/gui/layout/layout.h"
 #include "src/core/document/document.h"
+#include "src/files/docxfile.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -15608,7 +15609,7 @@ void WriteBytes(const std::filesystem::path& path, const std::string& bytes)
     file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 }
 
-// Editor whose progress report throws, to leave LoadFile() by an exception
+// Editor whose progress report throws while a file is read
 class cThrowingProgressEditor : public cEditorCtrl
 {
 public:
@@ -15616,6 +15617,25 @@ public:
     {
         throw std::runtime_error("progress");
     }
+
+    void ShowError(const std::string& /*title*/, const std::string& message) override
+    {
+        mError = message;
+    }
+
+    std::string mError;
+};
+
+// Document listener that throws at the first change
+class cThrowingListener : public cDocumentListener
+{
+public:
+    void OnDocumentChanged(PARAGRAPH_T /*fromParagraph*/) override
+    {
+        throw std::runtime_error("change");
+    }
+
+    void OnDocumentCleared(void) override {}
 };
 
 }
@@ -15663,26 +15683,45 @@ TEST_CASE("cEditorCtrl::ClipboardPaste - RTF paste in the reveal codes editor af
 }
 
 
-TEST_CASE("cEditorCtrl::LoadFile - mProgress is null after a load or insert that throws")
+TEST_CASE("cEditorCtrl::LoadFile - a load or insert that throws is reported and leaves mProgress null")
 {
     ensureQApplication();
     std::filesystem::path dir = NewTempDir();
-    std::filesystem::path file = dir / "sample.ws";
-    WriteBytes(file, "hello\r\n");
+    WriteBytes(dir / "sample.ws", "hello\r\n");
+    WriteBytes(dir / "sample.rtf", "{\\rtf1\\ansi hello\\par}");
 
-    SUBCASE("LoadFile")
+    for (const char* name : {"sample.ws", "sample.rtf"})
     {
-        cThrowingProgressEditor editor;
-        CHECK_THROWS_AS(editor.LoadFile(file.string()), std::runtime_error);
-        CHECK(editor.mProgress == nullptr);
+        CAPTURE(name);
+        std::string file = (dir / name).string();
+        bool loaded = true;
+
+        cThrowingProgressEditor opened;
+        CHECK_NOTHROW(loaded = opened.LoadFile(file));
+        CHECK(loaded == false);
+        CHECK(opened.mProgress == nullptr);
+        CHECK(opened.mError.find("too large or damaged") != std::string::npos);
+
+        loaded = true;
+        cThrowingProgressEditor inserted;
+        CHECK_NOTHROW(loaded = inserted.InsertFileAtCursor(file));
+        CHECK(loaded == false);
+        CHECK(inserted.mProgress == nullptr);
+        CHECK(inserted.mError.find("too large or damaged") != std::string::npos);
     }
 
-    SUBCASE("InsertFileAtCursor")
-    {
-        cThrowingProgressEditor editor;
-        CHECK_THROWS_AS(editor.InsertFileAtCursor(file.string()), std::runtime_error);
-        CHECK(editor.mProgress == nullptr);
-    }
+    // the Word reader reports no progress
+    cEditorCtrl source;
+    source.GetDocument()->Insert("hello\r");
+    REQUIRE(cDOCXFile(&source).SaveFile((dir / "sample.docx").string(), source.GetDocument()->GetTextSize()));
+    cEditorCtrl editor;
+    cDOCXFile reader(&editor);
+    cThrowingListener listener;
+    editor.GetDocument()->AddListener(&listener);
+    bool loaded = true;
+    CHECK_NOTHROW(loaded = reader.LoadFile((dir / "sample.docx").string()));
+    editor.GetDocument()->RemoveListener(&listener);
+    CHECK(loaded == false);
 
     std::filesystem::remove_all(dir);
 }
