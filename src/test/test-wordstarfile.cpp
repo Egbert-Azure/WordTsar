@@ -1106,6 +1106,43 @@ TEST_CASE("cWordstarFile - paragraph styles go to another document or file only 
 }
 
 
+TEST_CASE("cWordstarFile - a recovered document saves its paragraph styles and style library")
+{
+    ensureQApplication();
+    std::filesystem::path dir = UniqueTempDir("wordtsar_recovery_styles");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+
+    std::string input = WordStar7File(StyleTag(1) + "One\x0D\x0A");
+    SUBCASE("with a library")
+    {
+        input += kStyleLibrary;
+    }
+    SUBCASE("without a library")
+    {
+    }
+
+    {
+        cEditorCtrl earlier;
+        earlier.GetDocument()->Clear();
+        REQUIRE(RoundTrip(earlier, input) == input);
+        REQUIRE(earlier.EmergencyRecoverySave());
+    }
+
+    cEditorCtrl editor;
+    editor.mRecoveryAnswer = recoveryfile::ACTION_RECOVER;
+    REQUIRE(editor.StartupRecovery());
+    std::filesystem::path path = TempPath();
+    cWordstarFile saver(&editor);
+    REQUIRE(saver.SaveFile(path.string(), editor.GetDocument()->GetTextSize()));
+    CHECK(ReadFileBytes(path) == input);
+    editor.RemoveRecoveryFile();
+
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    std::filesystem::remove(path);
+    std::filesystem::remove_all(dir);
+}
+
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @brief

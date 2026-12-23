@@ -2170,6 +2170,8 @@ bool cEditorBase::RecoverFromFile(recoveryfile::sEntry& entry)
         return false ;
     }
 
+    mDocument->SetStyleLibrary(recoveryfile::StripTrailer(mDocument->GetStyleLibrary())) ;
+
     SetScrollOffset(0) ;
     mDocument->ClearUndoHistory() ;
     mDocument->SetTextFile(fields["textfile"] == "1") ;

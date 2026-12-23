@@ -35,10 +35,11 @@
 /// @brief
 /// Recovery files: one per open document, in Directory(), named
 /// recovery-ID.wtrecovery with the lock file recovery-ID.wtlock beside it.
-/// The file is the document as a WordStar file, which ends in 0x1A, followed
+/// The file is the document as a WordStar file, with its style library, followed
 /// by a trailer: the line "WordTsar-Recovery 1", one key=value line per
 /// field and the line "end". The WordStar reader stops at the first 0x1A,
-/// so the file loads as a WordStar file. Files are owner-only (0600).
+/// so the file loads as a WordStar file; StripTrailer() takes the trailer off
+/// the style library. Files are owner-only (0600).
 ///
 /////////////////////////////////////////////////////////////////////////////
 namespace recoveryfile
@@ -74,6 +75,7 @@ std::string LockPathFor(const std::string& path);             // The lock file o
 
 bool Write(const std::string& path, const std::string& wordstar, const tFields& fields);
 bool ReadFields(const std::string& path, tFields& fields);    // The trailer; false when there is none
+std::string StripTrailer(const std::string& data);            // data without the trailer at its end
 
 std::vector<sEntry> List(void);                               // Files no running instance holds, newest first
 bool Discard(sEntry& entry);                                  // Delete the file and its lock file

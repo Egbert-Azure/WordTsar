@@ -172,7 +172,7 @@ std::string LockPathFor(const std::string& path)
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  path     [in] the recovery file
-/// @param  wordstar [in] the document as a WordStar file, ending in 0x1A
+/// @param  wordstar [in] the document as a WordStar file
 /// @param  fields   [in] the trailer's fields
 ///
 /// @return true if path now holds the document and the trailer
@@ -241,6 +241,19 @@ bool ReadFields(const std::string& path, tFields& fields)
     }
     fields.clear();
     return false;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  data [in] the end of a recovery file
+///
+/// @return data up to the last trailer in it, all of data without one
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string StripTrailer(const std::string& data)
+{
+    return data.substr(0, data.rfind(TRAILER));
 }
 
 
