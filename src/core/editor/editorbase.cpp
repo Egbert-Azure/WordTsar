@@ -5202,7 +5202,7 @@ void cEditorBase::CopyBlock(void)
 ///
 /// @brief
 /// Move block to caret position (Ctrl+KV in WordStar).
-/// Block is unset after move.
+/// The moved text stays marked.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::MoveBlock(void)

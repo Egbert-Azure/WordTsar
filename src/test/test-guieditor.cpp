@@ -20088,3 +20088,31 @@ TEST_CASE("OK in System Preferences keeps the command tags and screen settings o
 
     saved.Save();
 }
+
+
+TEST_CASE("Block move leaves the moved text marked")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("one two three");
+    doc->SetPosition(0);
+    doc->SetBeginBlock();
+    doc->SetPosition(4);
+    doc->SetEndBlock();
+
+    // to the end and, without marking again, back
+    doc->SetPosition(13);
+    editor.MoveBlock();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "two threeone ");
+    CHECK(doc->mBlockSet == true);
+    CHECK(editor.GetClipboardText() == "one ");
+    doc->SetPosition(0);
+    editor.MoveBlock();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "one two three");
+    CHECK(editor.GetClipboardText() == "one ");
+
+    editor.Undo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "two threeone ");
+    CHECK(doc->mBlockSet == false);
+}

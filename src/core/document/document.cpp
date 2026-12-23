@@ -4201,7 +4201,8 @@ void cDocument::CopyBlock(void)
 /// @brief
 /// Move the currently selected block to the cursor position.
 /// Copies the block to the cursor, then cuts the original. Adjusts
-/// block markers to highlight the pasted text at the new location.
+/// block markers to highlight the pasted text at the new location, where it
+/// stays marked; undo and redo of an open undo group unmark it.
 /// Only operates if a block is set and the cursor is outside the block.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -4237,6 +4238,11 @@ void cDocument::MoveBlock(void)
 
                 SetPosition(mEndBlock) ;
             }
+
+            // the moved text stays marked as the block
+            mBlockSet = true ;
+            UnmarkBlockOnUndo() ;
+            NotifyMarkersChanged({ mStartBlock, mEndBlock }) ;
         }
     }
 }

@@ -81,6 +81,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a key such as an arrow, Enter, Tab or é, pressed while ^K, ^Q, ^O, ^P or ^M waited for its second key, did its normal work and the command kept waiting, so the next letter could delete a block. Such a key now cancels the command and does nothing else. Enter still completes ^P and ^O.
 - Command tags (^OD) are on or off, as in WordStar 7, without the third state in between. With Dot Commands: Always On, dot commands stay on screen when the tags are off, also after a restart.
 - Fixed: OK in System Preferences, and in ^OB of ws, set the command tags, help level and other screen settings back to what the settings file held. Both now start from the settings of the running program.
+- Fixed: ^KV left the moved text unmarked. It now stays marked, so the block can be moved again, as in WordStar 7.
 
 **Known**
 
