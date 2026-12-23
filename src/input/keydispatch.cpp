@@ -32,7 +32,8 @@
 ///
 /// @brief
 /// While a chord is pending, Delete and Backspace complete it as their
-/// character equivalents (0x7F and ^H). Control keys go to HandleKey, named
+/// character equivalents (0x7F and ^H), and a key that is no command cancels
+/// it. Control keys go to HandleKey, named
 /// keys to HandleSpecialKey. A typed ASCII character goes to HandleKey
 /// first; typed text the handler does not take is inserted if neither Ctrl
 /// nor Alt is held.
@@ -81,6 +82,13 @@ bool DispatchKey(cEditorBase& editor, IInputHandler& input, const sKeyStroke& ke
             bool ascii = (key.utf8.size() == 1) && (static_cast<unsigned char>(key.utf8[0]) < 0x80U) ;
             if ((ascii == true) && (input.HandleKey(key.utf8[0], key.shift, key.alt) == true))
             {
+                return true ;
+            }
+
+            // text that is no command key cancels a pending chord and is ignored
+            if (input.CheckControlMode() == true)
+            {
+                input.CancelPrefix() ;
                 return true ;
             }
 

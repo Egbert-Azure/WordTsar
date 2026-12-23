@@ -78,6 +78,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: Print Preview in the File and View menus of WordTsar.app saved a changed document first. It now leaves the file alone, as ^OP does.
 - Fixed: Page Down in WordTsar.app could move the old cursor line just above the window when the last line in the window was cut off. The old line now stays at the top, except where the step crosses a page break.
 - Fixed: Replace of the entire or the rest of the file skipped a match directly after a replacement, and the count was too low.
+- Fixed: a key such as an arrow, Enter, Tab or é, pressed while ^K, ^Q, ^O, ^P or ^M waited for its second key, did its normal work and the command kept waiting, so the next letter could delete a block. Such a key now cancels the command and does nothing else. Enter still completes ^P and ^O.
 
 **Known**
 

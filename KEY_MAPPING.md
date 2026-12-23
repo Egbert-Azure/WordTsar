@@ -173,6 +173,8 @@ since it no longer has a keyboard shortcut of its own.
 
 In WordStar mode, chords use Ctrl-prefix (e.g., ^K,B). In Modern mode, the same operations use Alt-prefix (e.g., Alt+K,B). In WordStar mode, Alt+letter also works as an alternative to Ctrl+letter for entering chord mode. Entries marked "WS only" have no Modern Alt equivalent; entries marked "Modern only" have no WordStar Ctrl equivalent.
 
+While a chord waits for its second key, a key that is no letter, digit or sign cancels the chord and does nothing else: arrows, Tab, Enter, function keys, Option keys and characters such as é. Delete and Backspace complete a chord (^Q Del), Enter completes ^P and ^O, and F1 asks for the command to explain.
+
 ### K Chord -- Block and File Operations
 
 | Key | WordStar | Modern | Description |

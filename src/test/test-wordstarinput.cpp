@@ -243,7 +243,7 @@ TEST_CASE("GUI key - Option keys type the macOS character unless WordTsar uses t
         SendKey(editor, Qt::Key_K, Qt::AltModifier, QString::fromUtf8("˚"));
         CHECK(editor.mInput->CheckControlMode() == true);
         SendKey(editor, Qt::Key_S, Qt::AltModifier, QString::fromUtf8("ß"));
-        CommitText(editor, QString::fromUtf8("ö"));
+        CHECK(editor.mInput->CheckControlMode() == false);
         CHECK(editor.GetDocument()->GetText() == before);
     }
 
@@ -631,6 +631,12 @@ public:
         mNotImplemented.push_back(command);
     }
 
+    void InvalidCommand(const std::string& command) override
+    {
+        mInvalid.push_back(command);
+    }
+
+    std::vector<std::string> mInvalid;
     int mPreferences = 0;
     std::vector<std::string> mNotImplemented;
 };
@@ -670,4 +676,50 @@ TEST_CASE("cWordStarInput - ^OA opens nothing; ^OL and ^ONV are not implemented"
 
     CHECK(MacroKeysPass("ab^OAc") == true);
     CHECK(MacroKeysPass("^ONC") == false);
+}
+
+
+TEST_CASE("A key that is no command cancels a waiting chord and is ignored, Enter completes ^P and ^O")
+{
+    ensureQApplication();
+
+    cKeyCountEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("one two");
+    doc->SetPosition(3);
+    const std::string before = doc->GetText();
+
+    auto idle = [&](void)
+    {
+        return (editor.GetInput()->CheckControlMode() == false) && (doc->GetText() == before) &&
+               (doc->GetPosition() == 3) && (editor.mHelpDisplay != HELP_CTRLK);
+    };
+
+    for (const sKeyStroke& key : { SpecialKeyStroke(SPECIAL_RIGHT), SpecialKeyStroke(SPECIAL_ENTER),
+                                   SpecialKeyStroke(SPECIAL_TAB), SpecialKeyStroke(SPECIAL_F5),
+                                   TextKeyStroke("\xC3\xA9"), TextKeyStroke("x", false, false, true) })
+    {
+        editor.FeedKey(CharKeyStroke(CTRL_K));
+        CHECK(editor.FeedKey(key) == true);
+        CHECK(idle());
+        editor.GetInput()->CancelPrefix();
+    }
+
+    // press and hold, input method
+    editor.FeedKey(CharKeyStroke(CTRL_K));
+    QInputMethodEvent commit;
+    commit.setCommitString(QString::fromUtf8("\xC3\xA9"));
+    QApplication::sendEvent(&editor, &commit);
+    CHECK(idle());
+    editor.GetInput()->CancelPrefix();
+
+    for (char prefix : { CTRL_P, CTRL_O })
+    {
+        editor.mInvalid.push_back("");
+        editor.FeedKey(CharKeyStroke(prefix));
+        editor.FeedKey(SpecialKeyStroke(SPECIAL_ENTER));
+        CHECK(idle());
+        CHECK(editor.mInvalid.back() == ((prefix == CTRL_P) ? "^P-<CR>" : "^O-<CR>"));
+        editor.GetInput()->CancelPrefix();
+    }
 }

@@ -143,6 +143,13 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
     // Handle Alt+letter: enter prefix modes or return false
     if (alt)
     {
+        // an Alt key cancels a pending chord and is ignored
+        if (CheckControlMode() == true)
+        {
+            CancelPrefix() ;
+            return true ;
+        }
+
         char lower = tolower(ch) ;
 
         if (lower == 'k')
@@ -582,6 +589,13 @@ bool cModernInput::HandleSpecialKey(eSpecialKey key, bool shift, bool ctrl, bool
 {
     UNUSED_ARGUMENT(shift) ;
     UNUSED_ARGUMENT(alt) ;
+
+    // a special key cancels a pending chord and is ignored
+    if (CheckControlMode() == true)
+    {
+        CancelPrefix() ;
+        return true ;
+    }
 
     bool handled = true ;
 

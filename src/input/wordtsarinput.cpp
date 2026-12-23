@@ -840,6 +840,13 @@ bool cWordStarInput::HandleKey(char ch, bool shift, bool alt)
     // This allows TUI users to use Alt+K/Q/O/P as equivalent to Ctrl+K/Q/O/P
     if (alt)
     {
+        // an Alt key cancels a pending chord and is ignored
+        if (CheckControlMode() == true)
+        {
+            CancelPrefix() ;
+            return true ;
+        }
+
         char lower = tolower(ch) ;
 
         if (WordStarCommand(WSCMD_ALT, lower) == WSCMD_INVALID)
@@ -1198,7 +1205,21 @@ bool cWordStarInput::HandleSpecialKey(eSpecialKey key, bool shift, bool ctrl, bo
     // Standalone Delete (no pending chord) falls through to DeleteKey below.
     if ((CheckControlMode() == true) && (key == SPECIAL_DELETE))
     {
-        return HandleKey(static_cast<char>(0x7F), shift, alt) ;
+        return HandleKey(static_cast<char>(0x7F), shift, false) ;
+    }
+
+    // Any other special key cancels a pending chord and is ignored. ^P Enter
+    // and ^O Enter are WordStar 7 commands; F1 asks for the command to explain.
+    if ((CheckControlMode() == true) && (key != SPECIAL_F1))
+    {
+        bool enterO = (key == SPECIAL_ENTER) && mControlOMode ;
+        bool enterP = (key == SPECIAL_ENTER) && mControlPMode ;
+        CancelPrefix() ;
+        if ((enterO == true) || (enterP == true))
+        {
+            mEditor->InvalidCommand((enterO == true) ? "^O-<CR>" : "^P-<CR>") ;
+        }
+        return true ;
     }
 
     if (WordStarSpecialCommand(key) == WSCMD_INVALID)

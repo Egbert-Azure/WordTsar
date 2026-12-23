@@ -4521,7 +4521,8 @@ void cEditorCtrl::FinishCommand(bool postUpdate)
 /// CJK input methods. The preedit string is shown at the caret and is not
 /// in the document or the undo history. The commit string replaces the
 /// event's replacement range, relative to the cursor, as one undo step.
-/// Nothing is typed while a ^K, ^Q, ^O or ^P prefix is pending.
+/// Nothing is typed while a ^K, ^Q, ^O or ^P prefix is pending; a commit
+/// cancels the prefix.
 ///
 /// @see https://doc.qt.io/qt-6/qinputmethodevent.html
 ///
@@ -4549,6 +4550,10 @@ void cEditorCtrl::inputMethodEvent(QInputMethodEvent* event)
         }
         else
         {
+            if (commit)
+            {
+                CancelPrefix() ;
+            }
             mDoDrawCaret = false ;
             update() ;
         }
