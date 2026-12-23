@@ -125,11 +125,13 @@ Release history for WordTsar, in reverse chronological order.
 - In ws, a paste in overwrite mode that stalls for more than a second can overwrite too much text.
 - In ws, a paste that stalls inside a character such as an umlaut loses that character.
 - An RTF file saved by an earlier version still opens with a blank line after every paragraph.
+- When a document is saved as RTF, header lines repeat when body text sits between them.
 - A paragraph in a Word file that starts with "." can become a dot command, also right after a page break.
 - A Wingdings symbol from a Word file can be lost when the document is saved as WordStar.
 - In a long document the page layout can stop early after edits.
 - In ws, ^QX can stop short of the last visible line after ^Z.
 - After lines are inserted above a .pn, the page number shown on the screen can stay the old one until the next full layout.
+- After a crash of ws, the Print Preview PDF stays in the temporary folder.
 - At help level 0, block commands still work on a hidden block.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
