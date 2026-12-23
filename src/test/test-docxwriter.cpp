@@ -674,3 +674,51 @@ TEST_CASE("RTF writer - a block over bold text and two paragraphs reads back wit
     CHECK(text == "words end\nSecond") ;
     CHECK(bold == "words") ;
 }
+
+
+TEST_CASE("RTF round trip - a saved document reads back with the same paragraphs")
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_rtf_paragraphs.rtf" ;
+
+    // the text lines, with hard returns as \n and without formatting codes
+    auto lines = [](cDocument *doc)
+    {
+        std::string text ;
+        for (PARAGRAPH_T para = 0 ; para < doc->GetNumberofParagraphs() ; para++)
+        {
+            std::string paragraph = doc->GetParagraphText(para) ;
+            if (!paragraph.empty() && paragraph[0] == '.')
+            {
+                continue ;
+            }
+            for (char c : paragraph)
+            {
+                if (static_cast<unsigned char>(c) != MARKER_CHAR)
+                {
+                    text += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
+                }
+            }
+        }
+        return text ;
+    } ;
+
+    const std::string expected = "First line.\n\xC3\x84 second\n\nFourth\n" ;
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    doc->Insert(".h1 Header\rFirst line.\r\xC3\x84 second\r\rFourth\r") ;
+    editor.GetLayout()->LayoutDocument(doc) ;
+    REQUIRE(lines(doc) == expected) ;
+
+    cRTFFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path.string(), doc->GetTextSize())) ;
+
+    cEditorCtrl target ;
+    target.GetDocument()->Clear() ;
+    cRTFFile reader(&target) ;
+    REQUIRE(reader.LoadFile(path.string())) ;
+    std::filesystem::remove(path) ;
+
+    CHECK(lines(target.GetDocument()) == expected) ;
+}

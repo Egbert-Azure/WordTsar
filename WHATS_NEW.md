@@ -12,6 +12,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in an RTF file, a paragraph that starts with an umlaut, a quote, a tab, a field or another escaped character was joined to the paragraph before it.
 - Fixed: in an RTF file, the character after a Unicode character was lost when the file gives no replacement character for it (\uc0), and further replacement characters showed as text.
 - Fixed: a byte FF in an RTF file ended it, and the rest of the text was not loaded.
+- Fixed: a document saved as RTF had a blank line after every paragraph when it was opened again. Files saved before still open with those blank lines.
 
 ### Merged from upstream WordTsar 0.5.1926
 

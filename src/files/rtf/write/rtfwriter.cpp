@@ -986,7 +986,8 @@ void cRTFWriter::CreateRTF(void)
 ///
 /// @brief
 /// Writes a text paragraph to RTF, processing control codes, special
-/// characters, and Unicode code points.
+/// characters, and Unicode code points. The hard return that ends the
+/// paragraph is the \par, not a character.
 /////////////////////////////////////////////////////////////////////////////
 void cRTFWriter::CreateText(std::string &text, bool endParagraph)
 {
@@ -996,7 +997,12 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
      // go through a character at a time (byte-level iteration with UTF-8 decoding)
     size_t pos = 0 ;
     size_t textStart = 0 ;              // first byte after leading raw bytes and kept sequences
-    while (pos < text.size())
+    size_t size = text.size() ;
+    if (size > 0 && text[size - 1] == static_cast<char>(HARD_RETURN))
+    {
+        size-- ;
+    }
+    while (pos < size)
     {
         unsigned char byte = static_cast<unsigned char>(text[pos]) ;
 
