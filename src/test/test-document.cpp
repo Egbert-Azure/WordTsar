@@ -11141,3 +11141,16 @@ TEST_CASE("Delete refuses a negative position or length")
     CHECK(doc.Delete(-1, 2) == false) ;
     CHECK(doc.GetParagraphText(0).rfind("abc", 0) == 0) ;
 }
+
+
+TEST_CASE("A typed hard return reports the paragraph it split")
+{
+    cDocument doc ;
+    doc.Insert("one\rtwo\r") ;
+    cTestListener listener ;
+    doc.AddListener(&listener) ;
+    doc.SetPosition(1) ;
+    doc.Insert(static_cast<CHAR_T>(HARD_RETURN)) ;
+    CHECK(listener.mLastParagraph == 0) ;
+    doc.RemoveListener(&listener) ;
+}

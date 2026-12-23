@@ -812,8 +812,9 @@ void cDocument::Insert(CHAR_T ch)
         RecordMerge(cursorBefore - 1, charBefore, cursorBefore) ;
     }
 
-    // notify listeners of document content change
-    NotifyChanged(GetParagraphFromPosition(mCurrentPosition)) ;
+    // notify listeners of document content change; after a hard return the
+    // caret is in the next paragraph
+    NotifyChanged(GetParagraphFromPosition(cursorBefore)) ;
 }
 
 
