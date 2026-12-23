@@ -5317,6 +5317,33 @@ size_t cDocument::GetCodePoints(const std::string& text, std::u32string& codepoi
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text    [IN] the paragraph text (UTF-8)
+/// @param  offsets [IN] the byte offset of each grapheme in text
+///
+/// @return std::u32string - the first code point of each grapheme
+///
+/// @brief
+/// Reduce a paragraph to one code point per grapheme, so that an index into
+/// the result is a grapheme index.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::u32string FirstCodePoints(const std::string &text, const std::vector<POSITION_T> &offsets)
+{
+    std::u32string result ;
+    result.reserve(offsets.size()) ;
+    for (POSITION_T offset : offsets)
+    {
+        size_t start = static_cast<size_t>(offset) ;
+        std::u32string one ;
+        unicode::utf8::decode(text.data() + start, std::min(static_cast<size_t>(4), text.size() - start), one) ;
+        result += one.empty() ? U'\uFFFD' : one.front() ;
+    }
+    return result ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  para    [IN] the paragraph we are looking at
 /// @param wordstarts [OUT] the position in the buffer of each word
 ///
@@ -5334,7 +5361,9 @@ size_t cDocument::GetWordPositions(PARAGRAPH_T para, std::vector<POSITION_T> &wo
 
     std::string text = GetParagraphText(para) ;
 
-    std::u32string utf32 = unicode::utf8::decode(text) ;
+    std::vector<POSITION_T> offsets ;
+    GetParagraphGraphemeOffsets(para, offsets) ;
+    std::u32string utf32 = FirstCodePoints(text, offsets) ;
 
     // Replace MARKER_CHAR with 'A' so the word boundary algorithm treats
     // control codes as regular letters (not break points). Without this,
@@ -5598,7 +5627,9 @@ POSITION_T cDocument::GetWordEndPosition(POSITION_T pos)
     MY_ASSERT(para < static_cast<POSITION_T>(mParagraphData.size()))
 
     std::string text = GetParagraphText(para);
-    std::u32string utf32 = unicode::utf8::decode(text);
+    std::vector<POSITION_T> offsets;
+    GetParagraphGraphemeOffsets(para, offsets);
+    std::u32string utf32 = FirstCodePoints(text, offsets);
 
     POSITION_T size = static_cast<POSITION_T>(utf32.length());
     POSITION_T paraStart = mParagraphData[para].index;
@@ -5672,7 +5703,9 @@ bool cDocument::GetWordBoundsAtPosition(POSITION_T pos, POSITION_T &wordStart, P
 {
     PARAGRAPH_T para = GetParagraphFromPosition(pos);
     std::string text = GetParagraphText(para);
-    std::u32string utf32 = unicode::utf8::decode(text);
+    std::vector<POSITION_T> offsets;
+    GetParagraphGraphemeOffsets(para, offsets);
+    std::u32string utf32 = FirstCodePoints(text, offsets);
 
     POSITION_T size = static_cast<POSITION_T>(utf32.length());
     POSITION_T paraStart = mParagraphData[para].index;

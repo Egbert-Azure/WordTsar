@@ -11175,3 +11175,36 @@ TEST_CASE("Paste leaves suppressed notifications suppressed")
     doc.SetSuppressNotify(false) ;
     doc.RemoveListener(&listener) ;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// A flag (2 code points), a family emoji (5) and an e with a combining dot
+/// below and acute are one character each.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Word positions count characters after emoji and combining characters")
+{
+    std::string lead = "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6 "
+                       "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7 "
+                       "\xE1\xBA\xB9\xCC\x81 " ;
+    cDocument doc ;
+    doc.Insert(lead + "alpha beta\r") ;
+
+    // flag 0, family 2, accented e 4, alpha 6-10, beta 12-15
+    std::vector<POSITION_T> starts ;
+    doc.GetWordPositions(0, starts) ;
+    CHECK(std::find(starts.begin(), starts.end(), 6) != starts.end()) ;
+    CHECK(std::find(starts.begin(), starts.end(), 12) != starts.end()) ;
+    CHECK(doc.GetNextWordPosition(6) == 12) ;
+    CHECK(doc.GetPrevWordPosition(12) == 6) ;
+    CHECK(doc.GetWordEndPosition(6) == 11) ;
+    CHECK(doc.GetWordEndPosition(12) == 16) ;
+
+    POSITION_T start = 0 ;
+    POSITION_T end = 0 ;
+    REQUIRE(doc.GetWordBoundsAtPosition(13, start, end)) ;
+    CHECK(start == 12) ;
+    CHECK(end == 16) ;
+}
