@@ -1339,8 +1339,9 @@ bool cTextFile::SaveFile(std::string filename, POSITION_T length)
 ///
 /// @param  losses [out] what SaveFile() leaves out of the document: style
 ///                      and index codes, font and colour changes, notes,
-///                      and paragraph numbers and index entries kept from
-///                      a WordStar file
+///                      and paragraph numbers, index entries, paragraph
+///                      styles and the style library kept from a WordStar
+///                      file
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTextFile::CheckSave(std::vector<std::string> &losses)
@@ -1354,6 +1355,8 @@ void cTextFile::CheckSave(std::vector<std::string> &losses)
     AddLoss(losses, "Comments and annotations", count.comments) ;
     AddLoss(losses, "Index marks", count.index) ;
     AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+    AddLoss(losses, "Paragraph styles", count.styles) ;
+    AddLoss(losses, "Style library", count.styleLibrary) ;
 }
 
 /////////////////////////////////////////////////////////////////////////////

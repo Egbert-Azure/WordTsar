@@ -252,8 +252,9 @@ std::string cRTFFile::BlockRTF(POSITION_T start, POSITION_T end)
 ///                      comments and annotations, variables other than date,
 ///                      time, page number and file name, index marks, line
 ///                      feed and non-breaking space codes, control bytes,
-///                      paragraph numbers and index entries kept from a
-///                      WordStar file, and characters above U+FFFF (\u
+///                      paragraph numbers, index entries, paragraph styles
+///                      and the style library kept from a WordStar file, and
+///                      characters above U+FFFF (\u
 ///                      holds 16 bits)
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -267,6 +268,8 @@ void cRTFFile::CheckSave(std::vector<std::string> &losses)
     AddLoss(losses, "Line feed and non-breaking space codes", count.lineCodes) ;
     AddLoss(losses, "Control characters", count.controlBytes) ;
     AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+    AddLoss(losses, "Paragraph styles", count.styles) ;
+    AddLoss(losses, "Style library", count.styleLibrary) ;
     AddLoss(losses, "Characters above U+FFFF, such as emoji", count.wideCharacters) ;
 }
 

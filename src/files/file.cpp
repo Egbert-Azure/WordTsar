@@ -192,6 +192,9 @@ void cFile::CountContent(sContentCount &count)
         return ;
     }
 
+    count.styles = mDocument->GetStyleTagCount() ;
+    count.styleLibrary = mDocument->GetStyleLibrary().empty() ? 0 : 1 ;
+
     bool on[STYLE_END_OF_STYLES] = {} ;
     POSITION_T size = mDocument->GetTextSize() ;
     for (POSITION_T pos = 0; pos < size; pos++)

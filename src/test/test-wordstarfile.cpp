@@ -44,6 +44,8 @@
 #include "src/core/utils/safefile.h"
 #include "src/files/docxfile.h"
 #include "src/files/rtf/write/rtfwriter.h"
+#include "src/files/rtffile.h"
+#include "src/files/textfile.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include "src/gui/editor/editorctrl.h"
 #include "src/gui/print/pdfprintout.h"
@@ -1140,6 +1142,26 @@ TEST_CASE("cWordstarFile - a recovered document saves its paragraph styles and s
     unsetenv("WORDTSAR_RECOVERY_DIR");
     std::filesystem::remove(path);
     std::filesystem::remove_all(dir);
+}
+
+
+TEST_CASE("cWordstarFile - the text and RTF and Word format warning names paragraph styles and the style library")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    editor.GetDocument()->Clear();
+    std::string input = WordStar7File(StyleTag(1) + "One\x0D\x0A" + StyleTag(2) + "Two\x0D\x0A") + kStyleLibrary;
+    REQUIRE(RoundTrip(editor, input) == input);
+
+    cTextFile text(&editor);
+    cRTFFile rtf(&editor);
+    cDOCXFile docx(&editor);
+    for (cFile* format : std::initializer_list<cFile*>{&text, &rtf, &docx})
+    {
+        std::vector<std::string> losses;
+        format->CheckSave(losses);
+        CHECK((losses == std::vector<std::string>{"Paragraph styles (2)", "Style library (1)"}));
+    }
 }
 
 

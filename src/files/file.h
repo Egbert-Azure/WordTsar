@@ -82,6 +82,8 @@ protected:
         size_t lineCodes = 0 ;          // line feed and non-breaking space codes
         size_t controlBytes = 0 ;       // raw control bytes from a text file
         size_t sequences = 0 ;          // paragraph numbers and index entries kept as read
+        size_t styles = 0 ;             // paragraph styles kept from a WordStar file
+        size_t styleLibrary = 0 ;       // 1 with a style library
         size_t variables = 0 ;          // all variables
         size_t otherVariables = 0 ;     // variables other than date, time, page number and file name
         size_t wideCharacters = 0 ;     // characters above U+FFFF

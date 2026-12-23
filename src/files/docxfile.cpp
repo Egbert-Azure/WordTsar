@@ -533,8 +533,9 @@ static bool DocxTakesDotCommand(const std::string &text)
 /// @param  losses [out] what the Word writer leaves out of the document:
 ///                      comments and annotations, variables, index marks,
 ///                      line feed and non-breaking space codes, control
-///                      bytes, paragraph numbers and index entries kept from
-///                      a WordStar file, comment lines and the dot commands
+///                      bytes, paragraph numbers, index entries, paragraph
+///                      styles and the style library kept from a WordStar
+///                      file, comment lines and the dot commands
 ///                      DocxTakesDotCommand() does not take
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -589,6 +590,8 @@ void cDOCXFile::CheckSave(std::vector<std::string> &losses)
     AddLoss(losses, "Line feed and non-breaking space codes", count.lineCodes) ;
     AddLoss(losses, "Control characters", count.controlBytes) ;
     AddLoss(losses, "Paragraph numbers and index entries", count.sequences) ;
+    AddLoss(losses, "Paragraph styles", count.styles) ;
+    AddLoss(losses, "Style library", count.styleLibrary) ;
     AddLoss(losses, "Comment lines", commentLines) ;
     std::string list ;
     for (size_t i = 0; i < names.size() && i < 6; i++)
