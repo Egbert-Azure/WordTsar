@@ -2504,6 +2504,12 @@ static int DetectClipboardTool(void)
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::ClipboardCopy(void)
 {
+    if (RefuseHiddenBlock() == true)
+    {
+        return;
+    }
+    cHiddenBlockShown shown(mDocument);
+
     if (!mDocument)
     {
         return;

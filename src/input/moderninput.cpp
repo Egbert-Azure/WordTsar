@@ -516,8 +516,11 @@ bool cModernInput::HandleKey(char ch, bool shift, bool alt)
         case CTRL_X :
         {
             // Cut = Copy + Delete
-            mEditor->ClipboardCopy() ;
-            mEditor->DeleteBlock() ;
+            if (mEditor->RefuseHiddenBlock() == false)
+            {
+                mEditor->ClipboardCopy() ;
+                mEditor->DeleteBlock() ;
+            }
             handled = true ;
             break ;
         }

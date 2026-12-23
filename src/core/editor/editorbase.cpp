@@ -5181,6 +5181,12 @@ void cEditorBase::CopyBlock(void)
         return;
     }
 
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
+
     if (IsColumnBlock())
     {
         ColumnCopyOrMove(false) ;
@@ -5213,6 +5219,12 @@ void cEditorBase::MoveBlock(void)
         return;
     }
 
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
+
     if (IsColumnBlock())
     {
         ColumnCopyOrMove(true) ;
@@ -5244,6 +5256,12 @@ void cEditorBase::DeleteBlock(void)
     {
         return;
     }
+
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
 
     if (IsColumnBlock())
     {
@@ -5313,6 +5331,48 @@ void cEditorBase::UnSetBlock(void)
         mDocument->UnsetBlock();
     }
 }
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the block is hidden (the command must do nothing)
+///
+/// @brief
+/// Shows "Hidden block. Press ^KH and try again." when the block is hidden
+/// with ^KH. At help level 0 block commands work on a hidden block
+/// (cHiddenBlockShown), as in WordStar 7.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::RefuseHiddenBlock(void)
+{
+    if (!mDocument || (mDocument->mBlockHidden == false) || (mHelpLevel == 0))
+    {
+        return false ;
+    }
+
+    ShowMessage("Hidden block", "Hidden block. Press ^KH and try again.") ;
+    return true ;
+}
+
+
+cHiddenBlockShown::cHiddenBlockShown(cDocument* document)
+    : mDocument(nullptr)
+{
+    if ((document != nullptr) && (document->mBlockHidden == true))
+    {
+        document->ToggleHideBlock() ;
+        mDocument = document ;
+    }
+}
+
+
+cHiddenBlockShown::~cHiddenBlockShown(void)
+{
+    if ((mDocument != nullptr) && (mDocument->mBlockSet == true))
+    {
+        mDocument->ToggleHideBlock() ;
+    }
+}
+
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -5407,6 +5467,12 @@ void cEditorBase::SentenceCaseBlock(void)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::ConvertBlockCase(std::string (cDocument::*convert)(const std::string &))
 {
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
+
     if (!mDocument || mDocument->mBlockSet == false)
     {
         return ;
@@ -5714,6 +5780,12 @@ void cEditorBase::GotoSavePosition(int offset)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::SortBlock(bool ascending)
 {
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
+
     if (!mDocument || mDocument->mBlockSet == false)
     {
         return ;
@@ -6307,6 +6379,12 @@ bool cEditorBase::IsPageBreakDotCommand(PARAGRAPH_T para)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::WriteBlockToFile(void)
 {
+    if (RefuseHiddenBlock() == true)
+    {
+        return ;
+    }
+    cHiddenBlockShown shown(mDocument) ;
+
     if (!mDocument || mDocument->mBlockSet == false)
     {
         ShowError("Write Block", "No block is marked.") ;

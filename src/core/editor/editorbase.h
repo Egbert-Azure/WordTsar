@@ -457,6 +457,7 @@ public:
     void SetBeginBlock(void);
     void SetEndBlock(void);
     void UnSetBlock(void);
+    bool RefuseHiddenBlock(void);   // true and a message if the block is hidden (not at help level 0)
     void ToggleHideBlock(void);
     void UpperCaseBlock(void);
     void LowerCaseBlock(void);
@@ -858,6 +859,27 @@ protected:
     int mStatusMessageTimer;                // Countdown frames to clear message
     bool mStatusBusy;                       // True when busy indicator should be shown
     bool mStatusError;                      // True when the status message reports an error
+};
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @class cHiddenBlockShown
+///
+/// @brief
+/// Marks a hidden block (^KH) for as long as a block command runs at help
+/// level 0, and hides what is left of it afterwards.
+///
+/////////////////////////////////////////////////////////////////////////////
+class cHiddenBlockShown
+{
+public:
+    explicit cHiddenBlockShown(cDocument* document);
+    ~cHiddenBlockShown(void);
+    cHiddenBlockShown(const cHiddenBlockShown&) = delete;
+    cHiddenBlockShown& operator=(const cHiddenBlockShown&) = delete;
+
+private:
+    cDocument* mDocument;           // nullptr when the block was not hidden
 };
 
 #endif // EDITORBASE_H

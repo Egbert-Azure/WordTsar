@@ -20116,3 +20116,40 @@ TEST_CASE("Block move leaves the moved text marked")
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "two threeone ");
     CHECK(doc->mBlockSet == false);
 }
+
+
+TEST_CASE("A hidden block is protected with a message except at help level 0")
+{
+    ensureQApplication();
+    cReplaceAnswerEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("one two");
+    doc->SetPosition(0);
+    doc->SetBeginBlock();
+    doc->SetPosition(4);
+    doc->SetEndBlock();
+    editor.ToggleHideBlock();
+    doc->SetPosition(7);
+
+    using tCommand = void (cEditorBase::*)(void);
+    for (tCommand command : { static_cast<tCommand>(&cEditorBase::CopyBlock), static_cast<tCommand>(&cEditorBase::MoveBlock),
+                              static_cast<tCommand>(&cEditorBase::DeleteBlock), static_cast<tCommand>(&cEditorBase::WriteBlockToFile),
+                              static_cast<tCommand>(&cEditorBase::UpperCaseBlock), static_cast<tCommand>(&cEditorBase::ClipboardCopy) })
+    {
+        editor.mMessage.clear();
+        (editor.*command)();
+        CHECK(editor.mMessage == "Hidden block. Press ^KH and try again.");
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "one two");
+        CHECK(doc->mBlockHidden == true);
+    }
+
+    editor.mHelpLevel = 0;
+    editor.mMessage.clear();
+    editor.CopyBlock();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "one twoone ");
+    CHECK(doc->mBlockHidden == true);
+    editor.DeleteBlock();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "twoone ");
+    CHECK(doc->mBlockHidden == false);
+    CHECK(editor.mMessage.empty());
+}

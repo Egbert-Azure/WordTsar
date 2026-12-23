@@ -6092,6 +6092,12 @@ QMimeData* cEditorCtrl::ClipboardMimeData(void)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::ClipboardCopy(void)
 {
+    if (RefuseHiddenBlock() == true)
+    {
+        return;
+    }
+    cHiddenBlockShown shown(mDocument);
+
     QMimeData* mime = ClipboardMimeData() ;
     if (mime != nullptr)
     {
@@ -6952,7 +6958,7 @@ void cEditorCtrl::GotoPage(void)
 ///   0 - Same as 1, plus the status line is hidden too -- WordTsar's own
 ///       choice for "as minimal as it gets," not from the manual, which
 ///       instead distinguishes 0 by letting you operate on hidden blocks
-///       without confirmation (not modeled here).
+///       (RefuseHiddenBlock).
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::ChangeHelpLevel(void)
