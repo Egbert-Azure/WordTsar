@@ -19,6 +19,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "terminaldriver.h"
+#include "utf8helper.h"
 
 #include <string>
 
@@ -106,10 +107,11 @@ static std::string ColumnSequence(int col)
 /// The bytes for one cell. Plain ASCII is written as is. A wide cell blanks
 /// its tail first, then is written at its column. After anything other than
 /// plain ASCII the cursor is moved to the next cell, so a terminal that
-/// draws the grapheme at another width moves no other cell.
+/// draws the grapheme at another width moves no other cell. A terminal that
+/// adds up codepoint widths gets only the first part of the grapheme.
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::string cTerminalDriver::CellText(const sCell& cell, int col)
+std::string cTerminalDriver::CellText(const sCell& cell, int col) const
 {
     if (cell.textUtf8.empty() == true)
     {
@@ -122,12 +124,14 @@ std::string cTerminalDriver::CellText(const sCell& cell, int col)
         return cell.textUtf8;
     }
 
+    const std::string text = (mSummedWidths == true) ? cUtf8Helper::FirstPart(cell.textUtf8) : cell.textUtf8;
+
     if (cell.width > 1)
     {
-        return ColumnSequence(col + 1) + " " + ColumnSequence(col) + cell.textUtf8 + ColumnSequence(col + cell.width);
+        return ColumnSequence(col + 1) + " " + ColumnSequence(col) + text + ColumnSequence(col + cell.width);
     }
 
-    return cell.textUtf8 + ColumnSequence(col + 1);
+    return text + ColumnSequence(col + 1);
 }
 
 }

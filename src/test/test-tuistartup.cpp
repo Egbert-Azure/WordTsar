@@ -1813,13 +1813,20 @@ namespace
 class cTestTerminal
 {
 public:
-    cTestTerminal(void)
+    typedef std::function<std::string(const std::string&)> tAnswer;
+
+    // answer: what the terminal sends back when it is asked who it is
+    explicit cTestTerminal(tAnswer answer = nullptr)
+        : mAnswer(std::move(answer))
     {
         int slave = -1;
         winsize size{};
         size.ws_row = 25;
         size.ws_col = 80;
         REQUIRE(openpty(&mMaster, &slave, nullptr, nullptr, &size) == 0);
+        const char* term = std::getenv("TERM");
+        mTerm = (term != nullptr) ? term : "";
+        setenv("TERM", "xterm-256color", 1);
         std::fflush(stdout);
         mSavedStdin = dup(STDIN_FILENO);
         mSavedStdout = dup(STDOUT_FILENO);
@@ -1835,6 +1842,7 @@ public:
         dup2(mSavedStdout, STDOUT_FILENO);
         close(mSavedStdin);
         close(mSavedStdout);
+        setenv("TERM", mTerm.c_str(), 1);
         mStop = true;
         mReader.join();
         close(mMaster);
@@ -1850,6 +1858,12 @@ public:
         return text;
     }
 
+    // The terminal sends bytes
+    void Send(const std::string& bytes)
+    {
+        CHECK(write(mMaster, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()));
+    }
+
 private:
     void Read(void)
     {
@@ -1862,10 +1876,20 @@ private:
             {
                 std::lock_guard<std::mutex> guard(mLock);
                 mOutput.append(bytes, static_cast<size_t>(count));
+                mAsked.append(bytes, static_cast<size_t>(count));
+                if ((mAnswer != nullptr) && (mAsked.find("\x1b[c") != std::string::npos))
+                {
+                    const std::string reply = mAnswer(mAsked);
+                    mAsked.clear();
+                    CHECK(write(mMaster, reply.data(), reply.size()) == static_cast<ssize_t>(reply.size()));
+                }
             }
         }
     }
 
+    tAnswer mAnswer;
+    std::string mTerm;
+    std::string mAsked;
     int mMaster = -1;
     int mSavedStdin = -1;
     int mSavedStdout = -1;
@@ -1924,5 +1948,79 @@ TEST_CASE("TUI terminal - ws runs on the alternate screen and gives the terminal
             CAPTURE(std::string(sequence + 1));
             CHECK(ended[index].find(sequence) < mainScreen);
         }
+    }
+}
+
+
+TEST_CASE("TUI terminal - joined emoji are measured at the start and typed keys are kept")
+{
+    const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9";
+    const std::string man = "\xF0\x9F\x91\xA8";
+
+    struct sCase
+    {
+        const char* name;
+        cTestTerminal::tAnswer answer;
+        const char* late;           // arrives after the start
+        std::string drawn;
+        std::string keys;
+        bool clusters;
+    };
+    const sCase cases[] = {
+        {"adds up the widths", [](const std::string& asked) -> std::string
+            {
+                return (asked.find("\x1b[6n") == std::string::npos) ? "k\x1b[?1;2c"
+                                                                    : "\x1b[1;5Rm\x1b[1;7R\x1b[1;3R\x1b[?1;2c";
+            }, "", man, "km", false},
+        {"draws one emoji", [](const std::string& asked) -> std::string
+            {
+                return (asked.find("\x1b[6n") == std::string::npos) ? "\x1b[?1;2c"
+                                                                    : "\x1b[1;3R\x1b[1;3R\x1b[1;3R\x1b[?1;2c";
+            }, "", family, "", false},
+        {"offers mode 2027", [](const std::string&) -> std::string { return "\x1b[?2027;2$y\x1b[?62c"; },
+            "", family, "", true},
+        {"does not answer in time", nullptr, "k\x1b[?2027;2$y\x1b[?1;2c\x1b[1;5R", family, "k", false},
+    };
+
+    for (const sCase& item : cases)
+    {
+        std::string drawn;
+        std::string closed;
+        std::string keys;
+        std::chrono::milliseconds taken{0};
+        {
+            cTestTerminal terminal(item.answer);
+            wordstartui::cTerminalDriverPosix driver;
+            const auto start = std::chrono::steady_clock::now();
+            driver.Open();
+            taken = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+            terminal.Take();
+
+            std::vector<wordstartui::sCellRun> runs = ScreenOfText(1, 1);
+            runs[0].cells[0].textUtf8 = family;
+            runs[0].cells[0].width = 2;
+            driver.Present(runs);
+            driver.Flush();
+            drawn = terminal.Take();
+
+            terminal.Send(item.late);
+            for (int count = 0; count < 12; ++count)
+            {
+                wordstartui::sInputEvent event{};
+                if (driver.ReadEvent(event, 20) == true)
+                {
+                    keys += (event.type == wordstartui::INPUT_TYPE_TEXT) ? event.textUtf8 : "?";
+                }
+            }
+            driver.Close();
+            closed = terminal.Take();
+        }
+
+        std::string name = item.name;
+        CAPTURE(name);
+        CHECK(taken < std::chrono::milliseconds(3000));
+        CHECK(drawn.find(item.drawn + "\x1b[3G") != std::string::npos);
+        CHECK(keys == item.keys);
+        CHECK((closed.find("\x1b[?2027l") != std::string::npos) == item.clusters);
     }
 }

@@ -27,7 +27,9 @@
 #include "src/core/include/utils.h"
 #include "src/tui/editor/posix/runprogram.h"
 
+#include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <clocale>
 #include <csignal>
 #include <cstdio>
@@ -45,6 +47,21 @@ volatile sig_atomic_t gResizePending = 0;
 // Terminal settings before Open(), for EmergencyRestore()
 termios gCrashTermios;
 volatile sig_atomic_t gTerminalOpen = 0;
+volatile sig_atomic_t gClustersOn = 0;
+
+// The longest wait for the answers to one round of questions
+const int REPLY_TIMEOUT_MS = 1000;
+
+// Device Attributes: every terminal answers it, so it ends each round
+const std::string DEVICE_ATTRIBUTES = "\x1b[c";
+
+// Graphemes of several codepoints: a skin tone, a joined family, a flag
+const std::vector<std::string> WIDTH_SAMPLES =
+{
+    "\xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD",
+    "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7",
+    "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6"
+};
 
 // Bracketed paste markers
 const std::string PASTE_START = "\x1b[200~";
@@ -88,6 +105,7 @@ cTerminalDriverPosix::cTerminalDriverPosix(void)
     mOpen = false;
     mHaveOriginalTermios = false;
     mCursorVisible = true;
+    mClustersOn = false;
     mLastReadTimedOut = false;
     mInPaste = false;
     mCursorShape = CURSOR_SHAPE_DEFAULT;
@@ -269,7 +287,132 @@ bool cTerminalDriverPosix::Open(void)
     WriteString("\x1b[H");
     Flush();
 
+    const char* term = std::getenv("TERM");
+    if ((term != nullptr) && (std::string(term) != "dumb") && (isatty(STDOUT_FILENO) == 1))
+    {
+        MeasureTerminal();
+    }
+
     return true;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Find out how the terminal draws a grapheme of several codepoints. Mode
+/// 2027 (grapheme clusters) is turned on where it is offered; otherwise the
+/// cursor column after each sample shows whether the widths are added up.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::MeasureTerminal(void)
+{
+    // A terminal that does not know the request may print part of it
+    WriteString("\x1b[?2027$p\x1b[2J\x1b[H" + DEVICE_ATTRIBUTES);
+    Flush();
+
+    std::vector<std::string> replies;
+    if (ReadReplies(replies) == false)
+    {
+        return;
+    }
+
+    for (const std::string& reply : replies)
+    {
+        if (reply == "\x1b[?2027;2$y")
+        {
+            WriteString("\x1b[?2027h");
+            Flush();
+            mClustersOn = true;
+            gClustersOn = 1;
+        }
+        if ((mClustersOn == true) || (reply == "\x1b[?2027;1$y") || (reply == "\x1b[?2027;3$y"))
+        {
+            return;
+        }
+    }
+
+    for (const std::string& sample : WIDTH_SAMPLES)
+    {
+        WriteString("\x1b[1;1H" + sample + "\x1b[6n");
+    }
+    WriteString("\x1b[2J\x1b[H" + DEVICE_ATTRIBUTES);
+    Flush();
+
+    // A column past the third: the sample took more than two cells
+    replies.clear();
+    ReadReplies(replies);
+    mSummedWidths = (replies.size() == WIDTH_SAMPLES.size()) &&
+                    std::any_of(replies.begin(), replies.end(), [](const std::string& reply)
+    {
+        const size_t semicolon = reply.find(';');
+        return (semicolon != std::string::npos) && (std::atoi(reply.c_str() + semicolon + 1U) > 3);
+    });
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  replies [out] the answers of the terminal, without the last one
+///
+/// @return true when the terminal answered Device Attributes in time
+///
+/// @brief
+/// Read the answers to one round of questions. Everything else that arrives,
+/// such as typed keys, is pending for ReadEvent(), in order.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cTerminalDriverPosix::ReadReplies(std::vector<std::string>& replies)
+{
+    std::vector<uint8_t> keys;
+    keys.swap(mPendingBytes);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(REPLY_TIMEOUT_MS);
+    std::string sequence;       // an escape sequence that is not complete
+    bool answered = false;
+
+    while (answered == false)
+    {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        uint8_t byte = 0;
+        if ((left.count() <= 0) || (ReadSequenceByte(byte, static_cast<int>(left.count())) == false))
+        {
+            break;
+        }
+
+        if (byte == 0x1BU)
+        {
+            keys.insert(keys.end(), sequence.begin(), sequence.end());
+            sequence = "\x1b";
+            continue;
+        }
+
+        sequence.push_back(static_cast<char>(byte));
+        const bool csi = (sequence.compare(0, 2, "\x1b[") == 0);
+        if ((csi == true) && ((sequence.size() == 2U) || (byte < 0x40U) || (byte > 0x7EU)))
+        {
+            continue;
+        }
+
+        const bool question = (csi == true) && (sequence[2] == '?');
+        if ((question == true) && (byte == 'c'))
+        {
+            answered = true;
+        }
+        else if (((question == true) && (byte == 'y')) || ((csi == true) && (byte == 'R')))
+        {
+            replies.push_back(sequence);
+        }
+        else
+        {
+            keys.insert(keys.end(), sequence.begin(), sequence.end());
+        }
+        sequence.clear();
+    }
+
+    keys.insert(keys.end(), sequence.begin(), sequence.end());
+    mPendingBytes.insert(mPendingBytes.begin(), keys.begin(), keys.end());
+    return answered;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -287,6 +430,12 @@ void cTerminalDriverPosix::Close(void)
         return;
     }
 
+    if (mClustersOn == true)
+    {
+        WriteString("\x1b[?2027l");
+        mClustersOn = false;
+        gClustersOn = 0;
+    }
     WriteString("\x1b[?2004l");
     WriteString("\x1b[?1006l");
     WriteString("\x1b[?1002l");
@@ -328,7 +477,9 @@ void cTerminalDriverPosix::EmergencyRestore(void)
 
     static const char restore[] = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l"
                                   "\x1b[0m\x1b[0 q\x1b[?25h\x1b[?1049l";
-    const ssize_t written = write(STDOUT_FILENO, restore, sizeof(restore) - 1U);
+    static const char clustersOff[] = "\x1b[?2027l";
+    ssize_t written = (gClustersOn != 0) ? write(STDOUT_FILENO, clustersOff, sizeof(clustersOff) - 1U) : 0;
+    written = write(STDOUT_FILENO, restore, sizeof(restore) - 1U);
     (void)written;
     tcflush(STDIN_FILENO, TCIFLUSH);
     tcsetattr(STDIN_FILENO, TCSANOW, &gCrashTermios);
@@ -917,6 +1068,39 @@ bool cTerminalDriverPosix::ReadByte(uint8_t& byte, int timeoutMs)
     }
 
     return false;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  uint8_t& byte [out] byte read
+/// @param  int timeoutMs [in] maximum time to wait
+///
+/// @return true when a byte was read in time
+///
+/// @brief
+/// ReadByte() for the rest of a sequence: a signal does not end the wait.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cTerminalDriverPosix::ReadSequenceByte(uint8_t& byte, int timeoutMs)
+{
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    int left = timeoutMs;
+
+    while (true)
+    {
+        errno = 0;
+        if (ReadByte(byte, left) == true)
+        {
+            return true;
+        }
+        if (errno != EINTR)
+        {
+            return false;
+        }
+
+        const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        left = std::max(0, static_cast<int>(wait.count()));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

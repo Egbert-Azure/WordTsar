@@ -55,7 +55,14 @@ public:
     virtual void Flush(void) = 0;
 
 protected:
-    static std::string CellText(const sCell& cell, int col);   // the bytes that draw a cell at a column
+    std::string CellText(const sCell& cell, int col) const;    // the bytes that draw a cell at a column
+
+    // =================================================================
+    // MEMBER VARIABLES
+    // =================================================================
+
+protected:
+    bool mSummedWidths = false;     // the terminal adds up the widths of a grapheme's codepoints
 };
 
 }

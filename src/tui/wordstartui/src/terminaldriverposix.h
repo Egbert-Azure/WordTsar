@@ -59,6 +59,9 @@ public:
 private:
     void InitializeEvent(sInputEvent& event) const;
     bool ReadByte(uint8_t& byte, int timeoutMs);
+    bool ReadSequenceByte(uint8_t& byte, int timeoutMs);
+    void MeasureTerminal(void);
+    bool ReadReplies(std::vector<std::string>& replies);
     bool ReadPaste(sInputEvent& event, int timeoutMs);
     bool CompletePasteStart(uint8_t first);
     bool DecodeBytes(sInputEvent& event, const std::vector<uint8_t>& bytes);
@@ -90,6 +93,7 @@ private:
     std::string mPasteHeld;                  // first part of a possible end marker
     std::string mPasteStartSeen;             // first part of a possible start marker
     bool mCursorVisible;
+    bool mClustersOn;                        // Open() turned on grapheme cluster mode 2027
     bool mLastReadTimedOut;                  // last ReadEvent() found no input
     eCursorShape mCursorShape;
 };

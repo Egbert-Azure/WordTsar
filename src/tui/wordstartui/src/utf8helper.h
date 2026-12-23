@@ -46,6 +46,7 @@ public:
     static int TextWidth(const std::string& text);
     static std::string FitWidth(const std::string& text, int cols);
     static std::string FitWidthTail(const std::string& text, int cols);
+    static std::string FirstPart(const std::string& grapheme);
     static bool IsCombining(char32_t codepoint);
     static bool IsControl(char32_t codepoint);
     static bool IsPrintable(const std::string& text);

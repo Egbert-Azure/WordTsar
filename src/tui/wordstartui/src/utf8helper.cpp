@@ -449,6 +449,33 @@ std::string cUtf8Helper::FitWidthTail(const std::string& text, int cols)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  const std::string& grapheme [in] UTF-8 grapheme cluster
+///
+/// @return its first codepoint with the combining marks and variation
+///         selectors right after it
+///
+/// @brief
+/// The first part of a grapheme: a joined emoji keeps its first emoji, a skin
+/// tone is left out, a flag keeps its first letter.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cUtf8Helper::FirstPart(const std::string& grapheme)
+{
+    size_t index = 0;
+    size_t end = 0;
+    char32_t codepoint = 0;
+
+    while ((DecodeNext(grapheme, index, codepoint) == true) &&
+           ((end == 0) || (IsCombining(codepoint) == true) || ((codepoint >= 0xFE00U) && (codepoint <= 0xFE0FU))))
+    {
+        end = index;
+    }
+
+    return grapheme.substr(0, end);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  char32_t codepoint [in] Unicode scalar value to test
 ///
 /// @return true when the codepoint is a combining mark
