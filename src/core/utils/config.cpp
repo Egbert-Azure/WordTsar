@@ -331,6 +331,27 @@ std::string cConfig::GetConfigDir(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return the folder for logs and crash reports, created if missing; "."
+///         without a HOME
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cConfig::GetLogDir(void)
+{
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || home[0] == '\0')
+    {
+        return ".";
+    }
+
+    const std::string dir = std::string(home) + "/Library/Logs/WordTsar";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return dir;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return std::string - full path to config.ini
 ///
 /// @brief

@@ -34,6 +34,7 @@
 #include "wordtsar.h"
 #include "src/tui/wordstartui/src/terminaldriverposix.h"
 #include "src/tui/debugreport/debugreport.h"
+#include "src/core/utils/config.h"
 #include "chillout/chillout.h"
 
 
@@ -66,7 +67,7 @@ int main(int argc, char* argv[])
     wchar_t *buffer = _wgetcwd(NULL, 0);
     chillout.init(L"wsw", buffer);
 #else
-    chillout.init("wsw", "./");
+    chillout.init("wsw", cConfig::GetLogDir());
 #endif
 
     chillout.setBacktraceCallback([](const char * const stackEntry)

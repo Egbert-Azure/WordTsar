@@ -3396,13 +3396,17 @@ TEST_CASE("cWSEditorCtrl - ^QN replaces the misspelled word at the cursor with t
 }
 
 
-TEST_CASE("ws - the crash report names the issue page of this project")
+TEST_CASE("ws - the crash report goes to the log folder and names the issue page of this project")
 {
     namespace fs = std::filesystem;
     const fs::path before = fs::current_path();
     const fs::path dir = fs::temp_directory_path() / ("wstuitest-crash-" + std::to_string(getpid()));
-    fs::create_directories(dir);
-    fs::current_path(dir);
+    const fs::path logs = dir / "home" / "Library" / "Logs" / "WordTsar";
+    const std::string home = std::getenv("HOME");
+    fs::create_directories(dir / "home");
+    fs::create_directories(dir / "cwd");
+    fs::current_path(dir / "cwd");
+    setenv("HOME", (dir / "home").c_str(), 1);
 
     std::ostringstream captured;
     std::streambuf* old = std::cerr.rdbuf(captured.rdbuf());
@@ -3411,10 +3415,13 @@ TEST_CASE("ws - the crash report names the issue page of this project")
     report.Coalesce();
     std::cerr.rdbuf(old);
 
+    setenv("HOME", home.c_str(), 1);
     fs::current_path(before);
+    CHECK(fs::is_empty(dir / "cwd"));
+    CHECK(fs::exists(logs));
     fs::remove_all(dir);
 
-    CHECK(captured.str().find("A crash report has been created") != std::string::npos);
+    CHECK(captured.str().find("A crash report has been created:\n  " + (logs / "crashreport_").string()) != std::string::npos);
     CHECK(captured.str().find("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.") != std::string::npos);
     CHECK(captured.str().find('@') == std::string::npos);
 }

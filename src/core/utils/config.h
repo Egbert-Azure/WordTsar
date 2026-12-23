@@ -159,6 +159,7 @@ public:
     // --- Static utility functions ---
     static std::string GetConfigFilePath(void);
     static std::string GetConfigDir(void);
+    static std::string GetLogDir(void);        // ~/Library/Logs/WordTsar, for crash reports
     static bool ParseRGB(const char* value, short& r, short& g, short& b);
     static std::string FormatRGB(short r, short g, short b);
     static COORD_T ParseMeasurement(const char* value);

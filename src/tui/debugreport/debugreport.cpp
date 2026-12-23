@@ -69,6 +69,8 @@
 
 #include "debugreport.h"
 
+#include "src/core/utils/config.h"
+
 #define MINIZ_HEADER_FILE_ONLY 1
 #include "zip.h"
 
@@ -108,8 +110,8 @@ cTUIDebugReport::~cTUIDebugReport(void)
 /// @return nothing
 ///
 /// @brief
-/// Extract the application name from the executable path and store
-/// the current working directory. The name is used to locate core
+/// Extract the application name from the executable path and set the
+/// folder of the crash report, cConfig::GetLogDir(). The name is used to locate core
 /// dump files (systemd strips everything after the first dot).
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -126,17 +128,7 @@ void cTUIDebugReport::SetName(std::string name)
     }
 #endif
 
-    char *cwd = getcwd(NULL, 0);
-    if (cwd != nullptr)
-    {
-        mPath = cwd;
-        mPath += "/";
-        free(cwd);
-    }
-    else
-    {
-        mPath = "./";
-    }
+    mPath = cConfig::GetLogDir() + "/";
 }
 
 

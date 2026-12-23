@@ -65,6 +65,8 @@
 
 #include "debugreport.h"
 
+#include "src/core/utils/config.h"
+
 #include "ui_debugreport.h"
 
 #define MINIZ_HEADER_FILE_ONLY 1 
@@ -108,7 +110,7 @@ cDebugReport::~cDebugReport(void)
 /// @brief
 /// Display a Qt dialog for the user to enter notes about the crash.
 /// If the user clicks Accept, the notes are written to notes.txt in
-/// the current working directory. The notes file is later included
+/// the folder of the crash report. The notes file is later included
 /// in the crash report ZIP if it exists.
 ///
 /// @note This method is called from the chillout crash callback after
@@ -149,8 +151,8 @@ void cDebugReport::Show(void)
 /// @return nothing
 ///
 /// @brief
-/// Extract the application name from the executable path and store
-/// the current working directory. The name is used to locate core
+/// Extract the application name from the executable path and set the
+/// folder of the crash report, cConfig::GetLogDir(). The name is used to locate core
 /// dump files (systemd strips everything after the first dot).
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -167,22 +169,10 @@ void cDebugReport::SetName(std::string name)
     }
 #endif
 
-    char *cwd = getcwd(NULL, 0);
-    if (cwd != nullptr)
-    {
-        mPath = cwd ;
-        mPath += "/" ;
-    }
-    else
-    {
-        mPath = "./" ;      // the current folder is gone
-    }
-    std::cout << "CWD: " << mPath << std::endl;
+    mPath = cConfig::GetLogDir() + "/" ;
 //    mPath = filePath.parent_path().string();
     std::cout << "Name: " << mName << std::endl;
     std::cout << "Path: " << mPath << std::endl;
-
-    free(cwd);
 }
 
 /////////////////////////////////////////////////////////////////////////////

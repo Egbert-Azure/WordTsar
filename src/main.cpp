@@ -66,6 +66,7 @@
 #include "src/gui/wordtsar.h"
 #include "src/core/include/version.h"
 #include "src/core/include/utils.h"
+#include "src/core/utils/config.h"
 #include "src/gui/debugreport/debugreport.h"
 #include "src/gui/utils/terminatesignal.h"
 #include "src/gui/utils/maceditmenu.h"
@@ -184,7 +185,7 @@ int main(int argc, char *argv[])
     wchar_t *buffer = _wgetcwd(NULL, 0);
     chillout.init(L"WordTsar", buffer);
 #else
-    chillout.init("WordTsar", "./");
+    chillout.init("WordTsar", cConfig::GetLogDir());
 #endif
     chillout.setBacktraceCallback([](const char * const stackEntry) {
         fprintf(stderr, "my trace:  %s", stackEntry);

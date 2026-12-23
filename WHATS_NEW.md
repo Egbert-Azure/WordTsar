@@ -33,6 +33,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a damaged color, font or tab record in a WordStar file was left out without a word. The status line now says so when the file opens. The next save writes the file without the record.
 - Fixed: Undo after inserting a file (^KR or Insert > File) removed other text, and Redo did not bring the file back. One Undo now removes exactly the inserted text, with its paragraph styles and the style library it brought into a document that had none, and Redo restores them. In both apps.
 - The crash report of both apps says where to report the crash: https://github.com/Egbert-Azure/WordTsar/issues.
+- Fixed: crash reports went to the current folder, so a crash of WordTsar.app started from the Finder left none. Both apps now write the ZIP and the stack trace to ~/Library/Logs/WordTsar, and the message names the file.
 - Fixed: Code Page in the System Preferences of ws took only the internal numbers 0 to 3, and 850 silently gave code page 437. It now shows and takes 437, 737, 850 and 1252, and a message refuses any other value. Saved settings stay as they are.
 
 ### Merged from upstream WordTsar 0.5.1926
@@ -126,7 +127,6 @@ Release history for WordTsar, in reverse chronological order.
 - A Wingdings symbol from a Word file can be lost when the document is saved as WordStar.
 - In a long document the page layout can stop early after edits.
 - In ws, ^QX can stop short of the last visible line after ^Z.
-- A crash report of WordTsar.app started from the Finder cannot be written, because the current folder is not writable. The message says so.
 - At help level 0, block commands still work on a hidden block.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods

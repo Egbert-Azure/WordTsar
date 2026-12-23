@@ -20336,13 +20336,18 @@ TEST_CASE("The crash report message says created only when the ZIP was written")
     namespace fs = std::filesystem;
     const fs::path before = fs::current_path();
     const fs::path dir = fs::temp_directory_path() / ("wstest-crash-" + std::to_string(getpid()));
-    fs::create_directories(dir);
+    const fs::path logs = dir / "home" / "Library" / "Logs" / "WordTsar";
+    const std::string home = std::getenv("HOME");
+    fs::create_directories(dir / "home");
+    fs::create_directories(dir / "cwd");
 
-    // the text of the message box of one report made in dir
+    // the text of the message box of one report, with the current folder read-only as in an app started from the Finder
     auto message = [&]()
     {
         QString text;
-        fs::current_path(dir);
+        fs::current_path(dir / "cwd");
+        fs::permissions(dir / "cwd", fs::perms::owner_read | fs::perms::owner_exec);
+        setenv("HOME", (dir / "home").c_str(), 1);
         cDebugReport report;
         report.SetName("WordTsar");
         QTimer closer;
@@ -20357,23 +20362,26 @@ TEST_CASE("The crash report message says created only when the ZIP was written")
         });
         closer.start(20);
         report.Coalesce();
+        setenv("HOME", home.c_str(), 1);
+        fs::permissions(dir / "cwd", fs::perms::owner_all);
         fs::current_path(before);
         return text;
     };
 
     QString written = message();
-    CHECK(written.contains("has been created"));
+    CHECK(written.contains(QString::fromStdString("has been created:\n\n" + (logs / "crashreport_").string())));
+    REQUIRE(fs::exists(logs));
     CHECK(written.contains("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP."));
     CHECK(written.contains("@") == false);
 
-    for (const auto& entry : fs::directory_iterator(dir))
+    for (const auto& entry : fs::directory_iterator(logs))
     {
         fs::remove(entry.path());
     }
-    fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec);
+    fs::permissions(logs, fs::perms::owner_read | fs::perms::owner_exec);
     QString failed = message();
-    fs::permissions(dir, fs::perms::owner_all);
-    CHECK(failed.isEmpty() == false);
+    fs::permissions(logs, fs::perms::owner_all);
+    CHECK(failed.contains(QString::fromStdString("could be written in:\n\n" + logs.string())));
     CHECK(failed.contains("has been created") == false);
 
     fs::remove_all(dir);
