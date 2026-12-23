@@ -1093,6 +1093,51 @@ TEST_CASE("cWordstarFile - paragraph styles stay with their text through edits a
 }
 
 
+TEST_CASE("Undo and Redo of an inserted file take out and put back exactly its text, with paragraph styles")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Clear();
+
+    const std::string first = StyleTag(1) + "One two\x0D\x0A";
+    const std::string second = StyleTag(2) + "Three\x0D\x0A";
+    const std::string input = WordStar7File(first + second) + kStyleLibrary;
+    REQUIRE(RoundTrip(editor, input) == input);
+    doc->ClearUndoHistory();
+    doc->MarkSaved();
+
+    auto saved = [&](void)
+    {
+        std::filesystem::path path = TempPath();
+        cWordstarFile saver(&editor);
+        REQUIRE(saver.SaveFile(path.string(), doc->GetTextSize()));
+        std::string bytes = ReadFileBytes(path);
+        std::filesystem::remove(path);
+        return bytes;
+    };
+
+    std::filesystem::path source = TempPath();
+    std::ofstream(source, std::ios::binary) << WordStar7File("\x02New\x02\x0D\x0A" + StyleTag(3) + "Last\x0D\x0A") + kStyleLibrary;
+
+    doc->SetPosition(3);
+    editor.InsertText("x");
+    REQUIRE(editor.InsertFileAtCursor(source.string()));
+    std::filesystem::remove(source);
+    const std::string inserted = saved();
+    REQUIRE(inserted != input);
+
+    editor.Undo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "Onex two\nThree\n");
+    editor.Undo();
+    CHECK(saved() == input);
+    CHECK(doc->IsModified() == false);
+    editor.Redo();
+    editor.Redo();
+    CHECK(saved() == inserted);
+}
+
+
 TEST_CASE("cWordstarFile - paragraph styles go to another document or file only with the same style library")
 {
     ensureQApplication();

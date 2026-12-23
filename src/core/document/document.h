@@ -364,6 +364,8 @@ public:
     // --- Loading State ---
     void SetLoading(bool loading) ;
     bool GetLoading(void) ;
+    void BeginFileInsert(void) ;                            // a file is read in at the cursor; sets loading
+    void EndFileInsert(void) ;                              // ends loading; the text read in is one undo action
     void SetSuppressNotify(bool suppress) ;
     bool GetSuppressNotify(void) ;
     void SetTextFile(bool textFile) ;
@@ -612,6 +614,10 @@ private:
     // --- Display / Loading State ---
     bool mRedrawFullDisplay ;                           ///< set to true if the editor should redraw everything
     bool mIsLoading ;                                   ///< true if loading file, else false
+    POSITION_T mInsertPosition = 0 ;                    ///< cursor when BeginFileInsert() was called
+    POSITION_T mInsertTextSize = 0 ;                    ///< text size when BeginFileInsert() was called
+    std::vector<StyleTagPair> mInsertStyles ;           ///< paragraph styles when BeginFileInsert() was called
+    bool mInsertUnrecorded = false ;                    ///< mUnrecordedChange when BeginFileInsert() was called
     bool mSuppressNotify ;                              ///< true to suppress listener notifications without affecting undo
     bool mSuppressUndo ;                                ///< true to suppress undo recording without implying file-load semantics
     bool mTextFile ;                                    ///< true if the document was loaded or last saved as plain text

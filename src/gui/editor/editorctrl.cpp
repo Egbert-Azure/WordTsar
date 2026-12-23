@@ -7955,8 +7955,8 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
         fileReader = textReader;
     }
 
-    mDocument->SetLoading(true);
-    mDocument->BeginUndoGroup();
+    CloseTypingGroup();
+    mDocument->BeginFileInsert();
 
     StartProgress("Inserting...");
     QProgressDialog progress("Inserting file...", "Cancel", 0, 100, this);
@@ -7979,8 +7979,7 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
     mProgress = nullptr;
     StopProgress();
 
-    mDocument->EndUndoGroup();
-    mDocument->SetLoading(false);
+    mDocument->EndFileInsert();
 
     std::string loadError = fileReader->GetLoadError();
     delete fileReader;

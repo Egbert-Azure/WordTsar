@@ -2433,6 +2433,49 @@ bool cDocument::GetLoading(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return nothing
+///
+/// @brief
+/// Start reading a file in at the cursor: sets the loading flag and keeps
+/// what EndFileInsert() needs to record the insert.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::BeginFileInsert(void)
+{
+    mInsertPosition = mCurrentPosition ;
+    mInsertTextSize = GetTextSize() ;
+    mInsertStyles = mStyleTags ;
+    mInsertUnrecorded = mUnrecordedChange ;
+    SetLoading(true) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// End reading a file in: clears the loading flag and records the text and
+/// paragraph styles read since BeginFileInsert() as one undo action.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::EndFileInsert(void)
+{
+    SetLoading(false) ;
+
+    POSITION_T length = GetTextSize() - mInsertTextSize ;
+    if (length > 0)
+    {
+        RecordAction(UNDO_ACTION_INSERT, mInsertPosition, length, CaptureCharacters(mInsertPosition, length),
+                     mInsertPosition, mInsertStyles) ;
+        mUnrecordedChange = mInsertUnrecorded ;
+    }
+    mInsertStyles.clear() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  bool suppress [in] true to suppress listener notifications
 ///
 /// @return nothing

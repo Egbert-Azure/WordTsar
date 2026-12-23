@@ -1483,8 +1483,8 @@ bool cWSEditorCtrl::InsertFileAtCursor(const std::string& filename)
         fileReader = textReader;
     }
 
-    mDocument->SetLoading(true);
-    mDocument->BeginUndoGroup();
+    CloseTypingGroup();
+    mDocument->BeginFileInsert();
 
     mLoadingFileName = filepath.filename().string();
     if (mHost != nullptr)
@@ -1501,8 +1501,7 @@ bool cWSEditorCtrl::InsertFileAtCursor(const std::string& filename)
         mHost->HostHideLoadProgress();
     }
 
-    mDocument->EndUndoGroup();
-    mDocument->SetLoading(false);
+    mDocument->EndFileInsert();
 
     std::string loadError = fileReader->GetLoadError();
     delete fileReader;

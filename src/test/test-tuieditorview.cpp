@@ -3076,3 +3076,23 @@ TEST_CASE("cWSEditorCtrl::LoadFile - a skipped color record is named on the stat
     CHECK(editor.GetStatusMessage().find("record was skipped") != std::string::npos);
     std::filesystem::remove(path);
 }
+
+
+TEST_CASE("cWSEditorCtrl - Undo and Redo of an inserted file take out and put back its text")
+{
+    std::filesystem::path path = std::filesystem::temp_directory_path() / ("wt-undo-insert-" + std::to_string(getpid()) + ".txt");
+    WriteFileBytes(path, "new\nline\n");
+
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("one two\r");
+    doc->SetPosition(3);
+    REQUIRE(editor.InsertFileAtCursor(path.string()));
+    std::filesystem::remove(path);
+
+    editor.Undo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "one two\n");
+    CHECK(doc->GetPosition() == 3);
+    editor.Redo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "onenew\nline\n two\n");
+}

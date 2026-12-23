@@ -31,6 +31,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in WordTsar.app, the & in a file or folder name was missing in the Recent Files menu.
 - Fixed: inserting a file that cannot be read (^KR or Insert > File) said nothing. Both apps now show a message.
 - Fixed: a damaged color, font or tab record in a WordStar file was left out without a word. The status line now says so when the file opens. The next save writes the file without the record.
+- Fixed: Undo after inserting a file (^KR or Insert > File) removed other text, and Redo did not bring the file back. One Undo now removes exactly the inserted text, with its paragraph styles, and Redo restores it. In both apps.
 
 ### Merged from upstream WordTsar 0.5.1926
 
