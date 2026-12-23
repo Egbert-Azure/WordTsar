@@ -307,7 +307,7 @@ bool cTUIBuiltInMetricsFontCalculator::SupportsCharacter(char32_t codepoint) {
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  int baseMetric [in] base metric value at 12pt
-/// @param  int fontSize [in] target font size in points
+/// @param  double fontSize [in] target font size in points
 ///
 /// @return int [out] scaled metric value
 ///
@@ -316,9 +316,9 @@ bool cTUIBuiltInMetricsFontCalculator::SupportsCharacter(char32_t codepoint) {
 /// All built-in metrics are defined at 12pt and scaled as needed
 ///
 /////////////////////////////////////////////////////////////////////////////
-int cTUIBuiltInMetricsFontCalculator::ScaleMetric(int baseMetric, int fontSize) const {
+int cTUIBuiltInMetricsFontCalculator::ScaleMetric(int baseMetric, double fontSize) const {
     // Scale from 12pt base to requested font size
-    return (baseMetric * fontSize) / 12;
+    return static_cast<int>((baseMetric * fontSize) / 12.0);
 }
 
 /////////////////////////////////////////////////////////////////////////////

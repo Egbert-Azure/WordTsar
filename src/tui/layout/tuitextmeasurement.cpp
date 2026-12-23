@@ -129,7 +129,7 @@ bool cTUITextMeasurement::SetFont(const std::string& family, double pointSize,
     mCurrentBold = bold;
     mCurrentItalic = italic;
     mManagerFontDescriptor.clear();  // Invalidate descriptor cache
-    return mFontManager.SetFont(family, static_cast<int>(pointSize), bold, italic);
+    return mFontManager.SetFont(family, pointSize, bold, italic);
 }
 
 
@@ -153,7 +153,7 @@ bool cTUITextMeasurement::SetFontFromDescriptor(const std::string& descriptor)
     mCurrentItalic = info.italic;
 
     // Call font manager directly (not through SetFont) to preserve descriptor cache
-    bool result = mFontManager.SetFont(info.name, static_cast<int>(info.size),
+    bool result = mFontManager.SetFont(info.name, info.size,
                                         info.bold, info.italic);
     if (result)
     {

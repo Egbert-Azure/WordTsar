@@ -796,3 +796,39 @@ TEST_CASE("TUI layout: a block marks the text in front of a formatting code")
     }
     layout.ShutdownFontSystem();
 }
+
+
+TEST_CASE("TUI layout - fractions of a point count in the width of text")
+{
+    // width of ten characters in Courier New
+    auto width = [](double size, bool subscript)
+    {
+        cDocument doc;
+        cLayout layout;
+        REQUIRE(layout.InitializeFontSystem());
+        layout.SetDocument(&doc);
+        layout.SetShowControl(SHOW_NONE);
+        sInternalFonts font;
+        font.fontname = "Courier New";
+        font.name = "Courier New";
+        font.size = size;
+        font.haveWSFont = false;
+        doc.InsertFont(font);
+        if (subscript)
+        {
+            doc.BeginSubscript();
+        }
+        POSITION_T start = doc.GetPosition();
+        doc.Insert("abcdefghijk");
+        layout.LayoutDocument(&doc);
+        LINE_T line = layout.GetLineFromPosition(start);
+        COORD_T result = layout.FindCoordInLine(start + 10, line) - layout.FindCoordInLine(start, line);
+        layout.ShutdownFontSystem();
+        return result;
+    };
+
+    const COORD_T ten = width(10.0, false);
+    REQUIRE(ten > 0);
+    CHECK(width(10.5, false) == doctest::Approx(ten * 1.05).epsilon(0.005));
+    CHECK(width(12.0, true) == doctest::Approx(ten * 0.696).epsilon(0.01));    // 58 percent of 12 points
+}

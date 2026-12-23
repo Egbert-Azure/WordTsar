@@ -336,7 +336,7 @@ bool cTUIFontManager::SetFont(const sTUIFontSelectionCriteria& criteria) {
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  const std::string& family [in] font family name (e.g., "Arial", "Courier New")
-/// @param  int size [in] font size in points
+/// @param  double size [in] font size in points
 /// @param  bool bold [in] whether font should be bold
 /// @param  bool italic [in] whether font should be italic
 ///
@@ -349,7 +349,7 @@ bool cTUIFontManager::SetFont(const sTUIFontSelectionCriteria& criteria) {
 /// @see SetFont(const sTUIFontSelectionCriteria&) for detailed font selection
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cTUIFontManager::SetFont(const std::string& family, int size, bool bold, bool italic) {
+bool cTUIFontManager::SetFont(const std::string& family, double size, bool bold, bool italic) {
     sTUIFontSelectionCriteria criteria;
     criteria.family = family;
     criteria.size = size;
@@ -832,7 +832,7 @@ std::string cTUIFontManager::GetFontSampleText(const std::string& family) const 
     }
 }
 
-sTUITextMetrics cTUIFontManager::GetFontMetrics(const std::string& family, int size) {
+sTUITextMetrics cTUIFontManager::GetFontMetrics(const std::string& family, double size) {
     // Save current font
     sTUIFontInfo savedFont = mCurrentFont;
     

@@ -35,7 +35,7 @@
 // Font selection criteria
 struct sTUIFontSelectionCriteria {
     std::string family;
-    int size;
+    double size;
     bool bold;
     bool italic;
     bool underline;
@@ -117,7 +117,7 @@ public:
      * @param italic Whether font should be italic
      * @return True if font was successfully set
      */
-    bool SetFont(const std::string& family, int size, bool bold = false, bool italic = false);
+    bool SetFont(const std::string& family, double size, bool bold = false, bool italic = false);
     sTUIFontInfo GetCurrentFont(void) const;
 
     // Font enumeration
@@ -165,7 +165,7 @@ public:
 
     // Font preview and information
     std::string GetFontSampleText(const std::string& family) const;
-    sTUITextMetrics GetFontMetrics(const std::string& family, int size);
+    sTUITextMetrics GetFontMetrics(const std::string& family, double size);
 
 private:
     // Font enumeration

@@ -64,12 +64,12 @@ TEST_CASE("TUIFontUtils - Convenience overload")
     std::string descriptor = TUIFontUtils::FontToDescriptor(
         "Times New Roman", 10.5, true, true, false);
 
-    CHECK(descriptor == "Times New Roman|10.0|1|1|0|0|0");
+    CHECK(descriptor == "Times New Roman|10.5|1|1|0|0|0");
 
     // Verify fields can be parsed back
     sTUIFontInfo info = TUIFontUtils::FontInfoFromDescriptor(descriptor);
     CHECK(info.name == "Times New Roman");
-    CHECK(info.size == 10);
+    CHECK(info.size == 10.5);
     CHECK(info.bold == true);
     CHECK(info.italic == true);
     CHECK(info.underline == false);

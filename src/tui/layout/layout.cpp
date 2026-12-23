@@ -189,7 +189,7 @@ void cLayout::SetFont(const std::string& family, double pointSize,
                        bool bold, bool italic)
 {
     mCurrentFontInfo.name = family;
-    mCurrentFontInfo.size = static_cast<int>(pointSize);
+    mCurrentFontInfo.size = pointSize;
     mCurrentFontInfo.bold = bold;
     mCurrentFontInfo.italic = italic;
 
@@ -334,7 +334,7 @@ void cLayout::UpdateCurrentFont(void)
     // Handle subscript/superscript font size
     if (mLayoutState->IsSubscriptActive() || mLayoutState->IsSuperscriptActive())
     {
-        mCurrentFontInfo.size = static_cast<int>(cleanFont.size * 0.58);
+        mCurrentFontInfo.size = cleanFont.size * 0.58;
     }
 
     // Update the font manager with new font settings
@@ -464,7 +464,7 @@ void cLayout::ApplyFormattingControlCode(eModifiers controlType, POSITION_T docu
             // Update current font string to the new font (TUI version -- no Qt)
             sTUIFontInfo fontInfo;
             fontInfo.name = internalfont.name;
-            fontInfo.size = static_cast<int>(internalfont.size);
+            fontInfo.size = internalfont.size;
             mLayoutState->SetCurrentFont(TUIFontUtils::FontToDescriptor(fontInfo));
         }
     }

@@ -66,7 +66,7 @@ public:
 
 private:
     // Scale metrics based on font size
-    int ScaleMetric(int baseMetric, int fontSize) const;
+    int ScaleMetric(int baseMetric, double fontSize) const;
 
     // Get character width for proportional fonts
     int GetProportionalCharWidth(char32_t codepoint) const;

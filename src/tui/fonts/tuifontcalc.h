@@ -46,7 +46,7 @@ enum eTUIFontMeasurementMode {
 // Font information structure
 struct sTUIFontInfo {
     std::string name;
-    int size;
+    double size;                // points
     bool bold;
     bool italic;
     bool underline;

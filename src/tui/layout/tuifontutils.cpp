@@ -74,7 +74,7 @@ std::string FontToDescriptor(const sTUIFontInfo& font)
     ss << "|";
 
     // Font size (with 1 decimal place - preserves 8.5, 10.5, etc.)
-    ss << static_cast<double>(font.size);
+    ss << font.size;
     ss << "|";
 
     // Bold
@@ -119,7 +119,7 @@ std::string FontToDescriptor(const std::string& family, double pointSize,
 {
     sTUIFontInfo font;
     font.name = family;
-    font.size = static_cast<int>(pointSize);
+    font.size = pointSize;
     font.bold = bold;
     font.italic = italic;
     font.underline = underline;
@@ -175,8 +175,7 @@ sTUIFontInfo FontInfoFromDescriptor(const std::string& descriptor)
         // Field [1] = point size (as float with decimals)
         try
         {
-            double size = std::stod(fields[1]);
-            font.size = static_cast<int>(size);
+            font.size = std::stod(fields[1]);
         }
         catch (...)
         {
