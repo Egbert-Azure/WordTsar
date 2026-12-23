@@ -3064,6 +3064,11 @@ void cEditorBase::CalculateCaretPosition(void)
     {
         mCaretHeight = mLayout->GetLineHeight() ;
     }
+    // No taller than its line (small .lh)
+    if (state.caretLine->lineheight > 0)
+    {
+        mCaretHeight = std::min(mCaretHeight, state.caretLine->lineheight) ;
+    }
 
     // Remember line number and page data for status bar
     mCaretLine = state.caretLine->contentLineNumber ;

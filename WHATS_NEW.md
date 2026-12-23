@@ -99,6 +99,7 @@ Release history for WordTsar, in reverse chronological order.
 - Save Theme removes spaces around the name, in both apps. A blank name, or a built-in theme's name with spaces around it, is no longer saved.
 - Fixed: a text color picked in ws was changed to the nearest color the terminal has. The document now gets the color as picked.
 - Fixed: ws cut off fractions of a point, so text at 10.5 points was measured as 10, and subscript and superscript were too small. Lines and pages with such sizes can now break differently in ws, and match WordTsar.app.
+- The cursor is no taller than its line with a small line height (.lh).
 
 **Known**
 

@@ -20265,3 +20265,20 @@ TEST_CASE("System Preferences keeps the old value of a page field that is empty 
     CHECK(after.mPaperWidth == 12240);
     saved.Save();
 }
+
+
+TEST_CASE("The caret is no taller than its line with a small line height")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert(".lh 4\none\ntwo\n");
+    doc->SetPosition(8);
+    editor.LayoutDocument(true);
+    editor.CalculateCaretPosition();
+    const sLineLayout* line = editor.GetLayout()->GetLineByRawLineNumber(editor.GetLayout()->GetLineFromPosition(8));
+    REQUIRE(line != nullptr);
+    REQUIRE(line->lineheight < 200);
+    CHECK(editor.GetCaretHeight() > 0);
+    CHECK(editor.GetCaretHeight() <= line->lineheight);
+}
