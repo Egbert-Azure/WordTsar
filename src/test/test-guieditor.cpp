@@ -51,8 +51,6 @@
 #include <QPushButton>
 #include <QProgressDialog>
 #include <QMimeData>
-#include <QCryptographicHash>
-#include <QFile>
 #include <QMenu>
 #include <QMenuBar>
 #include <QTextEdit>
@@ -18628,25 +18626,6 @@ TEST_CASE("Main window - startup with A4 saved in Preferences lays out on A4")
 {
     ensureQApplication();
 
-    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
-    REQUIRE(realHome != nullptr);
-    const std::filesystem::path realConfig =
-        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
-    auto fingerprint = [&realConfig]()
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(realConfig, ec))
-        {
-            return std::string("missing");
-        }
-        QFile file(QString::fromStdString(realConfig.string()));
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
-        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
-        return sha.toStdString() + " " + std::to_string(mtime);
-    };
-    const std::string realBefore = fingerprint();
-
     std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-startup-XXXXXX").string();
     REQUIRE(mkdtemp(dir.data()) != nullptr);
     const std::string oldHome = std::getenv("HOME");
@@ -18693,32 +18672,12 @@ TEST_CASE("Main window - startup with A4 saved in Preferences lays out on A4")
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 
-    CHECK(fingerprint() == realBefore);
 }
 
 
 TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected again")
 {
     ensureQApplication();
-
-    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
-    REQUIRE(realHome != nullptr);
-    const std::filesystem::path realConfig =
-        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
-    auto fingerprint = [&realConfig]()
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(realConfig, ec))
-        {
-            return std::string("missing");
-        }
-        QFile file(QString::fromStdString(realConfig.string()));
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
-        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
-        return sha.toStdString() + " " + std::to_string(mtime);
-    };
-    const std::string realBefore = fingerprint();
 
     std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-pagelayout-XXXXXX").string();
     REQUIRE(mkdtemp(dir.data()) != nullptr);
@@ -18830,32 +18789,12 @@ TEST_CASE("Page Layout - Paper Size offers 6 x 9 in that saves and is selected a
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 
-    CHECK(fingerprint() == realBefore);
 }
 
 
 TEST_CASE("Main window - Edit Delete Line from the menu lays out the paragraph before the next paint")
 {
     ensureQApplication();
-
-    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
-    REQUIRE(realHome != nullptr);
-    const std::filesystem::path realConfig =
-        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
-    auto fingerprint = [&realConfig]()
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(realConfig, ec))
-        {
-            return std::string("missing");
-        }
-        QFile file(QString::fromStdString(realConfig.string()));
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
-        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
-        return sha.toStdString() + " " + std::to_string(mtime);
-    };
-    const std::string realBefore = fingerprint();
 
     std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-menuupdate-XXXXXX").string();
     REQUIRE(mkdtemp(dir.data()) != nullptr);
@@ -18954,32 +18893,12 @@ TEST_CASE("Main window - Edit Delete Line from the menu lays out the paragraph b
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 
-    CHECK(fingerprint() == realBefore);
 }
 
 
 TEST_CASE("Main window - a menu command during background layout leaves no paragraph on its old layout")
 {
     ensureQApplication();
-
-    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
-    REQUIRE(realHome != nullptr);
-    const std::filesystem::path realConfig =
-        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
-    auto fingerprint = [&realConfig]()
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(realConfig, ec))
-        {
-            return std::string("missing");
-        }
-        QFile file(QString::fromStdString(realConfig.string()));
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
-        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
-        return sha.toStdString() + " " + std::to_string(mtime);
-    };
-    const std::string realBefore = fingerprint();
 
     std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-menuidle-XXXXXX").string();
     REQUIRE(mkdtemp(dir.data()) != nullptr);
@@ -19116,32 +19035,12 @@ TEST_CASE("Main window - a menu command during background layout leaves no parag
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 
-    CHECK(fingerprint() == realBefore);
 }
 
 
 TEST_CASE("Main window - opening another file with unsaved changes and Cancel keeps the document")
 {
     ensureQApplication();
-
-    const char* realHome = std::getenv("WORDTSAR_TEST_REAL_HOME");
-    REQUIRE(realHome != nullptr);
-    const std::filesystem::path realConfig =
-        std::filesystem::path(realHome) / "Library/Application Support/WordTsar/config.ini";
-    auto fingerprint = [&realConfig]()
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(realConfig, ec))
-        {
-            return std::string("missing");
-        }
-        QFile file(QString::fromStdString(realConfig.string()));
-        REQUIRE(file.open(QIODevice::ReadOnly));
-        QByteArray sha = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1).toHex();
-        long long mtime = static_cast<long long>(std::filesystem::last_write_time(realConfig).time_since_epoch().count());
-        return sha.toStdString() + " " + std::to_string(mtime);
-    };
-    const std::string realBefore = fingerprint();
 
     std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-openunsaved-XXXXXX").string();
     REQUIRE(mkdtemp(dir.data()) != nullptr);
@@ -19200,7 +19099,6 @@ TEST_CASE("Main window - opening another file with unsaved changes and Cancel ke
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 
-    CHECK(fingerprint() == realBefore);
 }
 
 

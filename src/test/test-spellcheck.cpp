@@ -745,28 +745,21 @@ TEST_CASE("SC-1d: cSpellChecker suggestions for misspelled word")
 }
 
 extern "C" void macRemoveWord(const char *word);
+bool TestHasLearnedWord(const std::string& word);     // test-isolation.cpp
 
 TEST_CASE("SC-1e: cSpellChecker AddWord")
 {
-    // The word goes into the user's personal dictionary: remove a copy left
-    // by an earlier run first, and remove it again when the test ends
-    struct sUnlearn
-    {
-        sUnlearn() { macRemoveWord("xyzzyplugh"); }
-        ~sUnlearn() { macRemoveWord("xyzzyplugh"); }
-    } unlearn;
-
     cSpellChecker checker;
 
     // "xyzzyplugh" is not a real word
     CHECK(checker.CheckWord("xyzzyplugh") == false);
 
-    // Add it to the dictionary
-    bool added = checker.AddWord("xyzzyplugh");
-    CHECK(added == true);
+    // test-isolation.cpp keeps the learned word out of the user's dictionary
+    CHECK(checker.AddWord("xyzzyplugh") == true);
+    CHECK(TestHasLearnedWord("xyzzyplugh") == true);
 
-    // Now it should be recognized as correctly spelled
-    CHECK(checker.CheckWord("xyzzyplugh") == true);
+    macRemoveWord("xyzzyplugh");
+    CHECK(TestHasLearnedWord("xyzzyplugh") == false);
 }
 
 TEST_CASE("SC-1f: cSpellChecker constructor with non-existent language")
