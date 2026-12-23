@@ -19718,3 +19718,52 @@ TEST_CASE("cEditorCtrl - soft space dots show on lines justified in whole spaces
         CHECK(editor.SoftSpaceDotsShown());
     }
 }
+
+
+TEST_CASE("cEditorCtrl - a cursor jump or a mouse click ends the typing group")
+{
+    ensureQApplication();
+
+    std::vector<std::pair<const char*, std::function<void(cEditorCtrl&)>>> jumps = {
+        {"^QS", [](cEditorCtrl& editor) { editor.MoveCursorStartLine(); }},
+        {"^QD", [](cEditorCtrl& editor) { editor.MoveCursorEndLine(); }},
+        {"^QE", [](cEditorCtrl& editor) { editor.MoveCursorTopLeft(); }},
+        {"^QX", [](cEditorCtrl& editor) { editor.MoveCursorBottomRight(); }},
+        {"^QB", [](cEditorCtrl& editor) { editor.MoveCursorStartBlock(); }},
+        {"^QK", [](cEditorCtrl& editor) { editor.MoveCursorEndBlock(); }},
+        {"^QV", [](cEditorCtrl& editor) { editor.GotoLastFindandReplace(); }},
+        {"^Q=", [](cEditorCtrl& editor) { editor.GotoFontTag(); }},
+        {"^L", [](cEditorCtrl& editor) { editor.mSearchText = "three"; editor.FindAgain(); }},
+        {"mouse click", [](cEditorCtrl& editor)
+         {
+             QMouseEvent click(QEvent::MouseButtonPress, QPointF(150, 30), QPointF(150, 30),
+                               Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+             editor.mousePressEvent(&click);
+         }},
+    };
+    for (const auto& [name, jump] : jumps)
+    {
+        CAPTURE(std::string(name));
+        cEditorCtrl editor;
+        editor.resize(800, 600);
+        cDocument* doc = editor.GetDocument();
+        doc->Insert("one two\rthree four\rfive");
+        doc->mStartBlock = 0;
+        doc->mEndBlock = 3;
+        doc->mBlockSet = true;
+        doc->SetPosition(3);
+        editor.LayoutDocument(true);
+
+        for (const char* letter : {"a", "b", "c"})
+        {
+            editor.InsertText(letter);
+        }
+        jump(editor);
+        editor.InsertText("x");
+        editor.Undo();
+
+        std::string text = doc->GetPlainText(0, doc->GetTextSize(), "\n");
+        CHECK(text.find("oneabc two") != std::string::npos);
+        CHECK(text.find('x') == std::string::npos);
+    }
+}

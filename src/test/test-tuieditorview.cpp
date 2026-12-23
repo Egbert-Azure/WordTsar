@@ -2823,3 +2823,29 @@ TEST_CASE("cWSEditorView - soft space dots show on justified lines")
         }
     }
 }
+
+
+TEST_CASE("cWSEditorView - a mouse click ends the typing group")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cWSEditorView view(&editor);
+    view.SetBounds({0, 0, 10, 80});
+    doc->Insert("one two\rthree");
+    doc->SetPosition(3);
+    editor.LayoutDocument(true);
+
+    editor.InsertText("a");
+    editor.InsertText("b");
+    editor.LayoutDocument(true);
+    wordstartui::sInputEvent click{};
+    click.type = wordstartui::INPUT_TYPE_MOUSE;
+    click.mouseButton = wordstartui::MOUSE_BUTTON_LEFT;
+    click.mouseAction = wordstartui::MOUSE_ACTION_PRESS;
+    click.mouseRow = 1;
+    click.mouseCol = 2;
+    CHECK(view.HandleEvent(click) == true);
+    editor.InsertText("x");
+    editor.Undo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "oneab two\nthree");
+}

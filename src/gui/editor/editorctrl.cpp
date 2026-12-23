@@ -6237,6 +6237,7 @@ void cEditorCtrl::FindAgain(void)
         return;
     }
 
+    CloseTypingGroup();
     POSITION_T fpos = NOT_SET;
 
     if (mSearchBackwards == false)
@@ -6855,6 +6856,7 @@ void cEditorCtrl::GotoPage(void)
                     {
                         if (line.pagenumber == page)
                         {
+                            CloseTypingGroup() ;
                             mDocument->SetPosition(line.documentPosition) ;
                             ScrollIntoView() ;
                             CalculateCaretPosition() ;
@@ -8733,6 +8735,8 @@ void cEditorCtrl::mousePressEvent(QMouseEvent* event)
 
         if (clickPos != NOT_SET)
         {
+            CloseTypingGroup();
+
             // Set caret to clicked position
             mCaretDocumentPosition = clickPos;
             mDocument->SetPosition(clickPos);

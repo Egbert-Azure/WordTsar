@@ -3619,6 +3619,7 @@ void cEditorBase::MoveCursorTopLeft(void)
         return;
     }
 
+    CloseTypingGroup();
     // Get current viewport
     const sViewport& viewport = GetViewport();
 
@@ -3659,6 +3660,7 @@ void cEditorBase::MoveCursorBottomRight(void)
         return;
     }
 
+    CloseTypingGroup();
     // Get current viewport
     const sViewport& viewport = GetViewport();
 
@@ -3760,6 +3762,7 @@ void cEditorBase::MoveCursorStartBlock(void)
         return;
     }
 
+    CloseTypingGroup();
     // Check if block is set
     if (mDocument->mBlockSet)
     {
@@ -3800,6 +3803,7 @@ void cEditorBase::MoveCursorEndBlock(void)
         return;
     }
 
+    CloseTypingGroup();
     // Check if block is set
     if (mDocument->mBlockSet)
     {
@@ -3841,6 +3845,7 @@ void cEditorBase::MoveCursorStartLine(void)
         return;
     }
 
+    CloseTypingGroup();
     // Get current line from caret position (BLACK BOX API)
     LINE_T line = mLayout->GetLineFromPosition(mDocument->GetPosition());
 
@@ -3950,6 +3955,7 @@ void cEditorBase::MoveCursorEndLine(void)
         return;
     }
 
+    CloseTypingGroup();
     // Get current line from caret position (BLACK BOX API)
     LINE_T line = mLayout->GetLineFromPosition(mDocument->GetPosition());
 
@@ -4052,6 +4058,7 @@ void cEditorBase::GotoLastFindandReplace(void)
         return;
     }
 
+    CloseTypingGroup();
     // Set document position to saved position
     // Skip hidden content (dot commands/comments in SHOW_NONE mode)
     POSITION_T safePos = SkipOverHiddenContent(mLastFindandReplace, +1);
@@ -4385,6 +4392,7 @@ void cEditorBase::Replace(void)
 /////////////////////////////////////////////////////////////////////////////
 void cEditorBase::GotoFontTag(void)
 {
+    CloseTypingGroup();
     POSITION_T pos = mDocument->GetNextFontTagPosition();
     mDocument->SetPosition(pos);
 
