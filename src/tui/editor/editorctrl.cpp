@@ -2551,6 +2551,35 @@ void cWSEditorCtrl::ClipboardPaste(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  key [in] key about to be handled (unused)
+///
+/// @brief
+/// Clears the search highlight. Find sets it again while the key runs.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::BeforeKey(const sKeyStroke& key)
+{
+    UNUSED_ARGUMENT(key);
+    ClearSearchHighlight();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Turns the highlight of the last search match off.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::ClearSearchHighlight(void)
+{
+    mSearchBlockSet = false;
+    mStartSearchBlock = 0;
+    mEndSearchBlock = 0;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  text [in] text pasted by the terminal
 ///
 /// @return nothing
@@ -2590,6 +2619,7 @@ void cWSEditorCtrl::TerminalPaste(const std::string& text)
         }
     }
 
+    ClearSearchHighlight();
     CloseTypingGroup();
     InsertPastedText(plain);
     CloseTypingGroup();

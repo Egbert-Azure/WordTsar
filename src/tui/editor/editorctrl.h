@@ -67,6 +67,8 @@ public:
     void StartCaretTimer(long delay) override;
     void StopCaretTimer(void) override;
     void PerformVisualUpdate(void) override;
+    void BeforeKey(const sKeyStroke& key) override;
+    void ClearSearchHighlight(void);
     PARAGRAPH_T GetLastVisibleParagraph(void) override;
 
     // ---- Pure virtual: UI dialogs / messages ----

@@ -1893,6 +1893,7 @@ bool cWSEditorView::HandleEvent(const sInputEvent& event)
                     if (line != nullptr)
                     {
                         POSITION_T pos = PositionInLine(line, event.mouseCol);
+                        mEditor->ClearSearchHighlight();
                         mEditor->CloseTypingGroup();
                         doc->SetPosition(pos);
                         mEditor->mLastKeyUpOrDown = false;   // reset sticky column

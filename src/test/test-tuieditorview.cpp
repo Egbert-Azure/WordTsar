@@ -2849,3 +2849,48 @@ TEST_CASE("cWSEditorView - a mouse click ends the typing group")
     editor.Undo();
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "oneab two\nthree");
 }
+
+
+TEST_CASE("cWSEditorView - a key or a click clears the search highlight")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cWSEditorView view(&editor);
+    view.SetBounds({0, 0, 10, 80});
+    doc->Insert("one two three");
+    editor.LayoutDocument(true);
+
+    // the cells that change when the highlight goes
+    auto draw = [&view]()
+    {
+        wordstartui::cScreen screen;
+        screen.Resize(10, 80);
+        view.Draw(screen);
+        return screen.GetCell(0, 5)->style.bg;
+    };
+    auto find = [&editor, doc]()
+    {
+        doc->SetPosition(0);
+        editor.mSearchText = "two";
+        editor.FindAgain();
+    };
+    wordstartui::sColor plain = draw();
+
+    find();
+    CHECK((draw() == plain) == false);
+    wordstartui::sInputEvent key{};
+    key.type = wordstartui::INPUT_TYPE_SPECIAL;
+    key.special = wordstartui::SPECIAL_KEY_ARROW_RIGHT;
+    CHECK(view.HandleEvent(key) == true);
+    CHECK(draw() == plain);
+
+    find();
+    CHECK((draw() == plain) == false);
+    wordstartui::sInputEvent click{};
+    click.type = wordstartui::INPUT_TYPE_MOUSE;
+    click.mouseButton = wordstartui::MOUSE_BUTTON_LEFT;
+    click.mouseAction = wordstartui::MOUSE_ACTION_PRESS;
+    click.mouseCol = 2;
+    CHECK(view.HandleEvent(click) == true);
+    CHECK(draw() == plain);
+}
