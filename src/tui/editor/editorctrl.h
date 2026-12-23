@@ -156,6 +156,10 @@ public:
 
     // ---- Viewport / terminal geometry ----
     void SetViewport(LINE_T firstLine, int rows);
+    LINE_T GetTopLine(void) const;
+    void SetTopLine(LINE_T line);
+    void ScrollUp(void) override;
+    void ScrollDown(void) override;
     void SetTerminalSize(int rows, int cols);
     void SetChromeRows(int rows);
     int GetEditorRows(void) const;

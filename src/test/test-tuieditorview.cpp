@@ -2894,3 +2894,151 @@ TEST_CASE("cWSEditorView - a key or a click clears the search highlight")
     CHECK(view.HandleEvent(click) == true);
     CHECK(draw() == plain);
 }
+
+
+namespace
+{
+
+// The rows of the view as text
+std::string ViewText(cWSEditorView& view, int rows, int cols)
+{
+    wordstartui::cScreen screen;
+    screen.Resize(rows, cols);
+    view.Draw(screen);
+    std::string text;
+    for (int row = 0; row < rows; ++row)
+    {
+        for (int col = 0; col < cols; ++col)
+        {
+            text += screen.GetCell(row, col)->textUtf8;
+        }
+        text += "\n";
+    }
+    return text;
+}
+
+// One event as the edit screen handles it
+void Feed(cWSEditorView& view, const wordstartui::sInputEvent& event)
+{
+    CHECK(view.HandleEvent(event) == true);
+    if (view.DidScrollByBar() == false)
+    {
+        view.EnsureCaretVisible();
+    }
+}
+
+}
+
+
+TEST_CASE("cWSEditorView - line scroll and wheel and sideways scroll move the view")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayoutBase* layout = editor.GetLayout();
+    cWSEditorView view(&editor);
+    view.SetBounds({0, 0, 10, 40});
+
+    wordstartui::sInputEvent key{};
+    key.type = wordstartui::INPUT_TYPE_CONTROL;
+    wordstartui::sInputEvent wheel{};
+    wheel.type = wordstartui::INPUT_TYPE_MOUSE;
+    wheel.mouseAction = wordstartui::MOUSE_ACTION_WHEEL;
+
+    SUBCASE("^W, ^Z, Ctrl+Page Up and Ctrl+Page Down move the view one line")
+    {
+        for (int line = 0; line < 60; ++line)
+        {
+            doc->Insert("line " + std::to_string(line) + "\r");
+        }
+        editor.LayoutDocument(true);
+        doc->SetPosition(layout->GetLineStartDocumentPosition(30));
+        view.EnsureCaretVisible();
+        doc->SetPosition(layout->GetLineStartDocumentPosition(26));
+        view.EnsureCaretVisible();
+        LINE_T top = view.GetFirstLine();
+        REQUIRE(top == 21);
+
+        key.controlCode = 26;
+        Feed(view, key);
+        CHECK(view.GetFirstLine() == top + 1);
+        CHECK(layout->GetLineFromPosition(doc->GetPosition()) == 27);
+        key.controlCode = 23;
+        Feed(view, key);
+        Feed(view, key);
+        CHECK(view.GetFirstLine() == top - 1);
+        CHECK(layout->GetLineFromPosition(doc->GetPosition()) == 25);
+
+        key.type = wordstartui::INPUT_TYPE_SPECIAL;
+        key.ctrl = true;
+        key.special = wordstartui::SPECIAL_KEY_PAGE_DOWN;
+        Feed(view, key);
+        CHECK(view.GetFirstLine() == top);
+        key.special = wordstartui::SPECIAL_KEY_PAGE_UP;
+        Feed(view, key);
+        CHECK(view.GetFirstLine() == top - 1);
+        CHECK(layout->GetLineFromPosition(doc->GetPosition()) == 25);
+
+        // ^QE goes to the first line on screen after the wheel moved the view
+        wheel.mouseWheel = 5;
+        Feed(view, wheel);
+        CHECK(view.GetFirstLine() == top + 14);
+        editor.MoveCursorTopLeft();
+        CHECK(layout->GetLineFromPosition(doc->GetPosition()) == top + 14);
+
+        // at the end of the document ^Z keeps the view full
+        editor.MoveCaretToDocEnd();
+        view.EnsureCaretVisible();
+        top = view.GetFirstLine();
+        key = wordstartui::sInputEvent{};
+        key.type = wordstartui::INPUT_TYPE_CONTROL;
+        key.controlCode = 26;
+        Feed(view, key);
+        CHECK(view.GetFirstLine() == top);
+    }
+
+    SUBCASE("the wheel and the scroll bar show the last line with .ls 2 and a page break")
+    {
+        doc->Insert(".ls 2\r");
+        for (int line = 0; line < 40; ++line)
+        {
+            doc->Insert("line " + std::to_string(line) + (line == 37 ? "\r.pa\r" : "\r"));
+        }
+        doc->Insert("the end");
+        editor.LayoutDocument(true);
+        doc->SetPosition(0);
+
+        for (int rows = 4; rows <= 12; ++rows)
+        {
+            CAPTURE(rows);
+            view.SetBounds({0, 0, rows, 40});
+            wheel.mouseWheel = 100;
+            Feed(view, wheel);
+            CHECK(ViewText(view, rows, 40).find("the end") != std::string::npos);
+        }
+        view.SetBounds({0, 0, 10, 40});
+
+        wheel.mouseWheel = -100;
+        Feed(view, wheel);
+        CHECK(view.GetFirstLine() == 0);
+        wordstartui::sInputEvent drag{};
+        drag.type = wordstartui::INPUT_TYPE_MOUSE;
+        drag.mouseAction = wordstartui::MOUSE_ACTION_DRAG;
+        drag.mouseButton = wordstartui::MOUSE_BUTTON_LEFT;
+        drag.mouseRow = 9;
+        drag.mouseCol = 39;
+        Feed(view, drag);
+        CHECK(ViewText(view, 10, 40).find("the end") != std::string::npos);
+    }
+
+    SUBCASE("the sideways scroll goes back to 0 when the cursor fits")
+    {
+        doc->Insert("0123456789 123456789 123456789 123456789 123456789 12345678");
+        editor.LayoutDocument(true);
+        doc->SetPosition(58);
+        view.EnsureCaretVisible();
+        CHECK(ViewText(view, 10, 40).find("0123456789") == std::string::npos);
+        doc->SetPosition(10);
+        view.EnsureCaretVisible();
+        CHECK(ViewText(view, 10, 40).find("0123456789") == 0);
+    }
+}

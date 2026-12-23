@@ -80,6 +80,7 @@ private:
     bool IsAlignmentTab(const sSegmentLayout& seg) const;
     int TabEndCol(const sLineLayout* line, const sSegmentLayout& seg, int col, COORD_T twipsPerCol) const;
     int LineScreenRows(LINE_T rawLine) const;
+    LINE_T LastTopLine(void) const;
     int LineStartCol(const sLineLayout* line, COORD_T twipsPerCol) const;
     int LineEndCol(const sLineLayout* line, COORD_T twipsPerCol) const;
     LINE_T RawLineAtScreenRow(int screenRow) const;

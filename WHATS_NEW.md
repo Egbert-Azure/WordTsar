@@ -52,6 +52,8 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: one Undo also removed the text typed before a cursor jump. Jumps such as ^QS, ^QD, ^QE, ^QX, ^QB and ^QK, Find, go to page or character, and a mouse click now start a new undo step.
 - Fixed: in ws, Insert > Page Break in the middle of a line gave no page break: .pa was joined to the text before it, and in overwrite mode it replaced text. It now goes on a line of its own above the cursor's line, as in WordTsar.app.
 - Fixed: in ws, the highlight of a found word stayed until the next search. A key, a mouse click or a paste now clears it.
+- Fixed: in ws, ^W, ^Z and Ctrl+Page Up and Page Down did not scroll the screen by a line, and ^QE after a scroll with the wheel went to the wrong line.
+- Fixed: in ws, the wheel and the scroll bar did not reach the end of a document with .ls 2 or a page break on the last screen, and a view scrolled sideways did not go all the way back.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

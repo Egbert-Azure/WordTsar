@@ -1091,6 +1091,12 @@ void cWSEditorView::EnsureCaretVisible(void)
 
     mEditor->CalculateCaretPosition();
 
+    // A scroll command moved the editor's top line
+    if (mEditor->GetTopLine() != mFirstLine)
+    {
+        mFirstLine = std::min(mEditor->GetTopLine(), std::max(mFirstLine, LastTopLine()));
+    }
+
     POSITION_T caretPos = doc->GetPosition();
     LINE_T caretLine = layout->GetLineFromPosition(caretPos);
     LINE_T total = layout->GetNumberOfLines();
@@ -1189,8 +1195,8 @@ void cWSEditorView::EnsureCaretVisible(void)
         mFirstLine = 0;
     }
 
-    // Horizontal scroll: keep the caret's logical column inside the text area,
-    // with a small margin.
+    // Horizontal scroll: 0 while the caret fits, else keep the caret's
+    // logical column inside the text area, with a small margin.
     const sLineLayout* caretLineLayout = layout->GetLineByRawLineNumber(caretLine);
     if (caretLineLayout != nullptr)
     {
@@ -1202,7 +1208,11 @@ void cWSEditorView::EnsureCaretVisible(void)
             margin = 4;
         }
 
-        if (caretCol < (mHorizScroll + margin))
+        if ((caretCol + 1 + margin) <= width)
+        {
+            mHorizScroll = 0;
+        }
+        else if (caretCol < (mHorizScroll + margin))
         {
             mHorizScroll = caretCol - margin;
             if (mHorizScroll < 0)
@@ -1216,7 +1226,45 @@ void cWSEditorView::EnsureCaretVisible(void)
         }
     }
 
+    mEditor->SetTopLine(mFirstLine);
     mEditor->SetViewport(mFirstLine, mBounds.rows);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return the first top line that has the last line of the document on
+///         screen
+///
+/// @brief
+/// Counts back from the last line the rows Draw() uses: one per line, the
+/// line-spacing rows of every line but the last, and a row for each page
+/// break.
+///
+/////////////////////////////////////////////////////////////////////////////
+LINE_T cWSEditorView::LastTopLine(void) const
+{
+    cLayoutBase* layout = mEditor->GetLayout();
+    LINE_T total = (layout != nullptr) ? layout->GetNumberOfLines() : 0;
+    auto breakAbove = [layout](LINE_T line)
+    {
+        const sLineLayout* below = (line > 0) ? layout->GetLineByRawLineNumber(line) : nullptr;
+        const sLineLayout* above = (line > 0) ? layout->GetLineByRawLineNumber(line - 1) : nullptr;
+        return ((below != nullptr) && (above != nullptr) && (below->pagenumber != above->pagenumber)) ? 1 : 0;
+    };
+
+    LINE_T top = std::max(total - 1, LINE_T(0));
+    int rowsUsed = 1;
+    while (top > 0)
+    {
+        // the row of a page break above the top line shows too
+        rowsUsed += LineScreenRows(top - 1) + breakAbove(top);
+        if ((rowsUsed + breakAbove(top - 1)) > mBounds.rows)
+        {
+            break;
+        }
+        top--;
+    }
+    return top;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1766,7 +1814,7 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
         track.rows = mBounds.rows;
         track.cols = 1;
         scrollbar.SetArrows(true);
-        scrollbar.SetMetrics(track, totalLines, mBounds.rows, static_cast<int>(mFirstLine));
+        scrollbar.SetMetrics(track, totalLines, totalLines - static_cast<int>(LastTopLine()), static_cast<int>(mFirstLine));
         scrollbar.Draw(screen, trackStyle, thumbStyle);
     }
 }
@@ -1797,12 +1845,7 @@ bool cWSEditorView::HandleEvent(const sInputEvent& event)
         }
 
         int total = static_cast<int>(sblayout->GetNumberOfLines());
-        int maxTop = total - mBounds.rows;
-
-        if (maxTop < 0)
-        {
-            maxTop = 0;
-        }
+        int maxTop = static_cast<int>(LastTopLine());
 
         LINE_T target = mFirstLine;
         bool doScroll = false;
@@ -1832,7 +1875,7 @@ bool cWSEditorView::HandleEvent(const sInputEvent& event)
                 track.rows = mBounds.rows;
                 track.cols = 1;
                 scrollbar.SetArrows(true);
-                scrollbar.SetMetrics(track, total, mBounds.rows, static_cast<int>(mFirstLine));
+                scrollbar.SetMetrics(track, total, total - maxTop, static_cast<int>(mFirstLine));
 
                 int pageStep = mBounds.rows - 1;   // one viewport, less a line of overlap
                 if (pageStep < 1)
@@ -1921,6 +1964,7 @@ bool cWSEditorView::HandleEvent(const sInputEvent& event)
         }
 
         mFirstLine = target;
+        mEditor->SetTopLine(mFirstLine);
         mEditor->SetViewport(mFirstLine, mBounds.rows);
         mEditor->Repaint();
         mScrolledByBar = true;

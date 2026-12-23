@@ -778,6 +778,70 @@ void cWSEditorCtrl::SetViewport(LINE_T firstLine, int rows)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return the raw line at the top of the view
+///
+/////////////////////////////////////////////////////////////////////////////
+LINE_T cWSEditorCtrl::GetTopLine(void) const
+{
+    return mViewFirstLine;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  line [in] raw line to show at the top of the view
+///
+/// @brief
+/// Sets the top line and moves the scroll offset and the visible range to
+/// it. The offset is not clamped: page-break and line-spacing rows can need
+/// a top line past the maximum in twips.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::SetTopLine(LINE_T line)
+{
+    mViewFirstLine = line;
+    if ((mLayout != nullptr) && (line >= 0) && (line < mLayout->GetNumberOfLines()))
+    {
+        mScrollOffset = mLayout->GetLineScreenY(line);
+        CalculateViewport();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Scrolls the view up by one line.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::ScrollUp(void)
+{
+    if (mViewFirstLine > 0)
+    {
+        SetTopLine(mViewFirstLine - 1);
+        Repaint();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Scrolls the view down by one line. The view keeps the last screen full.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::ScrollDown(void)
+{
+    if ((mLayout != nullptr) && (mViewFirstLine + 1 < mLayout->GetNumberOfLines()))
+    {
+        SetTopLine(mViewFirstLine + 1);
+        Repaint();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  rows [in] terminal height in rows
 /// @param  cols [in] terminal width in columns
 ///

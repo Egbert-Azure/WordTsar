@@ -405,8 +405,8 @@ public:
     void MoveCaretToDocEnd(void);
 
     // Navigation (high-level, includes visual update)
-    void ScrollUp(void);
-    void ScrollDown(void);
+    virtual void ScrollUp(void);
+    virtual void ScrollDown(void);
     void MoveCursorTopLeft(void);
     void MoveCursorBottomRight(void);
     void MoveCursorTopofFile(void);
