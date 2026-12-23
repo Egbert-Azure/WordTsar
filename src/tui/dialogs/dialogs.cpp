@@ -2214,6 +2214,7 @@ sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue
 /// @param  const std::vector<std::string>& suggestions [in] suggestions
 /// @param  std::string& replacement [out] the chosen or typed correction
 /// @param  bool& global [in,out] Global Replacement setting
+/// @param  bool offerGlobal [in] show Global Replacement and take G
 ///
 /// @return SPELL_DIALOG_CANCEL, SPELL_DIALOG_IGNORE, SPELL_DIALOG_REPLACE
 ///         (replacement set), SPELL_DIALOG_ADD or SPELL_DIALOG_BYPASS
@@ -2227,7 +2228,7 @@ sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue
 /////////////////////////////////////////////////////////////////////////////
 int SpellCheckDialog(iWSDialogHost* host, const std::string& word,
                      const std::vector<std::string>& suggestions, std::string& replacement,
-                     bool& global)
+                     bool& global, bool offerGlobal)
 {
     const size_t pageSize = 5;
     int width = 50;
@@ -2277,8 +2278,11 @@ int SpellCheckDialog(iWSDialogHost* host, const std::string& word,
                 "Esc  Cancel",
             };
             int row = rect.row + 13;
-            screen.PutText(row, col, (global == true) ? "G    Global Replacement is on"
-                                                      : "G    Global Replacement is off", dialogStyle);
+            if (offerGlobal == true)
+            {
+                screen.PutText(row, col, (global == true) ? "G    Global Replacement is on"
+                                                          : "G    Global Replacement is off", dialogStyle);
+            }
             row++;
             for (const char* option : options)
             {
@@ -2342,7 +2346,7 @@ int SpellCheckDialog(iWSDialogHost* host, const std::string& word,
 
                 case 'g':
                 case 'G':
-                    global = !global;
+                    global = (offerGlobal == true) && (global == false);
                     return true;
 
                 case 'm':

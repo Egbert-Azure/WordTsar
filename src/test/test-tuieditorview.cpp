@@ -3180,3 +3180,31 @@ TEST_CASE("cWSEditorCtrl - spell check leaves dot command lines alone unless the
         CHECK(doc->GetParagraphText(1) == (dots ? std::string("recieve") : fixed) + "\r");
     }
 }
+
+
+TEST_CASE("cWSEditorCtrl - ^QN replaces the misspelled word at the cursor with the picked suggestion")
+{
+    const std::string language = "en_US";
+    cSpellChecker checker(language);
+    REQUIRE(checker.CheckWord("recieve") == false);
+    REQUIRE(checker.suggestions("recieve").empty() == false);
+
+    cWSEditorCtrl editor;
+    cSpellScriptHost host;
+    editor.SetDialogHost(&host);
+    editor.SetInputMode(INPUT_WORDSTAR);
+    editor.mSpellCheckLanguage = language;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("cat recieve sat");
+    editor.LayoutDocument(true);
+    doc->SetPosition(4);
+
+    host.QueueText("1");
+    editor.mInput->HandleKey(CTRL_Q, false);
+    editor.mInput->HandleKey('n', false);
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "cat " + checker.suggestions("recieve")[0] + " sat");
+
+    // one Undo puts the word back
+    editor.Undo();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "cat recieve sat");
+}

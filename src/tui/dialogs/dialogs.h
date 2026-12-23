@@ -176,7 +176,7 @@ enum eSpellDialogAction
 // Global Replacement setting, which G toggles.
 int SpellCheckDialog(iWSDialogHost* host, const std::string& word,
                      const std::vector<std::string>& suggestions, std::string& replacement,
-                     bool& global);
+                     bool& global, bool offerGlobal = true);
 
 // ---- System preferences ----
 

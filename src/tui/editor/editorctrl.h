@@ -35,6 +35,8 @@
 class IInputHandler;
 class iWSDialogHost;
 
+class cSpellChecker;
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @class cWSEditorCtrl
@@ -115,6 +117,8 @@ public:
     void SpellCheckDocument(void) override;
     void SpellCheckWord(void) override;
     void SpellCheckEnterWord(void) override;
+    void ReplaceSpellWord(POSITION_T pos, POSITION_T length, const std::string& replacement);
+    bool AskSpelling(cSpellChecker& checker, const std::string& word, std::string& replacement);
     void WordCountBlock(void) override;
     void ToggleShowControl(void) override;
     void Thesaurus(void) override;

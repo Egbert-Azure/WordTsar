@@ -3658,6 +3658,35 @@ void cWSEditorCtrl::Print(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  pos         [in] position of the first character to replace
+/// @param  length      [in] number of characters to replace
+/// @param  replacement [in] the new text
+///
+/// @return nothing
+///
+/// @brief
+/// Replaces a word for the spell check, as one undo step. The replacement is
+/// inserted, also in overwrite mode.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::ReplaceSpellWord(POSITION_T pos, POSITION_T length, const std::string& replacement)
+{
+    CloseTypingGroup();
+    mDocument->BeginUndoGroup();
+    mDocument->SetPosition(pos);
+    Delete(pos, length);
+
+    bool insertMode = mInsertMode;
+    mInsertMode = true;
+    InsertText(replacement);
+    mInsertMode = insertMode;
+    CloseTypingGroup();
+    mDocument->EndUndoGroup();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return nothing
 ///
 /// @brief
@@ -3755,14 +3784,7 @@ void cWSEditorCtrl::SpellCheckDocument(void)
                         POSITION_T pos = paraStart + static_cast<POSITION_T>(wordStart);
                         POSITION_T replacedEnd = pos + static_cast<POSITION_T>(wordGraphemeCount + trailingCount);
                         POSITION_T sizeBefore = mDocument->GetTextSize();
-                        mDocument->SetPosition(pos);
-                        Delete(pos, static_cast<POSITION_T>(wordGraphemeCount + trailingCount));
-
-                        // the replacement is inserted, also in overwrite mode
-                        bool insertMode = mInsertMode;
-                        mInsertMode = true;
-                        InsertText(replacement);
-                        mInsertMode = insertMode;
+                        ReplaceSpellWord(pos, static_cast<POSITION_T>(wordGraphemeCount + trailingCount), replacement);
                         mDocument->AdjustSavedBlocks(replacedEnd, mDocument->GetTextSize() - sizeBefore);
                         LayoutDocument(false);
                         resume = wordStart;
@@ -3796,7 +3818,8 @@ void cWSEditorCtrl::SpellCheckDocument(void)
 /// @return nothing
 ///
 /// @brief
-/// Spell check the word at the cursor and report the result with suggestions.
+/// Spell check the word at the cursor. A misspelled word is offered with
+/// suggestions and replaced by the one picked.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::SpellCheckWord(void)
@@ -3806,56 +3829,67 @@ void cWSEditorCtrl::SpellCheckWord(void)
         return;
     }
 
-    cSpellChecker checker(mSpellCheckLanguage);
-    POSITION_T pos = GetCaretDocumentPosition();
-    POSITION_T wordStart = mDocument->GetPrevWordPosition(pos + 1);
-    POSITION_T wordEnd = mDocument->GetNextWordPosition(pos);
+    POSITION_T pos = mDocument->GetPosition();
+    PARAGRAPH_T para = mDocument->GetParagraphFromPosition(pos);
+    std::vector<std::string> graphemes;
+    std::vector<POSITION_T> offsets;
+    mDocument->GetParagraphGraphemes(para, graphemes, offsets);
+    POSITION_T paraStart = 0;
+    POSITION_T paraEnd = 0;
+    mDocument->GetParagraphStartandEnd(para, paraStart, paraEnd);
 
-    std::string word;
-    if (wordEnd > wordStart)
+    // the word around the cursor or just before it
+    const size_t caret = static_cast<size_t>(pos - paraStart);
+    std::vector<sSpellWord> words = FindSpellWords(graphemes);
+    auto found = std::find_if(words.begin(), words.end(), [caret](const sSpellWord& candidate)
     {
-        word = mDocument->GetBlockText(wordStart, wordEnd);
-    }
-
-    // Trim trailing non-word characters that GetBlockText may include.
-    // Operates on decoded codepoints so multi-byte UTF-8 letters (umlauts,
-    // ß, etc.) are not mistaken for trailing punctuation and stripped.
-    {
-        std::u32string codepoints = unicode::utf8::decode(word);
-        while ((codepoints.empty() == false)
-            && (unicode::is_alphabetic(codepoints.back()) == 0)
-            && (codepoints.back() != U'\''))
-        {
-            codepoints.pop_back();
-        }
-        word = unicode::utf8::encode(codepoints);
-    }
-
-    if (word.empty() == true)
+        return (caret >= candidate.start) && (caret <= candidate.end);
+    });
+    if (found == words.end())
     {
         ShowMessage("Spell Check", "No word at the cursor.");
         return;
     }
 
-    if (checker.CheckWord(word) == true)
+    cSpellChecker checker(mSpellCheckLanguage);
+    if (checker.CheckWord(found->text) == true)
     {
-        ShowMessage("Spell Check", "\"" + word + "\" is spelled correctly.");
+        ShowMessage("Spell Check", "\"" + found->text + "\" is spelled correctly.");
         return;
     }
 
-    std::vector<std::string> suggestions = checker.suggestions(word);
-    std::string message = "\"" + word + "\" is misspelled.";
-
-    if (suggestions.empty() == false)
+    std::string replacement;
+    if (AskSpelling(checker, found->text, replacement) == true)
     {
-        message += "\nSuggestions:";
-        for (size_t index = 0; (index < suggestions.size()) && (index < 10); ++index)
-        {
-            message += "\n  " + suggestions[index];
-        }
+        size_t trailingCount = SpellTrailingCount(graphemes, found->end, replacement);
+        ReplaceSpellWord(paraStart + static_cast<POSITION_T>(found->start),
+                         static_cast<POSITION_T>(found->end - found->start + trailingCount), replacement);
+        LayoutDocument(false);
     }
+}
 
-    ShowMessage("Spell Check", message);
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  checker     [in,out] the spell checker; Add adds the word to it
+/// @param  word        [in] the misspelled word
+/// @param  replacement [out] the correction picked or typed
+///
+/// @return true when a correction was chosen
+///
+/// @brief
+/// The Spelling Check dialog for a single word (^QN, ^QO).
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWSEditorCtrl::AskSpelling(cSpellChecker& checker, const std::string& word, std::string& replacement)
+{
+    bool global = false;
+    int action = wsdialogs::SpellCheckDialog(mHost, word, checker.suggestions(word), replacement, global, false);
+    if (action == wsdialogs::SPELL_DIALOG_ADD)
+    {
+        checker.AddWord(word);
+    }
+    return action == wsdialogs::SPELL_DIALOG_REPLACE;
 }
 
 
@@ -3864,7 +3898,7 @@ void cWSEditorCtrl::SpellCheckWord(void)
 /// @return nothing
 ///
 /// @brief
-/// Prompt for a word and report whether it is spelled correctly.
+/// Prompt for a word and check it; a misspelled word is shown with suggestions.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::SpellCheckEnterWord(void)
@@ -3893,19 +3927,8 @@ void cWSEditorCtrl::SpellCheckEnterWord(void)
         return;
     }
 
-    std::vector<std::string> suggestions = checker.suggestions(word);
-    std::string message = "\"" + word + "\" is misspelled.";
-
-    if (suggestions.empty() == false)
-    {
-        message += "\nSuggestions:";
-        for (size_t index = 0; (index < suggestions.size()) && (index < 10); ++index)
-        {
-            message += "\n  " + suggestions[index];
-        }
-    }
-
-    ShowMessage("Spell Check", message);
+    std::string replacement;
+    AskSpelling(checker, word, replacement);    // no word in the text to replace
 }
 
 

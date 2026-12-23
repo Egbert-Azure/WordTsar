@@ -89,6 +89,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: with a left margin (.lm) the ruler in WordTsar.app marked the cursor one left margin too far left, and command tags moved the mark. It now shows the printed position.
 - Fixed: the ws ruler marked the cursor wrong on even pages with their own page offset (.poe), and the paragraph margin wrong with a left margin.
 - Fixed: the ws spell check ignored the setting for dot commands and always checked them.
+- In ws, ^QN and ^QO open the Spelling Check box with the suggestions. ^QN replaces the word; before, both only listed suggestions, and ^QN with the cursor on the first letter took the word before.
 
 **Known**
 
