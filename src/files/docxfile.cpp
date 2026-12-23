@@ -855,8 +855,6 @@ void cDOCXFile::ParseStyles(pugi::xml_node style)
 
         style = style.next_sibling() ;
     }
-
-    printf("done") ;
 }
 
 

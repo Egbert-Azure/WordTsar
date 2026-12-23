@@ -38,6 +38,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -45,9 +46,13 @@
 #include <vector>
 
 #include <csignal>
+#include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <termios.h>
 #include <unistd.h>
+#include <util.h>
 
 
 namespace
@@ -1798,4 +1803,126 @@ TEST_CASE("TUI terminal - a frame is one write and a signal cuts nothing")
     reader.join();
     close(fds[0]);
     CHECK(letters == 160000U);
+}
+
+
+namespace
+{
+
+// A pseudo-terminal in place of standard input and output, read by a thread.
+class cTestTerminal
+{
+public:
+    cTestTerminal(void)
+    {
+        int slave = -1;
+        winsize size{};
+        size.ws_row = 25;
+        size.ws_col = 80;
+        REQUIRE(openpty(&mMaster, &slave, nullptr, nullptr, &size) == 0);
+        std::fflush(stdout);
+        mSavedStdin = dup(STDIN_FILENO);
+        mSavedStdout = dup(STDOUT_FILENO);
+        dup2(slave, STDIN_FILENO);
+        dup2(slave, STDOUT_FILENO);
+        close(slave);
+        mReader = std::thread([this](void) { Read(); });
+    }
+
+    ~cTestTerminal(void)
+    {
+        dup2(mSavedStdin, STDIN_FILENO);
+        dup2(mSavedStdout, STDOUT_FILENO);
+        close(mSavedStdin);
+        close(mSavedStdout);
+        mStop = true;
+        mReader.join();
+        close(mMaster);
+    }
+
+    // What the program wrote since the last call
+    std::string Take(void)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::lock_guard<std::mutex> guard(mLock);
+        std::string text;
+        text.swap(mOutput);
+        return text;
+    }
+
+private:
+    void Read(void)
+    {
+        while (mStop == false)
+        {
+            pollfd descriptor{mMaster, POLLIN, 0};
+            char bytes[4096];
+            ssize_t count = (poll(&descriptor, 1, 20) > 0) ? read(mMaster, bytes, sizeof(bytes)) : 0;
+            if (count > 0)
+            {
+                std::lock_guard<std::mutex> guard(mLock);
+                mOutput.append(bytes, static_cast<size_t>(count));
+            }
+        }
+    }
+
+    int mMaster = -1;
+    int mSavedStdin = -1;
+    int mSavedStdout = -1;
+    std::string mOutput;
+    std::mutex mLock;
+    std::atomic<bool> mStop{false};
+    std::thread mReader;
+};
+
+}
+
+
+TEST_CASE("TUI terminal - ws runs on the alternate screen and gives the terminal back on exit and after a crash")
+{
+    std::string opened;
+    std::vector<std::string> ended;
+    std::vector<bool> settingsBack;
+    {
+        cTestTerminal terminal;
+        termios before{};
+        tcgetattr(STDIN_FILENO, &before);
+
+        for (bool crash : {false, true})
+        {
+            wordstartui::cTerminalDriverPosix driver;
+            driver.Open();
+            driver.SetCursorShape(wordstartui::CURSOR_SHAPE_BLOCK);
+            driver.Flush();
+            opened = terminal.Take();
+            if (crash == true)
+            {
+                wordstartui::cTerminalDriverPosix::EmergencyRestore();
+            }
+            else
+            {
+                driver.Close();
+            }
+            ended.push_back(terminal.Take());
+
+            termios after{};
+            tcgetattr(STDIN_FILENO, &after);
+            settingsBack.push_back((after.c_iflag == before.c_iflag) && (after.c_oflag == before.c_oflag) &&
+                                   ((after.c_lflag & ~static_cast<tcflag_t>(PENDIN)) == (before.c_lflag & ~static_cast<tcflag_t>(PENDIN))));
+        }
+    }
+
+    CHECK(opened.find("\x1b[?1049h") < opened.find("\x1b[2J"));
+    for (size_t index = 0; index < ended.size(); ++index)
+    {
+        CAPTURE(index);
+        CHECK(settingsBack[index] == true);
+        const size_t mainScreen = ended[index].find("\x1b[?1049l");
+        CHECK(mainScreen != std::string::npos);
+        for (const char* sequence : {"\x1b[?1000l", "\x1b[?1002l", "\x1b[?1006l", "\x1b[?2004l", "\x1b[0 q", "\x1b[?25h"})
+        {
+            CAPTURE(std::string(sequence + 1));
+            CHECK(ended[index].find(sequence) < mainScreen);
+        }
+    }
 }

@@ -31,12 +31,8 @@
 #include <cstdio>
 #include <cstdlib>
 
-#ifndef _WIN32
-#include <termios.h>
-#include <unistd.h>
-#endif
-
 #include "wordtsar.h"
+#include "src/tui/wordstartui/src/terminaldriverposix.h"
 #include "src/tui/debugreport/debugreport.h"
 #include "chillout/chillout.h"
 
@@ -81,21 +77,7 @@ int main(int argc, char* argv[])
     chillout.setCrashCallback([&chillout]()
     {
 #ifndef _WIN32
-        // Restore the terminal to a sane state before printing.
-        std::cerr << "\033[?1049l"
-                  << "\033[?1004l"
-                  << "\033[?2004l"
-                  << "\033[?25h"
-                  << "\033[0m"
-                  << std::flush;
-
-        struct termios term;
-        if (tcgetattr(STDIN_FILENO, &term) == 0)
-        {
-            term.c_lflag |= (ECHO | ICANON | ISIG);
-            term.c_iflag |= ICRNL;
-            tcsetattr(STDIN_FILENO, TCSANOW, &term);
-        }
+        wordstartui::cTerminalDriverPosix::EmergencyRestore();
 #endif
 
         std::cerr << "\n*** WordTsar (wsw) has crashed ***\n" << std::flush;

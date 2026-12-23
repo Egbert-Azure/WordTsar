@@ -42,6 +42,10 @@ namespace
 {
 volatile sig_atomic_t gResizePending = 0;
 
+// Terminal settings before Open(), for EmergencyRestore()
+termios gCrashTermios;
+volatile sig_atomic_t gTerminalOpen = 0;
+
 // Bracketed paste markers
 const std::string PASTE_START = "\x1b[200~";
 const std::string PASTE_END = "\x1b[201~";
@@ -251,7 +255,10 @@ bool cTerminalDriverPosix::Open(void)
 
     mSize = GetSize();
     mOpen = true;
+    gCrashTermios = mOriginalTermios;
+    gTerminalOpen = 1;
 
+    WriteString("\x1b[?1049h");      // alternate screen
     WriteString("\x1b[?25l");
     WriteString("\x1b[?1000h");
     WriteString("\x1b[?1002h");
@@ -289,6 +296,7 @@ void cTerminalDriverPosix::Close(void)
     WriteString("\x1b[?25h");
     WriteString("\x1b[2J");
     WriteString("\x1b[H");
+    WriteString("\x1b[?1049l");      // main screen
     Flush();
 
     if (mHaveOriginalTermios == true)
@@ -297,6 +305,33 @@ void cTerminalDriverPosix::Close(void)
     }
 
     mOpen = false;
+    gTerminalOpen = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// After a crash: turn off what Open() turned on, go back to the main screen
+/// and restore the terminal settings. Does nothing while no terminal is open.
+/// Safe in a signal handler: write(), tcflush() and tcsetattr() only.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::EmergencyRestore(void)
+{
+    if (gTerminalOpen == 0)
+    {
+        return;
+    }
+    gTerminalOpen = 0;
+
+    static const char restore[] = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l"
+                                  "\x1b[0m\x1b[0 q\x1b[?25h\x1b[?1049l";
+    const ssize_t written = write(STDOUT_FILENO, restore, sizeof(restore) - 1U);
+    (void)written;
+    tcflush(STDIN_FILENO, TCIFLUSH);
+    tcsetattr(STDIN_FILENO, TCSANOW, &gCrashTermios);
 }
 
 /////////////////////////////////////////////////////////////////////////////

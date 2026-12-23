@@ -1071,8 +1071,6 @@ std::vector<cTUIFontManager::FontInfo> cTUIFontManager::DiscoverSystemFonts(void
     // no directory list to keep in sync with macOS's actual font locations
     // (the Linux-oriented DiscoverSystemFontsByScanning() fallback below only
     // knows about paths like /usr/share/fonts, which don't exist here).
-    std::cout << "Using CoreText for font discovery...\n";
-
     CTFontCollectionRef collection = CTFontCollectionCreateFromAvailableFonts(nullptr);
     if (collection)
     {
