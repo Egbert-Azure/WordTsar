@@ -59,6 +59,7 @@
 
 #include "fontclassifier.h"
 #include <algorithm>
+#include <cctype>
 
 //----------------------------------------------------------------------
 // Global Keyword Lists (Expanded Without Redundancy)
@@ -79,7 +80,7 @@ static const std::vector<std::string> kSansSerif =
 // Keywords for serif fonts (merging traditional serif and script).
 static const std::vector<std::string> kSerif =
 {
-    "serif", "roman", "times", "georgia", "garamond", "palatino", "courier"
+    "serif", "roman", "times", "georgia", "garamond", "palatino", "courier",
     "bookman", "minion", "caslon", "bodoni", "didot", "cambria", "hoefler", "constantia",
     "new century schoolbook", "bembo", "centaur", "perpetua", "goudy",
     "plantin", "janson", "cheltenham", "lora", "tisa", "miller", "rockwell",
@@ -116,7 +117,7 @@ static const std::vector<std::string> kMono =
 // Keywords for math fonts.
 static const std::vector<std::string> kMath =
 {
-    "math", "stix", "xits", "mt", "detexify", "numerals"
+    "math", "stix", "xits", "detexify", "numerals"
 };
 
 // Keywords for symbol fonts.
@@ -135,6 +136,39 @@ static const std::vector<std::string> kScript =
     "zapfino", "ballpark", "signature", "informal", "amatic", "calligraphy",
     "penmanship"
 };
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  lower   [in] the font name in lower case
+/// @param  keyword [in] a keyword from the lists above
+///
+/// @return true when the name holds the keyword
+///
+/// @brief
+/// A keyword of three letters or fewer has to be a whole word: "din" is not
+/// in "dingbats".
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool ContainsKeyword(const std::string &lower, const std::string &keyword)
+{
+    size_t at = lower.find(keyword);
+    if (keyword.size() > 3)
+    {
+        return at != std::string::npos;
+    }
+    while (at != std::string::npos)
+    {
+        size_t after = at + keyword.size();
+        bool startsWord = (at == 0) || (std::isalnum(static_cast<unsigned char>(lower[at - 1])) == 0);
+        bool endsWord = (after == lower.size()) || (std::isalnum(static_cast<unsigned char>(lower[after])) == 0);
+        if (startsWord && endsWord)
+        {
+            return true;
+        }
+        at = lower.find(keyword, at + 1);
+    }
+    return false;
+}
 
 //----------------------------------------------------------------------
 // cFontClassifier Method Definitions
@@ -158,21 +192,21 @@ eFontStyle cFontClassifier::classifyStyle(const std::string & fontName)
     // Check sans-serif keywords.
     for (const auto & kw : kSansSerif)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return STYLE_SANS;
     }
 
     // Check serif keywords.
     for (const auto & kw : kSerif)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return STYLE_SERIF;
     }
 
     // Also check script keywords (merged into serif).
     for (const auto & kw : kScript)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return STYLE_SCRIPT;
     }
 
@@ -186,7 +220,7 @@ bool cFontClassifier::isProportional(const std::string & fontName)
 
     for (const auto & kw : kMono)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return false;
     }
     return true;
@@ -198,7 +232,7 @@ bool cFontClassifier::checkMath(const std::string & fontName)
     std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
     for (const auto & kw : kMath)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return true;
     }
     return false;
@@ -210,7 +244,7 @@ bool cFontClassifier::checkSymbol(const std::string & fontName)
     std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
     for (const auto & kw : kSymbol)
     {
-        if (lower.find(kw) != std::string::npos)
+        if (ContainsKeyword(lower, kw))
             return true;
     }
     return false;

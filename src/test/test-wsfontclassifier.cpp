@@ -183,6 +183,24 @@ TEST_CASE("WSFontClassifier - Keyword fallback for unknown fonts")
         sWSFontClassification result = classifier.Classify("Courier New");
         CHECK(result.proportional == false);
     }
+
+    // The names are of fonts that are not installed, so the keywords decide
+    SUBCASE("Bookman is a serif font")
+    {
+        CHECK(classifier.Classify("Bookman Xyzzy").genericStyle == WS_STYLE_SERIF);
+    }
+
+    SUBCASE("MT in a name does not make a math font")
+    {
+        CHECK(classifier.Classify("Xyzzy MT").symbolMapping == classifier.Classify("Xyzzy").symbolMapping);
+        CHECK(classifier.Classify("Xyzzy Amtlich").symbolMapping == classifier.Classify("Xyzzy").symbolMapping);
+    }
+
+    SUBCASE("DIN counts only as a word")
+    {
+        CHECK(classifier.Classify("DIN Xyzzy").genericStyle == WS_STYLE_SANS);
+        CHECK(classifier.Classify("Xyzzy Bodinus").genericStyle == classifier.Classify("Xyzzy").genericStyle);
+    }
 }
 
 
