@@ -66,6 +66,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: the page break of a .cp was lost when the paragraph after it was edited.
 - Fixed: a .pn that was edited into text or deleted kept its page number, and editing an earlier .pn could hide a later one, until the next full layout.
 - Fixed: a paragraph whose .pm is at or right of the right margin did not wrap and ran off the page.
+- Fixed: in a marked block, the text in front of a bold, font or other formatting code, a tab or a note marker was not highlighted, in WordTsar.app and ws.
 
 **Known**
 

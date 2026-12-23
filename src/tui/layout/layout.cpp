@@ -671,6 +671,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
                 sWSTab tabInfo = GetDocument()->GetTab(documentPos);
 
                 // Flush current segment
+                MarkSegmentIfInRange(currentSegment, paragraphStart);
                 FlushSegmentIfNonEmpty(segments, currentSegment, currentX);
 
                 // Create tab segment using helper
@@ -696,6 +697,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
                 tabSegment.position.push_back(0);
                 tabSegment.length = 1;
 
+                MarkSegmentIfInRange(tabSegment, paragraphStart);
                 segments.push_back(tabSegment);
 
                 // Start fresh segment after tab
@@ -754,6 +756,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
                 std::string tag;
                 if (GetNoteMarkerText(documentPos, label, &tag))
                 {
+                    MarkSegmentIfInRange(currentSegment, paragraphStart);
                     FlushSegmentIfNonEmpty(segments, currentSegment, currentX);
 
                     bool wasSubscript = mLayoutState->IsSubscriptActive();
@@ -774,6 +777,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
                     noteSegment.position.push_back(0);
                     noteSegment.length = 1;
                     noteSegment.totalWidth = GetTextWidth(label);
+                    MarkSegmentIfInRange(noteSegment, paragraphStart);
                     segments.push_back(noteSegment);
 
                     mLayoutState->SetSubscriptActive(wasSubscript);
@@ -794,6 +798,7 @@ std::vector<sSegmentLayout> cLayout::BuildParagraphSegments(PARAGRAPH_T paragrap
             lineHeight = mTUITextMeasurement->GetFontHeight();
 
             // Flush current segment
+            MarkSegmentIfInRange(currentSegment, paragraphStart);
             FlushSegmentIfNonEmpty(segments, currentSegment, currentX);
 
             // Start new segment with updated font

@@ -15285,3 +15285,44 @@ TEST_CASE("Layout: .uj off justifies in whole spaces and .uj on evenly")
         }
     }
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The text in front of a formatting code and of a tab, and the tab itself,
+/// are marked when they are in the block.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: a block marks the text in front of a formatting code")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+    layout.SetShowControl(SHOW_DOT);
+    doc.Insert("Hello ");
+    doc.Insert(STYLE_BOLD);
+    doc.Insert("bold ");
+    doc.Insert(STYLE_BOLD);
+    doc.Insert("a");
+    sWSTab tab = {};
+    tab.type = TAB_TAB;
+    doc.InsertTab(tab);
+    doc.Insert("end\r");
+    doc.SetPosition(2);
+    doc.SetBeginBlock();
+    doc.SetPosition(17);
+    doc.SetEndBlock();
+    layout.LayoutDocument(&doc);
+
+    const sLineLayout* line = layout.GetLineByRawLineNumber(0);
+    REQUIRE(line != nullptr);
+    CHECK(line->segments.size() >= 6);
+    for (const sSegmentLayout& seg : line->segments)
+    {
+        INFO("segment at ", seg.startPosition);
+        bool inBlock = seg.startPosition < 17 && seg.startPosition + seg.length > 2;
+        CHECK(seg.isBlock == inBlock);
+    }
+}

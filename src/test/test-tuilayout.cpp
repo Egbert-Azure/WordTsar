@@ -754,3 +754,45 @@ TEST_CASE("TUI layout - an index mark has no width in the print layout")
     layout.ShutdownFontSystem();
     plainLayout.ShutdownFontSystem();
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The text in front of a formatting code and of a tab, and the tab itself,
+/// are marked when they are in the block.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("TUI layout: a block marks the text in front of a formatting code")
+{
+    cDocument doc;
+    cLayout layout;
+    REQUIRE(layout.InitializeFontSystem());
+    layout.SetDocument(&doc);
+    layout.SetShowControl(SHOW_DOT);
+    doc.Insert("Hello ");
+    doc.Insert(STYLE_BOLD);
+    doc.Insert("bold ");
+    doc.Insert(STYLE_BOLD);
+    doc.Insert("a");
+    sWSTab tab = {};
+    tab.type = TAB_TAB;
+    doc.InsertTab(tab);
+    doc.Insert("end\r");
+    doc.SetPosition(2);
+    doc.SetBeginBlock();
+    doc.SetPosition(17);
+    doc.SetEndBlock();
+    layout.LayoutDocument(&doc);
+
+    const sLineLayout* line = layout.GetLineByRawLineNumber(0);
+    REQUIRE(line != nullptr);
+    CHECK(line->segments.size() >= 6);
+    for (const sSegmentLayout& seg : line->segments)
+    {
+        INFO("segment at ", seg.startPosition);
+        bool inBlock = seg.startPosition < 17 && seg.startPosition + seg.length > 2;
+        CHECK(seg.isBlock == inBlock);
+    }
+    layout.ShutdownFontSystem();
+}
