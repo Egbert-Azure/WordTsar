@@ -2112,3 +2112,62 @@ TEST_CASE("RTF round-trip preserves text")
     CHECK(foundFirst) ;
     CHECK(foundSecond) ;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// Helper: the text of a document with hard returns as \n and formatting
+/// codes left out, without the dot command lines.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string PlainLines(cDocument &doc)
+{
+    std::string text ;
+    for (ssize_t i = 0 ; i < doc.GetNumberofParagraphs() ; i++)
+    {
+        std::string paragraph = doc.GetParagraphText(i) ;
+        if (paragraph.empty() || paragraph[0] == '.')
+        {
+            continue ;
+        }
+        for (char c : paragraph)
+        {
+            if (static_cast<unsigned char>(c) != static_cast<unsigned char>(MARKER_CHAR))
+            {
+                text += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
+            }
+        }
+    }
+    return text ;
+}
+
+static std::string RTFLines(const std::string &rtf)
+{
+    cDocument doc ;
+    doc.Clear() ;
+    cRTFParser parser(rtf, &doc, nullptr) ;
+    return PlainLines(doc) ;
+}
+
+
+TEST_CASE("RTF reader - a paragraph that starts with an escaped character stays a paragraph")
+{
+    EnsureQApplication() ;
+
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par \\'c4rger two\\par \\u196?rger three\\par \\~four\\par \\{five\\}\\par}") ==
+          "One\n\xC3\x84rger two\n\xC3\x84rger three\n\xC2\xA0" "four\n{five}") ;
+
+    // a tab and a field start a paragraph too
+    cDocument doc ;
+    doc.Clear() ;
+    cRTFParser parser("{\\rtf1\\ansi One\\par\\tab Two\\par {\\field{\\*\\fldinst PAGE}{\\fldrslt 1}} Three}", &doc, nullptr) ;
+    PARAGRAPH_T last = doc.GetNumberofParagraphs() - 1 ;
+    REQUIRE(last >= 2) ;
+    std::string marker(1, static_cast<char>(MARKER_CHAR)) ;
+    CHECK(doc.GetParagraphText(last - 2) == "One\r") ;
+    CHECK(doc.GetParagraphText(last - 1) == marker + "Two\r") ;
+    CHECK(doc.GetParagraphText(last) == marker + " Three" + marker) ;       // the last one is the end of the document
+
+    // a dot command after a paragraph of \\u characters gets its own line
+    CHECK(RTFLines("{\\rtf1\\ansi\\li720 \\u26085?\\u26412?\\par\\pard\\fi360 Two}") == "\xE6\x97\xA5\xE6\x9C\xAC\nTwo") ;
+}

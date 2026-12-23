@@ -1389,7 +1389,9 @@ void cRTFParser::FormatControlWord(cRTFControlWord *word)
             {
                 if(!mInTable)
                 {
-                    // First row of a new table -- insert placeholder, start suppression
+                    // First row of a new table -- insert placeholder, start suppression.
+                    // The hard return before the placeholder is the one \par left pending.
+                    mRequireHardReturn = false ;
                     DoChanges() ;
                     mDocument->Insert("\n<<< TABLE >>>\n") ;
                     mInTable = true ;
@@ -1408,6 +1410,7 @@ void cRTFParser::FormatControlWord(cRTFControlWord *word)
             if(control == "u")
             {
                 DoChanges() ;
+                mFirstColumn = false ;
 
                 // Handle UTF-16 surrogate pairs (emoji and supplementary characters)
                 if(parameter >= 0xD800 && parameter <= 0xDBFF)
@@ -2435,8 +2438,21 @@ void cRTFParser::CheckFirstChar(void)
 
 
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Called before anything is inserted into a paragraph: writes the hard
+/// return a \par left pending, then the dot commands and character
+/// formatting that changed.
+///
+/////////////////////////////////////////////////////////////////////////////
 void cRTFParser::DoChanges(void)
 {
+    if(mRequireHardReturn && !mInHeaderFooter)
+    {
+        EmitParagraph() ;
+    }
+
     DoDotChanges() ;
 
     EmitFont() ;
@@ -2487,11 +2503,6 @@ void cRTFParser::DoDotChanges(void)
 
 void cRTFParser::EmitText(std::string &text)
 {
-    if(mRequireHardReturn)
-    {
-        EmitParagraph() ;
-        mRequireHardReturn = false ;
-    }
     DoChanges() ;
     mDocument->Insert(text) ;
     mFirstColumn = false ;
@@ -2543,10 +2554,8 @@ void cRTFParser::EmitTab(void)
     tab.tabsize = 0 ;
     tab.type = TAB_TAB ;
 
-//    CheckParagraphFormatting() ;
+    DoChanges() ;
     mDocument->InsertTab(tab) ;
-//    mFirstColumn = false ;
-
     mFirstColumn = false ;
 }
 
