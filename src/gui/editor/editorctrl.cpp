@@ -2366,10 +2366,16 @@ void cEditorCtrl::DrawContinuousMode(QPainter& painter, COORD_T viewportHeight)
                 {
                     mPageFirstVisibleLine = line.rawLineNumber ;
                     mPageFirstVisibleLineScrollY = line.screeny ;
+                    mPageLastVisibleLine = line.rawLineNumber ;
+                    mPageLastVisibleLineScrollY = line.screeny ;
                     firstLineFound = true ;
                 }
-                mPageLastVisibleLine = line.rawLineNumber ;
-                mPageLastVisibleLineScrollY = line.screeny ;
+                // The last line counts only when all of it shows
+                if (line.screeny + line.lineheight <= viewportBottom)
+                {
+                    mPageLastVisibleLine = line.rawLineNumber ;
+                    mPageLastVisibleLineScrollY = line.screeny ;
+                }
 
                 // Draw the line's text
                 // Determine foreground override for dot command/comment paragraphs
@@ -2605,10 +2611,17 @@ void cEditorCtrl::DrawPageMode(QPainter& painter, COORD_T viewportHeight)
                             {
                                 mPageFirstVisibleLine = line.rawLineNumber ;
                                 mPageFirstVisibleLineScrollY = screenY ;
+                                mPageLastVisibleLine = line.rawLineNumber ;
+                                mPageLastVisibleLineScrollY = screenY ;
                                 firstLineFound = true ;
                             }
-                            mPageLastVisibleLine = line.rawLineNumber ;
-                            mPageLastVisibleLineScrollY = screenY ;
+                            // The last line counts only when all of it shows
+                            // above the bottom, which the page border moves up
+                            if (screenY + line.lineheight <= viewportBottom - mDisplaySettings.pageBorder)
+                            {
+                                mPageLastVisibleLine = line.rawLineNumber ;
+                                mPageLastVisibleLineScrollY = screenY ;
+                            }
 
                             sLineLayout translatedLine = line;
                             translatedLine.screeny = screenY;

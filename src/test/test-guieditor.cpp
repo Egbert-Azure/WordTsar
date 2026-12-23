@@ -19753,6 +19753,53 @@ TEST_CASE("The auto-save interval of Preferences is for the backup and the recov
 }
 
 
+TEST_CASE("Page Down keeps the old cursor line on screen")
+{
+    ensureQApplication();
+
+    struct cPageEditor : public cEditorCtrl
+    {
+        using cEditorBase::mCaretY;
+        using cEditorBase::mScrollOffset;
+    };
+
+    for (eDisplayMode mode : {DISPLAY_CONTINUOUS, DISPLAY_PAGE})
+    {
+        for (int height : {390, 400, 410})
+        {
+            CAPTURE(mode);
+            CAPTURE(height);
+            cPageEditor editor;
+            editor.resize(900, height);
+            editor.SetDisplayMode(mode);
+            std::string text;
+            for (int i = 0; i < 200; ++i)
+            {
+                text += "Line " + std::to_string(i) + "\r";
+            }
+            editor.GetDocument()->Insert(text);
+            editor.LayoutDocument(true);
+            editor.GetDocument()->SetPosition(0);
+            editor.CalculateCaretPosition();
+            editor.ScrollIntoView();
+
+            // Two steps stay on the first page
+            for (int step = 0; step < 2; ++step)
+            {
+                CAPTURE(step);
+                editor.grab();
+                editor.CalculateCaretPosition();
+                COORD_T oldLine = editor.mCaretY + editor.mScrollOffset;
+                editor.PageDown();
+                editor.CalculateCaretPosition();
+                CHECK(editor.mCaretY + editor.mScrollOffset > oldLine);
+                CHECK(oldLine >= editor.mScrollOffset);
+            }
+        }
+    }
+}
+
+
 namespace
 {
 
