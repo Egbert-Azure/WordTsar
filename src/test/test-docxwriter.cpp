@@ -790,3 +790,17 @@ TEST_CASE("RTF round trip - a comment line stays a line of its own")
     CHECK(*(line + 2) == "end\n") ;
     CHECK(*(line + 3) == ".. last\n") ;
 }
+
+
+TEST_CASE("RTF round trip - the last paragraph gets no space")
+{
+    std::vector<std::string> lines = RTFRoundTrip("one\rlast") ;
+    REQUIRE(lines.size() >= 2) ;
+    CHECK(lines[lines.size() - 2] == "one\n") ;
+    CHECK(lines.back() == "last") ;
+
+    lines = RTFRoundTrip("one\rlast\r") ;
+    REQUIRE(lines.size() >= 2) ;
+    CHECK(lines[lines.size() - 2] == "last\n") ;
+    CHECK(lines.back() == "") ;
+}

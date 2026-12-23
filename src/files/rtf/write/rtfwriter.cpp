@@ -1027,9 +1027,10 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
 //        if(text.at(pos) < STYLE_END_OF_STYLES)
         if (byte == static_cast<unsigned char>(MARKER_CHAR) &&
             (mDocument->GetControlChar(mCurrentPosition) == STYLE_RAW_BYTE ||
-             mDocument->GetControlChar(mCurrentPosition) == STYLE_RAW_SEQUENCE))
+             mDocument->GetControlChar(mCurrentPosition) == STYLE_RAW_SEQUENCE ||
+             mDocument->GetControlChar(mCurrentPosition) == STYLE_EOF))
         {
-            // a raw byte or a kept WordStar sequence writes nothing,
+            // a raw byte, a kept WordStar sequence or the document end writes nothing,
             // except the number sequence of a note
             if (mCurrentPosition == mNoteNumberPos)
             {
