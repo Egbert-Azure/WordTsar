@@ -11154,3 +11154,24 @@ TEST_CASE("A typed hard return reports the paragraph it split")
     CHECK(listener.mLastParagraph == 0) ;
     doc.RemoveListener(&listener) ;
 }
+
+
+TEST_CASE("Paste leaves suppressed notifications suppressed")
+{
+    cDocument doc ;
+    doc.Insert("abc\r") ;
+    doc.SetPosition(0) ;
+    doc.SetBeginBlock() ;
+    doc.SetPosition(2) ;
+    doc.SetEndBlock() ;
+    doc.Copy() ;
+
+    cTestListener listener ;
+    doc.AddListener(&listener) ;
+    doc.SetSuppressNotify(true) ;
+    doc.Paste() ;
+    doc.Insert("x") ;
+    CHECK(listener.mChangedCount == 0) ;
+    doc.SetSuppressNotify(false) ;
+    doc.RemoveListener(&listener) ;
+}

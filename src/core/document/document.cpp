@@ -3964,11 +3964,12 @@ void cDocument::Paste(void)
 
         // suppress per-character notifications during paste
         // uses mSuppressNotify (not mIsLoading) to preserve undo recording
+        bool oldSuppressNotify = mSuppressNotify ;
         mSuppressNotify = true ;
 
         ReinsertCharacters(pos, mCopyBuffer) ;
 
-        mSuppressNotify = false ;
+        mSuppressNotify = oldSuppressNotify ;
 
         EndUndoGroup() ;
 
