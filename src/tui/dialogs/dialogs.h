@@ -159,7 +159,7 @@ struct sColorResult
     bool ok = false;
 };
 
-sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue);
+sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue, bool quantize = true);
 
 // ---- Spell check ----
 

@@ -2042,6 +2042,8 @@ bool SelectStyleDialog(iWSDialogHost* host, int& selectedIndex)
 /// @param  int red [in] initial red value
 /// @param  int green [in] initial green value
 /// @param  int blue [in] initial blue value
+/// @param  bool quantize [in] change the color to the nearest one the
+///         terminal has (screen colors); false returns it as picked
 ///
 /// @return the color result with ok set when OK was pressed
 ///
@@ -2049,7 +2051,7 @@ bool SelectStyleDialog(iWSDialogHost* host, int& selectedIndex)
 /// Display an RGB color selection dialog.
 ///
 /////////////////////////////////////////////////////////////////////////////
-sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue)
+sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue, bool quantize)
 {
     sColorResult result;
     result.red = Clamp(red, 0, 255);
@@ -2197,14 +2199,14 @@ sColorResult SelectColorDialog(iWSDialogHost* host, int red, int green, int blue
         int b = Clamp(ParseInt(bPtr->GetText()), 0, 255);
 
         // Quantize the result to the terminal's detected color depth.
-        if (colorMode == 2)
+        if ((quantize == true) && (colorMode == 2))
         {
             sColor quantized = MakePaletteColor(RgbTo16(MakeRgb(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b))));
             r = quantized.r;
             g = quantized.g;
             b = quantized.b;
         }
-        else if (colorMode == 1)
+        else if ((quantize == true) && (colorMode == 1))
         {
             sColor quantized = Index256ToRgb(RgbTo256(MakeRgb(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b))));
             r = quantized.r;

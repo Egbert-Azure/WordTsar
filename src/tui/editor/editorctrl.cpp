@@ -3361,7 +3361,7 @@ void cWSEditorCtrl::SelectColor(void)
         return;
     }
 
-    wsdialogs::sColorResult result = wsdialogs::SelectColorDialog(mHost, 0, 0, 0);
+    wsdialogs::sColorResult result = wsdialogs::SelectColorDialog(mHost, 0, 0, 0, false);
     if (!result.ok)
     {
         return;

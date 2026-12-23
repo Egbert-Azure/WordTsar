@@ -23,6 +23,7 @@
 #include "src/core/utils/config.h"
 #include "src/tui/dialogs/dialoghost.h"
 #include "src/tui/dialogs/dialogs.h"
+#include "src/tui/editor/editorctrl.h"
 #include "src/tui/wordstartui/src/dialog.h"
 #include "src/tui/wordstartui/src/dropdown.h"
 #include "src/tui/wordstartui/src/listbox.h"
@@ -1342,4 +1343,26 @@ TEST_CASE("TUI System Preferences - Save Theme trims the name and refuses a buil
     CHECK(save(" " + cConfig::GetTUIPalettes()[0].name + " ").empty());
     CHECK(save("  My Theme ") == std::vector<std::string>{ "My Theme" });
     std::filesystem::remove(cConfig::GetTUIPaletteFilePath());
+}
+
+
+TEST_CASE("cWSEditorCtrl - a text color is stored as picked, not as the nearest terminal color")
+{
+    cKeyHost host;                                      // 16 colors
+    host.Tab();
+    host.Tab();
+    host.Special(wordstartui::SPECIAL_KEY_END);
+    host.Special(wordstartui::SPECIAL_KEY_BACKSPACE);
+    host.Type("123");
+    host.F10();
+
+    cWSEditorCtrl editor;
+    editor.SetDialogHost(&host);
+    editor.SelectColor();
+    editor.GetDocument()->Insert("x");
+    sSeqRGBColor color{};
+    REQUIRE(editor.GetDocument()->GetColor(0, color));
+    CHECK(color.red == 123);
+    CHECK(color.green == 0);
+    CHECK(color.blue == 0);
 }
