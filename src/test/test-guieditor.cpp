@@ -19842,3 +19842,31 @@ TEST_CASE("cEditorCtrl - a cursor jump or a mouse click ends the typing group")
         CHECK(text.find('x') == std::string::npos);
     }
 }
+
+
+TEST_CASE("Find backwards takes the match right before the cursor and none at it")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("xooo o\r");
+    editor.mSearchText = "o";
+    editor.mSearchBackwards = true;
+    editor.mCaseCmp = false;
+    editor.mWildCard = false;
+    editor.mWholeWord = false;
+
+    doc->SetPosition(6);
+    for (POSITION_T expected : {5, 3, 2, 1, 1})
+    {
+        editor.FindAgain();
+        CHECK(doc->GetPosition() == expected);
+    }
+
+    // a match at the start of the document is not found from there
+    editor.mSearchText = "x";
+    editor.mSearchBlockSet = false;
+    doc->SetPosition(0);
+    editor.FindAgain();
+    CHECK(editor.mSearchBlockSet == false);
+}

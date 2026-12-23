@@ -68,6 +68,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a paragraph whose .pm is at or right of the right margin did not wrap and ran off the page.
 - Fixed: in a marked block, the text in front of a bold, font or other formatting code, a tab or a note marker was not highlighted, in WordTsar.app and ws.
 - Fixed: moving or deleting by word, and word wrap, went to the wrong place in a paragraph after an emoji, a flag or a letter with a combining accent.
+- Fixed: searching backwards missed a match directly before the cursor, and at the start of the document found the match at the cursor again.
 
 **Known**
 

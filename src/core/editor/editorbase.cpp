@@ -4264,7 +4264,7 @@ void cEditorBase::Find(void)
 ///
 /// @brief
 /// A repeated search starts one past the cursor, so it does not find the
-/// same match again. A search started from the Find or Replace prompt
+/// same match again; FindPrev leaves a match at its start position out. A search started from the Find or Replace prompt
 /// (mSearchFromCursor) includes a match at the cursor; with G (mWholeFile)
 /// it covers the whole document. Clears mSearchFromCursor.
 ///
@@ -4288,7 +4288,7 @@ POSITION_T cEditorBase::NextSearchStart(void)
 
     if (fromCursor == false)
     {
-        return pos - 1;
+        return pos;
     }
     if ((mWholeFile == true) || (pos + 1 > size))
     {

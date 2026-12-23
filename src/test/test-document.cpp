@@ -11208,3 +11208,13 @@ TEST_CASE("Word positions count characters after emoji and combining characters"
     CHECK(start == 12) ;
     CHECK(end == 16) ;
 }
+
+
+TEST_CASE("FindPrev finds only matches that start before the position")
+{
+    cDocument doc ;
+    doc.Insert("aab\ra\r") ;
+    CHECK(doc.FindPrev("a", 4, false, false, false) == 1) ;
+    CHECK(doc.FindPrev("a", 1, false, false, false) == 0) ;
+    CHECK(doc.FindPrev("a", 0, false, false, false) == NOT_SET) ;
+}

@@ -6634,8 +6634,8 @@ POSITION_T cDocument::FindNext(const std::string &needle, const POSITION_T &star
 ///
 /// @return POSITION_T
 ///
-/// @brief search the buffer backwards starting at position start for the string in
-///        needle
+/// @brief search the buffer backwards for the string in needle. Only a match
+///        that starts before position start is found.
 ///
 /////////////////////////////////////////////////////////////////////////////
 POSITION_T cDocument::FindPrev(const std::string &needle, const POSITION_T &start, bool wildcard, bool casecmp, bool wholeword)
@@ -6657,7 +6657,12 @@ POSITION_T cDocument::FindPrev(const std::string &needle, const POSITION_T &star
         }
     }
 
-    POSITION_T adjustedStart = (start > 0) ? start - 1 : 0;
+    if (start <= 0)
+    {
+        return NOT_SET;
+    }
+
+    POSITION_T adjustedStart = start - 1;
     PARAGRAPH_T startpara = GetParagraphFromPosition(adjustedStart);
     for (PARAGRAPH_T ploop = startpara; ploop >= 0; ploop--)
     {
