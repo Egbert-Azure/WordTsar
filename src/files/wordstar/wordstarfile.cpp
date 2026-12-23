@@ -2619,20 +2619,32 @@ void cWordstarFile::HandleSequence(void)
              (closing[2] != STYLE_SEQUENCE))
     {
         NoteDamage("sequence closing length or 0x1D does not match", bodyStart - 4) ;
+        closed = false ;
     }
 
+    // A closed header, color, font or tab record is parsed only if it has the
+    // size of its layout; without the matching end its length is not trusted.
     switch(type)
     {
         case eSequence::SEQ_HEADER :            // header
-            ParseHeader() ;
+            if((closed == false) || (bodySize >= sizeof(sWSHeader)))
+            {
+                ParseHeader() ;
+            }
             break ;
 
         case eSequence::SEQ_COLOR :            // colour sequence
-            ParseColor() ;
+            if((closed == false) || (bodySize == sizeof(sWSColor)))
+            {
+                ParseColor() ;
+            }
             break ;
 
         case eSequence::SEQ_FONT :            // font
-            ParseFont() ;
+            if((closed == false) || (bodySize == sizeof(sWSFont)))
+            {
+                ParseFont() ;
+            }
             break ;
 
         case eSequence::SEQ_NEWFONT :         // WordTsar extension font
@@ -2653,7 +2665,10 @@ void cWordstarFile::HandleSequence(void)
 
         /// @todo handle different tab sizes
         case eSequence::SEQ_TAB :             // tabs
-            ParseTab() ;
+            if((closed == false) || (bodySize == sizeof(sWSTab)))
+            {
+                ParseTab() ;
+            }
             break ;
 
         case eSequence::SEQ_FOOTNOTE :
@@ -2727,6 +2742,11 @@ void cWordstarFile::HandleSequence(void)
                 }
             }
             break ;
+    }
+
+    if(closed == true)
+    {
+        fseek(mFile, bodyStart + static_cast<long>(bodySize), SEEK_SET) ;
     }
 
     // skip trailing 3 bytes

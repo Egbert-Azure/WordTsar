@@ -4331,3 +4331,27 @@ TEST_CASE("cWordstarFile::LoadFile - a stray ESC in front of a sequence leaves t
     CHECK(RoundTrip(editor, input) == input);
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "A\xE2\x86\x94" "B\n");
 }
+
+
+TEST_CASE("cWordstarFile::LoadFile - text after a header, color, font or tab record of the wrong size loads")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+
+    struct sRecord
+    {
+        unsigned char type;
+        size_t size;
+    };
+    for (const sRecord& record : {sRecord{SEQ_HEADER, 20}, sRecord{SEQ_HEADER, 211}, sRecord{SEQ_COLOR, 1},
+                                  sRecord{SEQ_FONT, 30}, sRecord{SEQ_TAB, 2}})
+    {
+        CAPTURE(int(record.type));
+        CAPTURE(record.size);
+        doc->Clear();
+        std::string text = "First line\r\nSecond line\r\n";
+        RoundTrip(editor, SequenceBytes(record.type, std::string(record.size, '\x01')) + text);
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "First line\nSecond line\n");
+    }
+}
