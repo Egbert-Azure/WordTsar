@@ -74,6 +74,8 @@
 
 #include "rtfparser.h"
 
+#include "unicodelib_encodings.h"
+
 #include <algorithm>
 #include <cstdint>
 
@@ -84,6 +86,7 @@
 #include "src/core/codepage/cpmacroman.h"
 #include "src/files/rtf/symbolpua.h"
 #include "src/files/rtffile.h"
+#include "src/files/textfile.h"
 
 
 cRTFParser::cRTFParser(FILE *fp, cDocument *doc, cRTFFile *rtffile)
@@ -1505,6 +1508,88 @@ void cRTFParser::FormatControlWord(cRTFControlWord *word)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  byte [in] - a byte of 8-bit text
+///
+/// @return its code point in the code page set by \pc, \ansi, \ansicpg, \pca
+///         or \mac; the byte itself when the code page is not known or has no
+///         character there
+///
+/////////////////////////////////////////////////////////////////////////////
+CHAR_T cRTFParser::ByteToUnicode(unsigned char byte)
+{
+    unsigned long unicode = UINT32_MAX ;
+    switch(mCodePage)
+    {
+        case 437 :
+        {
+            cCodePage437 cp ;
+            unicode = cp.toUTF8(byte) ;
+            break ;
+        }
+        case 850 :
+        {
+            cCodePage850 cp ;
+            unicode = cp.toUTF8(byte) ;
+            break ;
+        }
+        case 1252 :
+        {
+            cCodePageWin1252 cp ;
+            unicode = cp.toUTF8(byte) ;
+            break ;
+        }
+        case 10000 :
+        {
+            cCodePageMacRoman cp ;
+            unicode = cp.toUTF8(byte) ;
+            break ;
+        }
+        default :
+            break ;
+    }
+    return static_cast<CHAR_T>((unicode != UINT32_MAX) ? unicode : byte) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text [in] - text as it is in the file
+///
+/// @return the text as UTF-8: a valid UTF-8 character stays, any other byte
+///         above 7F is read in the code page, as \'hh is
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cRTFParser::DecodeText(const std::string &text)
+{
+    const unsigned char *data = reinterpret_cast<const unsigned char *>(text.data()) ;
+    if(cTextFile::IsValidUTF8(data, text.size()))
+    {
+        return text ;
+    }
+
+    std::string result ;
+    size_t pos = 0 ;
+    while(pos < text.size())
+    {
+        uint32_t code = 0 ;
+        size_t size = DecodeUtf8CodePoint(text.data() + pos, text.size() - pos, code) ;
+        if(cTextFile::IsValidUTF8(data + pos, size))
+        {
+            result.append(text, pos, size) ;
+            pos += size ;
+        }
+        else
+        {
+            unicode::utf8::encode_codepoint(ByteToUnicode(data[pos]), result) ;
+            pos++ ;
+        }
+    }
+    return result ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  symbol [in] - RTF control symbol to process
 ///
 /// @return nothing
@@ -1546,50 +1631,7 @@ void cRTFParser::FormatControlSymbol(cRTFControlSymbol *symbol)
             DoChanges() ;
             if(symbol->mParameter > 0 && symbol->mParameter < 256)
             {
-                unsigned char byte = static_cast<unsigned char>(symbol->mParameter) ;
-                unsigned long unicode = UINT32_MAX ;
-                switch(mCodePage)
-                {
-                    case 437 :
-                    {
-                        cCodePage437 cp ;
-                        unicode = cp.toUTF8(byte) ;
-                        break ;
-                    }
-                    case 850 :
-                    {
-                        cCodePage850 cp ;
-                        unicode = cp.toUTF8(byte) ;
-                        break ;
-                    }
-                    case 1252 :
-                    {
-                        cCodePageWin1252 cp ;
-                        unicode = cp.toUTF8(byte) ;
-                        break ;
-                    }
-                    case 10000 :
-                    {
-                        cCodePageMacRoman cp ;
-                        unicode = cp.toUTF8(byte) ;
-                        break ;
-                    }
-                    default :
-                    {
-                        // Unknown codepage: treat as Latin-1 (byte = codepoint)
-                        unicode = byte ;
-                        break ;
-                    }
-                }
-                if(unicode != UINT32_MAX)
-                {
-                    mDocument->Insert(static_cast<CHAR_T>(unicode)) ;
-                }
-                else
-                {
-                    // Unmapped byte: insert as Latin-1 fallback
-                    mDocument->Insert(static_cast<CHAR_T>(symbol->mParameter)) ;
-                }
+                mDocument->Insert(ByteToUnicode(static_cast<unsigned char>(symbol->mParameter))) ;
             }
             mFirstColumn = false ;
             break ;
@@ -2170,8 +2212,7 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
                 EmitAttributes() ;
                 mRTFPrevCharState = mRTFCharState ;
 
-                std::string &text = static_cast<cRTFText *>(child)->mText ;
-                mDocument->Insert(text) ;
+                mDocument->Insert(DecodeText(static_cast<cRTFText *>(child)->mText)) ;
                 mFirstColumn = false ;
                 break ;
             }
@@ -2539,7 +2580,7 @@ void cRTFParser::DoDotChanges(void)
 void cRTFParser::EmitText(std::string &text)
 {
     DoChanges() ;
-    mDocument->Insert(text) ;
+    mDocument->Insert(DecodeText(text)) ;
     mFirstColumn = false ;
 }
 

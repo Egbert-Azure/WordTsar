@@ -20,6 +20,7 @@
 
 #include "doctest.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <iostream>
@@ -2225,4 +2226,16 @@ TEST_CASE("RTF reader - a file cut off in text or in a control word keeps its te
     CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\pa") == "One\nTwo") ;
     CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\") == "One\nTwo") ;
     CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\'e") == "One\nTwo") ;
+}
+
+
+TEST_CASE("RTF reader - raw 8-bit bytes are read in the code page of the file")
+{
+    EnsureQApplication() ;
+
+    // valid UTF-8 stays as it is
+    CHECK(RTFLines("{\\rtf1\\ansi B\xE4r \xFF \x93quoted\x94 \xC3\xA4}") ==
+          "B\xC3\xA4r \xC3\xBF \xE2\x80\x9Cquoted\xE2\x80\x9D \xC3\xA4") ;
+    CHECK(RTFLines("{\\rtf1\\mac B\x8Ar}") == "B\xC3\xA4r") ;
+    CHECK(FindParagraph(ParseRTF("{\\rtf1\\ansi{\\header B\xE4r}Body}"), ".h1") == ".h1 B\xC3\xA4r") ;
 }

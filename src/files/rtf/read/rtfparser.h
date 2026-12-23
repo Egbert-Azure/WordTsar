@@ -193,6 +193,10 @@ private:
     void DoChanges(void) ;
     void DoDotChanges(void) ;
 
+    // 8-bit text
+    CHAR_T ByteToUnicode(unsigned char byte) ;
+    std::string DecodeText(const std::string &text) ;
+
     // Text emission
     void EmitText(std::string &text) ;
 
