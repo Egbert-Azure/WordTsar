@@ -21,6 +21,7 @@
 
 #include "doctest.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -777,4 +778,15 @@ TEST_CASE("RTF round trip - .he and .fo keep their text")
         }
     }
     CHECK(headers == std::vector<std::string>{ ".h1 Head\n", ".f1 Foot\n" }) ;
+}
+
+
+TEST_CASE("RTF round trip - a comment line stays a line of its own")
+{
+    std::vector<std::string> lines = RTFRoundTrip("one\r.. A {b} \\c \xC3\xA4\rend\r.. last\r") ;
+    auto line = std::find(lines.begin(), lines.end(), "one\n") ;
+    REQUIRE(lines.end() - line >= 4) ;
+    CHECK(*(line + 1) == ".. A {b} \\c \xC3\xA4\n") ;
+    CHECK(*(line + 2) == "end\n") ;
+    CHECK(*(line + 3) == ".. last\n") ;
 }

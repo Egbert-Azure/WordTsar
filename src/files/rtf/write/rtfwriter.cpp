@@ -2509,7 +2509,12 @@ void cRTFWriter::CreateDot(std::string &text)
         EndGroup() ;
 
         ControlWord("pard") ;
-        ControlWord("plain", rest) ;
+        ControlWord("plain") ;
+        rest = text.substr(text.size() - rest.size()) ;     // not the lower case copy
+        rest.erase(std::remove(rest.begin(), rest.end(), static_cast<char>(MARKER_CHAR)), rest.end()) ;
+        POSITION_T savedPos = mCurrentPosition ;
+        CreateText(rest, false) ;
+        mCurrentPosition = savedPos ;
         EndGroup() ;
 
         mCommentCount++ ;

@@ -181,6 +181,7 @@ private:
 
     // Header/footer processing
     void GetHeaderFooter(cRTFGroup *group, const std::string &type) ;
+    bool RestoreCommentLine(cRTFGroup *group, size_t index) ;
     void ProcessHeaderChildren(cRTFGroup *group) ;
     void EmitHeaderPrefix(void) ;
     void EmitHeaderAlignTab(void) ;

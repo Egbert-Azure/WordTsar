@@ -22,6 +22,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a zero byte in an RTF file ended it, and the rest of the text was not loaded.
 - Fixed: pasting several lines in overwrite mode deleted one character of the current line for every pasted character. Only the first pasted line replaces text now; the other lines are inserted.
 - Fixed: saving as RTF lost the text of .he and .fo lines and of the fifth header and footer line, and a header or footer got an empty line when the file was opened again.
+- Fixed: a comment line (.. or .ig) saved as RTF came back as .<<< COMMENT >>> joined to the next line. It comes back as a .. line with its text. A brace or an umlaut in a comment no longer damages the RTF file.
 
 ### Merged from upstream WordTsar 0.5.1926
 

@@ -88,6 +88,9 @@
 #include "src/files/rtffile.h"
 #include "src/files/textfile.h"
 
+// Elements cRTFWriter writes for a comment line
+static constexpr size_t COMMENT_ELEMENTS = 6 ;
+
 
 cRTFParser::cRTFParser(FILE *fp, cDocument *doc, cRTFFile *rtffile)
 {
@@ -975,6 +978,11 @@ void cRTFParser::FormatGroup(cRTFGroup *group)
             {
                 case eRTFTypeGroup :
                 {
+                    if(RestoreCommentLine(group, loop))
+                    {
+                        loop += COMMENT_ELEMENTS - 1 ;
+                        break ;
+                    }
                     // Always recurse into groups -- they may contain \trowd or \row
                     FormatGroup(static_cast<cRTFGroup *>(group->mChildren[loop])) ;
                     break ;
@@ -1892,6 +1900,86 @@ void cRTFParser::EmitColor(void)
         mFirstColumn = false ;
     }
 }
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  group [in] - RTF group whose children are read
+/// @param  index [in] - child where the elements of a comment may start
+///
+/// @return true when a comment line was inserted
+///
+/// @brief
+/// cRTFWriter writes a comment line (..) as COMMENT_ELEMENTS elements:
+/// \atrfstart, a dot, \atrfend, \atnid wordstar, \atnauthor, \annotation.
+/// They become the comment line again. Other annotations are left alone.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cRTFParser::RestoreCommentLine(cRTFGroup *group, size_t index)
+{
+    const std::string types[COMMENT_ELEMENTS] = { "atrfstart", "", "atrfend", "atnid", "atnauthor", "annotation" } ;
+    if(mInTable || index + COMMENT_ELEMENTS > group->mChildren.size())
+    {
+        return false ;
+    }
+    for(size_t loop = 0; loop < COMMENT_ELEMENTS; loop++)
+    {
+        cRTFElement *element = group->mChildren[index + loop] ;
+        if(types[loop].empty())
+        {
+            if(element->mType != eRTFTypeText || static_cast<cRTFText *>(element)->mText != ".")
+            {
+                return false ;
+            }
+        }
+        else if(element->mType != eRTFTypeGroup || static_cast<cRTFGroup *>(element)->GetType() != types[loop])
+        {
+            return false ;
+        }
+    }
+    if(ExtractGroupText(static_cast<cRTFGroup *>(group->mChildren[index + 3])) != "wordstar")
+    {
+        return false ;
+    }
+
+    std::string text = ".." ;
+    for(cRTFElement *element : static_cast<cRTFGroup *>(group->mChildren[index + COMMENT_ELEMENTS - 1])->mChildren)
+    {
+        if(element->mType == eRTFTypeText)
+        {
+            text += DecodeText(static_cast<cRTFText *>(element)->mText) ;
+        }
+        else if(element->mType == eRTFTypeControlWord && static_cast<cRTFControlWord *>(element)->mWord == "u")
+        {
+            int code = static_cast<cRTFControlWord *>(element)->mParameter ;
+            if(code < 0xD800 || code > 0xDFFF)
+            {
+                unicode::utf8::encode_codepoint(static_cast<char32_t>(code), text) ;
+            }
+        }
+        else if(element->mType == eRTFTypeControlSymbol)
+        {
+            char symbol = static_cast<cRTFControlSymbol *>(element)->mSymbol ;
+            if(symbol == '~')
+            {
+                unicode::utf8::encode_codepoint(0x00A0, text) ;
+            }
+            else if(symbol == '\\' || symbol == '{' || symbol == '}')
+            {
+                text += symbol ;
+            }
+        }
+    }
+
+    if(mRequireHardReturn)
+    {
+        EmitParagraph() ;
+    }
+    CheckFirstChar() ;
+    mDocument->Insert(text) ;
+    EmitParagraph() ;
+    return true ;
+}
+
 
 /////////////////////////////////////////////////////////////////////////////
 ///
