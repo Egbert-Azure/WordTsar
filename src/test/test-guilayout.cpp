@@ -1930,3 +1930,24 @@ TEST_CASE("Layout: a paragraph inserted above identical blank ones is not unchan
     layout.LayoutParagraph(1);
     CHECK(layout.LayoutParagraph(2) == false);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The page break of a .cp stays when the paragraph after it is laid out again.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: a .cp page break stays when the next paragraph is laid out again")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert("first\r.cp 100\rsecond\r");
+    layout.LayoutDocument(&doc);
+    REQUIRE(layout.GetParagraphLayout(2)->lines.front().pagenumber == 2);
+    layout.LayoutParagraph(2);
+    CHECK(layout.GetParagraphLayout(2)->lines.front().pagenumber == 2);
+}

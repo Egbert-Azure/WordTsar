@@ -7529,6 +7529,9 @@ sParagraphSetupState cLayoutBase::SetupParagraph(PARAGRAPH_T para)
     state.startScreenY = prevPara->endScreenY;
     state.startBoxY = prevPara->endBoxY;
 
+    // A .cp break waits for the next text paragraph
+    mLayoutState->SetDoNewPage(prevPara->endNewPagePending);
+
     // New paragraph always starts with first line flag true
     // Each paragraph's first line gets paragraph margin treatment
     state.isFirstLineOfParagraph = true;
