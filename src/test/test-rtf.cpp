@@ -2273,3 +2273,11 @@ TEST_CASE("RTF reader - the alignment tab comes first in a header that starts wi
     CHECK(doc.GetControlChar(start + 4) == STYLE_TAB) ;
     CHECK(doc.GetControlChar(start + 5) == STYLE_VARIABLE) ;
 }
+
+
+TEST_CASE("RTF reader - a non-breaking hyphen is read as U+2011")
+{
+    EnsureQApplication() ;
+
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par a\\_b}") == "One\na\xE2\x80\x91" "b") ;
+}

@@ -1595,7 +1595,7 @@ std::string cRTFParser::DecodeText(const std::string &text)
 ///
 /// @brief
 /// Handle RTF control symbols: \~ (non-breaking space), \- (soft hyphen),
-/// \' (hex character)
+/// \_ (non-breaking hyphen), \' (hex character)
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cRTFParser::FormatControlSymbol(cRTFControlSymbol *symbol)
@@ -1619,6 +1619,15 @@ void cRTFParser::FormatControlSymbol(cRTFControlSymbol *symbol)
             // WordWrapSegmentsIntoLines()), not just a display no-op.
             DoChanges() ;
             mDocument->Insert(0x00AD) ;
+            mFirstColumn = false ;
+            break ;
+        }
+
+        case '_' :
+        {
+            // Non-breaking hyphen U+2011
+            DoChanges() ;
+            mDocument->Insert(0x2011) ;
             mFirstColumn = false ;
             break ;
         }

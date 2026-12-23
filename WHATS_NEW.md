@@ -18,6 +18,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in a centered or right-aligned RTF header or footer that starts with an umlaut, a quote or a page number, that character stood before the center or right tab.
 - Fixed: an RTF file cut off in the middle of the text lost its last letter, and one cut off in a control word got an extra letter.
 - Fixed: characters stored as plain 8-bit bytes in an RTF file were dropped. They are now read in the code page the file names.
+- Fixed: non-breaking hyphens in an RTF file were dropped.
 - Fixed: a zero byte in an RTF file ended it, and the rest of the text was not loaded.
 
 ### Merged from upstream WordTsar 0.5.1926
