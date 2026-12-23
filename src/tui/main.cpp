@@ -108,7 +108,7 @@ int main(int argc, char* argv[])
             gReport->Coalesce();
         }
 
-        exit(1);
+        std::_Exit(1);      // no clean-up in a crashed process
     });
 #endif
 

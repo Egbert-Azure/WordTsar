@@ -102,6 +102,7 @@ Release history for WordTsar, in reverse chronological order.
 - The cursor is no taller than its line with a small line height (.lh).
 - Removed the Cancel button from the progress box of loading and inserting a file. It did nothing.
 - Only the left mouse button runs the commands on the status bar.
+- After a crash both apps end at once, without the normal clean-up, which could crash or hang again.
 
 **Known**
 
