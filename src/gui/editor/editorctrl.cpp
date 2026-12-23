@@ -10001,25 +10001,25 @@ void cEditorCtrl::SystemPreferences(void)
         QString themeName = QInputDialog::getText(&dialog, "Save Theme",
             "Theme name:", QLineEdit::Normal, "", &ok);
 
-        if (!ok || themeName.trimmed().isEmpty())
+        if (!ok)
         {
             return;
         }
 
-        // Reject if name matches a built-in palette
-        for (const auto& pal : builtInPalettes)
+        std::string name = themeName.toStdString();
+        std::string error;
+        if (cConfig::CheckPaletteName(name, builtInPalettes, error) == false)
         {
-            if (pal.name == themeName.toStdString())
+            if (error.empty() == false)
             {
-                QMessageBox::warning(&dialog, "Save Theme",
-                    "Cannot overwrite built-in palette \"" + themeName + "\".");
-                return;
+                QMessageBox::warning(&dialog, "Save Theme", QString::fromStdString(error));
             }
+            return;
         }
 
         // Build palette from current button colors
         sGUIPalette newPal;
-        newPal.name = themeName.toStdString();
+        newPal.name = name;
         newPal.foreground                    = readButtonColor(ui.mColorText);
         newPal.background                    = readButtonColor(ui.mColorBackground);
         newPal.highlightForeground           = readButtonColor(ui.mColorHighlightFg);
@@ -10074,7 +10074,7 @@ void cEditorCtrl::SystemPreferences(void)
         }
 
         // Select the newly saved palette
-        int newIdx = ui.mPaletteCombo->findText(themeName);
+        int newIdx = ui.mPaletteCombo->findText(QString::fromStdString(name));
         if (newIdx >= 0)
         {
             ui.mPaletteCombo->setCurrentIndex(newIdx);

@@ -2301,6 +2301,48 @@ std::vector<sTUIPalette> cConfig::LoadCustomTUIPalettes(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  name    [in,out] the theme name typed; trimmed
+/// @param  builtIn [in] the built-in palettes
+/// @param  error   [out] the message to show; empty when there is none
+///
+/// @return true when a custom palette can be saved under the name
+///
+/////////////////////////////////////////////////////////////////////////////
+template <typename tPalette>
+static bool CheckPaletteNameIn(std::string& name, const std::vector<tPalette>& builtIn, std::string& error)
+{
+    error.clear();
+    const size_t first = name.find_first_not_of(" \t");
+    if (first == std::string::npos)
+    {
+        name.clear();
+        return false;
+    }
+    name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
+
+    if (std::any_of(builtIn.begin(), builtIn.end(), [&name](const tPalette& palette) { return palette.name == name; }))
+    {
+        error = "Cannot overwrite built-in palette \"" + name + "\".";
+        return false;
+    }
+    return true;
+}
+
+
+bool cConfig::CheckPaletteName(std::string& name, const std::vector<sGUIPalette>& builtIn, std::string& error)
+{
+    return CheckPaletteNameIn(name, builtIn, error);
+}
+
+
+bool cConfig::CheckPaletteName(std::string& name, const std::vector<sTUIPalette>& builtIn, std::string& error)
+{
+    return CheckPaletteNameIn(name, builtIn, error);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  palette [in] the GUI palette to save
 ///
 /// @return true on success

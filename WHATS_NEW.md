@@ -96,6 +96,7 @@ Release history for WordTsar, in reverse chronological order.
 - In ws, a message longer than the screen scrolls. The rest could not be read.
 - Fixed: in ws, Escape with a drop-down list open cancelled the whole dialog. It now closes the list only. In System Preferences the arrow keys and Enter work in the open list.
 - Fixed: a page size, margin or offset in Preferences that was empty or not a number was stored as 0. It now keeps the old value, in WordTsar.app and ws.
+- Save Theme removes spaces around the name, in both apps. A blank name, or a built-in theme's name with spaces around it, is no longer saved.
 
 **Known**
 

@@ -1311,3 +1311,35 @@ TEST_CASE("TUI System Preferences - a page field that is empty or no number keep
     CHECK(config.mPaperWidth == width);
     CHECK(config.mPaperHeight == height);
 }
+
+
+TEST_CASE("TUI System Preferences - Save Theme trims the name and refuses a built-in one")
+{
+    auto save = [](const std::string& name)
+    {
+        cKeyHost host;
+        for (int tab = 0; tab < 3; ++tab)
+        {
+            host.Special(wordstartui::SPECIAL_KEY_ARROW_RIGHT);
+        }
+        host.Tab();
+        host.Tab();
+        host.Special(wordstartui::SPECIAL_KEY_ENTER);
+        host.Type(name);
+        host.Special(wordstartui::SPECIAL_KEY_ENTER);
+        cConfig config;
+        wsdialogs::SystemPreferences(&host, config);
+        std::vector<std::string> names;
+        for (const sTUIPalette& palette : cConfig::LoadCustomTUIPalettes())
+        {
+            names.push_back(palette.name);
+        }
+        return names;
+    };
+
+    REQUIRE(cConfig::LoadCustomTUIPalettes().empty());
+    CHECK(save("   ").empty());
+    CHECK(save(" " + cConfig::GetTUIPalettes()[0].name + " ").empty());
+    CHECK(save("  My Theme ") == std::vector<std::string>{ "My Theme" });
+    std::filesystem::remove(cConfig::GetTUIPaletteFilePath());
+}

@@ -180,6 +180,9 @@ public:
     static std::string GetTUIPaletteFilePath(void);
     static std::vector<sGUIPalette> LoadCustomGUIPalettes(void);
     static std::vector<sTUIPalette> LoadCustomTUIPalettes(void);
+    // Save Theme name: trimmed; false when it is blank (no error text) or a built-in palette's name
+    static bool CheckPaletteName(std::string& name, const std::vector<sGUIPalette>& builtIn, std::string& error);
+    static bool CheckPaletteName(std::string& name, const std::vector<sTUIPalette>& builtIn, std::string& error);
     static bool SaveCustomGUIPalette(const sGUIPalette& palette);
     static bool SaveCustomTUIPalette(const sTUIPalette& palette);
 

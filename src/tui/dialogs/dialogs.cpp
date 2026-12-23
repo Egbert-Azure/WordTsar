@@ -3856,22 +3856,16 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
 
             std::string name;
 
-            if ((InputBox(host, "Save Theme", "Theme name:", name) == true) && (name.empty() == false))
+            if (InputBox(host, "Save Theme", "Theme name:", name) == true)
             {
-                bool isBuiltIn = false;
+                std::string error;
 
-                for (const sTUIPalette& pal : builtInPalettes)
+                if (cConfig::CheckPaletteName(name, builtInPalettes, error) == false)
                 {
-                    if (pal.name == name)
+                    if (error.empty() == false)
                     {
-                        isBuiltIn = true;
-                        break;
+                        MessageBox(host, "Save Theme", error);
                     }
-                }
-
-                if (isBuiltIn == true)
-                {
-                    MessageBox(host, "Save Theme", "That name is reserved for a built-in palette.");
                 }
                 else
                 {
