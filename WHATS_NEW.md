@@ -22,6 +22,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a Word file with a very large list start number hung WordTsar. Start numbers above 32767 are read as 32767, and list letters past 780 as digits.
 - Fixed: a note that a Word file refers to more than once was copied for every reference. It is now read once, at the first reference.
 - Fixed: running out of memory while a WordStar, RTF or Word file was opened ended the program. The file is now reported as not opened.
+- Fixed: replacing backwards through a document never ended when the replacement contained the search text. After a backward replacement the cursor is now at the start of the new text.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

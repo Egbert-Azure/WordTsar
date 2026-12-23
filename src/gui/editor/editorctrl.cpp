@@ -6407,7 +6407,7 @@ bool cEditorCtrl::ReplaceAgain(bool noquery)
             mDocument->SetPosition(mDocument->GetTextSize() - 2);
         }
 
-        fpos = mDocument->FindPrev(mSearchText, NextSearchStart(), mWildCard, mCaseCmp, mWholeWord);
+        fpos = FindPrevToReplace();
 
         if (fpos == NOT_SET)
         {
@@ -6487,6 +6487,7 @@ bool cEditorCtrl::ReplaceAgain(bool noquery)
                 BeginBatchUpdate() ;
                 Delete(mDocument->GetPosition(), mReplaceSize);
                 mDocument->Insert(mReplaceText.c_str());
+                mDocument->SetPosition(fpos);
                 EndBatchUpdate() ;
             }
         }

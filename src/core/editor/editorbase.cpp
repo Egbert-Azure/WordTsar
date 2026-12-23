@@ -4228,6 +4228,35 @@ POSITION_T cEditorBase::NextSearchStart(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return position of the next match for a backward replacement, NOT_SET
+///         if there is none
+///
+/// @brief
+/// The first search of a Replace, and one of the whole file, starts at
+/// NextSearchStart(). After that the cursor is at the start of the last
+/// replacement, and only a match that ends there or before it counts.
+///
+/////////////////////////////////////////////////////////////////////////////
+POSITION_T cEditorBase::FindPrevToReplace(void)
+{
+    if ((mSearchFromCursor == true) || (mWholeFile == true))
+    {
+        return mDocument->FindPrev(mSearchText, NextSearchStart(), mWildCard, mCaseCmp, mWholeWord);
+    }
+
+    std::vector<POSITION_T> offsets;
+    POSITION_T length = static_cast<POSITION_T>(mDocument->GraphemeCount(mSearchText, offsets));
+    POSITION_T pos = mDocument->GetPosition();
+    if (pos < length)
+    {
+        return NOT_SET;
+    }
+    return mDocument->FindPrev(mSearchText, pos - length + 1, mWildCard, mCaseCmp, mWholeWord);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @brief
 /// ^QA: asks for the search and replacement text and options, then replaces
 /// the next occurrence, or every occurrence in the entire file (G) or the

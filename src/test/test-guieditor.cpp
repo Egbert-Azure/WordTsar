@@ -19608,3 +19608,32 @@ TEST_CASE("cEditorCtrl::LoadFile - running out of memory while reading a file is
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+TEST_CASE("Replace All backwards ends when the replacement contains the search text")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("cat one catcat");
+    doc->SetPosition(doc->GetTextSize() - 1);
+
+    editor.mSearchText = "cat";
+    editor.mReplaceText = "catalog";
+    editor.mSearchBackwards = true;
+    editor.mCaseCmp = false;
+    editor.mWholeWord = false;
+    editor.mWildCard = false;
+    editor.mReplaceAsk = false;
+    editor.mWholeFile = false;
+
+    // the loop of Replace(), limited to 10 steps
+    int count = 0;
+    while ((count < 10) && (editor.ReplaceAgain(true) == false))
+    {
+        count++;
+    }
+
+    CHECK(count == 3);
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "catalog one catalogcatalog");
+}

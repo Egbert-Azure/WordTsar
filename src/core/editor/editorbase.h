@@ -555,6 +555,7 @@ protected:
 
     // Start position for the next FindNext/FindPrev call; clears mSearchFromCursor
     POSITION_T NextSearchStart(void);
+    POSITION_T FindPrevToReplace(void);
 
     // Caret Coordinate Helpers
     void AdjustCaretYForPageMode(const sLineLayout* line);
