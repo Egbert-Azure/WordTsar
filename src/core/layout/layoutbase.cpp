@@ -732,6 +732,9 @@ bool cLayoutBase::LayoutParagraph(PARAGRAPH_T para)
     // Track current paragraph for error reporting
     mCurrentParagraph = para;
 
+    // This paragraph's .pn is recorded again when its dot command is parsed
+    mLayoutState->RemovePageNumOverrides(para, para);
+
     // Ensure mParagraphLayout has space for this paragraph
 #ifdef LAYOUT_TIMER
     cTimer resizeTimer;
@@ -747,6 +750,7 @@ bool cLayoutBase::LayoutParagraph(PARAGRAPH_T para)
     if (para == paraCount - 1 && std::ssize(mParagraphLayout) > paraCount)
     {
         mParagraphLayout.resize(static_cast<size_t>(paraCount));
+        mLayoutState->RemovePageNumOverrides(paraCount, std::numeric_limits<PARAGRAPH_T>::max());
     }
 
 #ifdef LAYOUT_TIMER
@@ -1176,7 +1180,9 @@ bool cLayoutBase::LayoutDotCommandParagraph(PARAGRAPH_T para, const std::string&
 
     // A header / footer command stores its definition on this paragraph while parsing
     mParagraphLayout[para].hasHeaderFooter = false;
+    mLayoutState->SetPageNumOverrideParagraph(para);
     eDotCommandStatus parseResult = ParseDotCommand(text);
+    mLayoutState->SetPageNumOverrideParagraph(-1);
 
     // Automatic page number settings (.PG / .OP / .PC) apply to the page they are on
     for (int boxIndex : GetBoxesOnPage(mCurrentPage))

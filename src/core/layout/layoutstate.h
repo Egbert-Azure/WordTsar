@@ -130,6 +130,8 @@ public:
     bool HasPageNumOverrideForPage(PAGE_T physicalPage) const;
     PAGE_T GetPageNumOffsetForPage(PAGE_T physicalPage) const;
     ePageNumberFormat GetPageNumFormatForPage(PAGE_T physicalPage) const;
+    void SetPageNumOverrideParagraph(PARAGRAPH_T para);
+    void RemovePageNumOverrides(PARAGRAPH_T first, PARAGRAPH_T last);
     void ClearPageNumOverrides(void);
 
     bool ShouldDoNewPage(void) const;
@@ -239,8 +241,11 @@ private:
         PAGE_T fromPage ;           ///< physical page this applies from
         PAGE_T offset ;             ///< offset to add to physical page number
         ePageNumberFormat format ;  ///< number format (Arabic, Roman, etc.)
+        PARAGRAPH_T paragraph ;     ///< paragraph of the .pn, -1 for none
     };
+    const sPageNumOverride* FindPageNumOverride(PAGE_T physicalPage) const;
     std::vector<sPageNumOverride> mPageNumOverrides;
+    PARAGRAPH_T mPageNumOverrideParagraph = -1;     // paragraph an override added next belongs to
     bool mDoNewPage;
     bool mWordWrapEnabled;
     bool mHyphenationEnabled;

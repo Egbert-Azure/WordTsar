@@ -1951,3 +1951,59 @@ TEST_CASE("Layout: a .cp page break stays when the next paragraph is laid out ag
     layout.LayoutParagraph(2);
     CHECK(layout.GetParagraphLayout(2)->lines.front().pagenumber == 2);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// A .pn edited into text, or deleted, takes its page number with it; laying
+/// a .pn out again does not hide a later one.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: a .pn edited into text or deleted leaves no page number")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert(".pn 5\rText\r.pa\r.pn 20\rMore\r");
+    layout.LayoutDocument(&doc);
+    REQUIRE(layout.FormatPageNumber(1, PAGE_NUM_ARABIC) == "5");
+    REQUIRE(layout.FormatPageNumber(2, PAGE_NUM_ARABIC) == "20");
+
+    SUBCASE("laid out again")
+    {
+        layout.LayoutParagraph(0);
+        CHECK(layout.FormatPageNumber(2, PAGE_NUM_ARABIC) == "20");
+    }
+
+    SUBCASE("edited into text")
+    {
+        doc.Delete(0, 1);
+        layout.LayoutParagraph(0);
+        CHECK(layout.FormatPageNumber(1, PAGE_NUM_ARABIC) == "1");
+    }
+
+    SUBCASE("the second of two on a page edited into text")
+    {
+        doc.SetPosition(6);
+        doc.Insert(".pn 7\r");
+        layout.LayoutDocument(&doc);
+        REQUIRE(layout.FormatPageNumber(1, PAGE_NUM_ARABIC) == "7");
+        doc.Delete(6, 1);
+        layout.LayoutParagraph(1);
+        CHECK(layout.FormatPageNumber(1, PAGE_NUM_ARABIC) == "5");
+    }
+
+    SUBCASE("deleted")
+    {
+        doc.Delete(0, 6);
+        for (PARAGRAPH_T para = 0; para < doc.GetNumberofParagraphs(); ++para)
+        {
+            layout.LayoutParagraph(para);
+        }
+        CHECK(layout.FormatPageNumber(1, PAGE_NUM_ARABIC) == "1");
+        CHECK(layout.FormatPageNumber(2, PAGE_NUM_ARABIC) == "20");
+    }
+}

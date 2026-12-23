@@ -568,9 +568,9 @@ void cLayoutState::SetPageNumFormat(ePageNumberFormat format)
 /// @return nothing
 ///
 /// @brief
-/// Records a page number override from a .pn command. Overrides are
-/// ordered by fromPage and looked up during FormatPageNumber to get
-/// the correct offset and format for each physical page.
+/// Records a page number override from a .pn command for the paragraph set
+/// with SetPageNumOverrideParagraph(). Looked up during FormatPageNumber to
+/// get the correct offset and format for each physical page.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cLayoutState::AddPageNumOverride(PAGE_T fromPage, PAGE_T offset, ePageNumberFormat format)
@@ -579,7 +579,71 @@ void cLayoutState::AddPageNumOverride(PAGE_T fromPage, PAGE_T offset, ePageNumbe
     ovr.fromPage = fromPage;
     ovr.offset = offset;
     ovr.format = format;
+    ovr.paragraph = mPageNumOverrideParagraph;
     mPageNumOverrides.push_back(ovr);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  physicalPage [in] physical page number to look up
+///
+/// @return the override in force on that page, nullptr for none
+///
+/// @brief
+/// The override with the highest fromPage <= physicalPage. Of two on the
+/// same page the one of the later paragraph applies.
+///
+/////////////////////////////////////////////////////////////////////////////
+const cLayoutState::sPageNumOverride* cLayoutState::FindPageNumOverride(PAGE_T physicalPage) const
+{
+    const sPageNumOverride* best = nullptr;
+    for (const auto& ovr : mPageNumOverrides)
+    {
+        if (ovr.fromPage <= physicalPage &&
+            (best == nullptr || ovr.fromPage > best->fromPage ||
+             (ovr.fromPage == best->fromPage && ovr.paragraph >= best->paragraph)))
+        {
+            best = &ovr;
+        }
+    }
+    return best;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  para [in] paragraph whose dot command is parsed next, -1 for none
+///
+/// @return nothing
+///
+/// @brief
+/// Sets the paragraph a page number override added next belongs to.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutState::SetPageNumOverrideParagraph(PARAGRAPH_T para)
+{
+    mPageNumOverrideParagraph = para;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  first [in] first paragraph
+/// @param  last  [in] last paragraph (inclusive)
+///
+/// @return nothing
+///
+/// @brief
+/// Removes the page number overrides of the paragraphs first to last.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutState::RemovePageNumOverrides(PARAGRAPH_T first, PARAGRAPH_T last)
+{
+    std::erase_if(mPageNumOverrides, [first, last](const sPageNumOverride& ovr)
+    {
+        return ovr.paragraph >= first && ovr.paragraph <= last;
+    });
 }
 
 
@@ -596,14 +660,7 @@ void cLayoutState::AddPageNumOverride(PAGE_T fromPage, PAGE_T offset, ePageNumbe
 /////////////////////////////////////////////////////////////////////////////
 bool cLayoutState::HasPageNumOverrideForPage(PAGE_T physicalPage) const
 {
-    for (const auto& ovr : mPageNumOverrides)
-    {
-        if (ovr.fromPage <= physicalPage)
-        {
-            return true;
-        }
-    }
-    return false;
+    return FindPageNumOverride(physicalPage) != nullptr;
 }
 
 
@@ -615,21 +672,13 @@ bool cLayoutState::HasPageNumOverrideForPage(PAGE_T physicalPage) const
 ///
 /// @brief
 /// Finds the effective page number offset for a given physical page.
-/// Searches overrides in order, using the last one where fromPage <= physicalPage.
 /// Returns 0 if no override applies (default: no offset).
 ///
 /////////////////////////////////////////////////////////////////////////////
 PAGE_T cLayoutState::GetPageNumOffsetForPage(PAGE_T physicalPage) const
 {
-    PAGE_T offset = 0;
-    for (const auto& ovr : mPageNumOverrides)
-    {
-        if (ovr.fromPage <= physicalPage)
-        {
-            offset = ovr.offset;
-        }
-    }
-    return offset;
+    const sPageNumOverride* ovr = FindPageNumOverride(physicalPage);
+    return (ovr != nullptr) ? ovr->offset : 0;
 }
 
 
@@ -641,21 +690,13 @@ PAGE_T cLayoutState::GetPageNumOffsetForPage(PAGE_T physicalPage) const
 ///
 /// @brief
 /// Finds the effective page number format for a given physical page.
-/// Searches overrides in order, using the last one where fromPage <= physicalPage.
 /// Returns PAGE_NUM_ARABIC if no override applies (default).
 ///
 /////////////////////////////////////////////////////////////////////////////
 ePageNumberFormat cLayoutState::GetPageNumFormatForPage(PAGE_T physicalPage) const
 {
-    ePageNumberFormat format = PAGE_NUM_ARABIC;
-    for (const auto& ovr : mPageNumOverrides)
-    {
-        if (ovr.fromPage <= physicalPage)
-        {
-            format = ovr.format;
-        }
-    }
-    return format;
+    const sPageNumOverride* ovr = FindPageNumOverride(physicalPage);
+    return (ovr != nullptr) ? ovr->format : PAGE_NUM_ARABIC;
 }
 
 
