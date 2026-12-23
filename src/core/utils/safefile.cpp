@@ -153,6 +153,33 @@ bool WriteAll(int fd, const std::string &data)
     return true;
 }
 
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  target [in] file in the folder
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the folder of target to disk, so a rename in it survives a power
+/// loss. A folder that cannot be synced does not fail the write.
+///
+/////////////////////////////////////////////////////////////////////////////
+void SyncFolder(const std::filesystem::path &target)
+{
+    std::filesystem::path folder = target.parent_path();
+    if (folder.empty())
+    {
+        folder = ".";
+    }
+    int fd = open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd >= 0)
+    {
+        fsync(fd);
+        close(fd);
+    }
+}
+
 } // namespace
 
 
@@ -218,6 +245,7 @@ bool Write(const std::string &path, const std::string &data,
         errno = error;
         return false;
     }
+    SyncFolder(target);
     return true;
 }
 

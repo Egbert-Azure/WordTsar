@@ -70,6 +70,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: moving or deleting by word, and word wrap, went to the wrong place in a paragraph after an emoji, a flag or a letter with a combining accent.
 - Fixed: searching backwards missed a match directly before the cursor, and at the start of the document found the match at the cursor again.
 - Fixed: File > Open in WordTsar.app and Ctrl+O in Modern mode, in both apps, did not go to the saved cursor position of the file.
+- A save now also writes the folder to disk, so the saved file survives a power loss right after it.
 
 **Known**
 
