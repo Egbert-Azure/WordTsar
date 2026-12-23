@@ -35,6 +35,8 @@ namespace Debug {
         void createCrashDump(CrashDumpSize size = CrashDumpNormal);
 #else
         void createCrashDump(void);
+        // the file backtrace() writes to, chosen by init()
+        const string_t &getBacktraceFilePath() const;
 #endif
 
     private:

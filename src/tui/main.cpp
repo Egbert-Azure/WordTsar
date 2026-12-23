@@ -68,6 +68,7 @@ int main(int argc, char* argv[])
     chillout.init(L"wsw", buffer);
 #else
     chillout.init("wsw", cConfig::GetLogDir());
+    gReport->SetBacktraceFile(chillout.getBacktraceFilePath());
 #endif
 
     chillout.setBacktraceCallback([](const char * const stackEntry)

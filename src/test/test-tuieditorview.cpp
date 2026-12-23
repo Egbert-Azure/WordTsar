@@ -47,12 +47,16 @@
 #include <filesystem>
 #include <functional>
 #include <fstream>
+#include <set>
 #include <string>
 
 #include <csignal>
 #include <unistd.h>
 
 #include <CoreGraphics/CoreGraphics.h>
+
+#include "chillout/chillout.h"
+#include "zip.h"
 
 
 namespace
@@ -3507,4 +3511,81 @@ TEST_CASE("ws - the crash report goes to the log folder and names the issue page
     CHECK(captured.str().find("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.") != std::string::npos);
     CHECK(captured.str().find("A file attached to a GitHub issue is public.") != std::string::npos);
     CHECK(captured.str().find('@') == std::string::npos);
+}
+
+
+TEST_CASE("ws - the crash report has the stack trace the crash handler wrote and no older one")
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("wstuitest-trace-" + std::to_string(getpid()));
+    const fs::path logs = dir / "Library" / "Logs" / "WordTsar";
+    const std::string home = std::getenv("HOME");
+    fs::create_directories(logs);
+    setenv("HOME", dir.c_str(), 1);
+
+    // the crash handler takes over these signals until the trace is written
+    const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGPIPE, SIGTERM };
+    std::vector<struct sigaction> actions(std::size(signals));
+    for (size_t i = 0; i < std::size(signals); ++i)
+    {
+        sigaction(signals[i], nullptr, &actions[i]);
+    }
+    auto& chillout = Debug::Chillout::getInstance();
+    chillout.init("wsw", logs.string());
+    chillout.setBacktraceCallback([](const char* const) {});
+    chillout.backtrace();
+    for (size_t i = 0; i < std::size(signals); ++i)
+    {
+        sigaction(signals[i], &actions[i], nullptr);
+    }
+    const fs::path own = chillout.getBacktraceFilePath();
+    REQUIRE(own.parent_path() == logs);
+    REQUIRE(fs::exists(own));
+
+    // the names of the files in the ZIP of one report; removes the ZIP
+    std::string text;
+    auto report = [&]()
+    {
+        std::ostringstream captured;
+        std::streambuf* old = std::cerr.rdbuf(captured.rdbuf());
+        cTUIDebugReport crash;
+        crash.SetName("ws");
+        crash.SetBacktraceFile(own.string());
+        crash.Coalesce();
+        std::cerr.rdbuf(old);
+        text = captured.str();
+
+        std::set<std::string> names;
+        fs::path path;
+        for (const auto& entry : fs::directory_iterator(logs))
+        {
+            if (entry.path().extension() == ".zip")
+            {
+                path = entry.path();
+            }
+        }
+        zip_t* zip = zip_open(path.c_str(), 0, 'r');
+        REQUIRE(zip != nullptr);
+        for (ssize_t i = 0; i < zip_entries_total(zip); ++i)
+        {
+            zip_entry_openbyindex(zip, i);
+            names.insert(zip_entry_name(zip));
+            zip_entry_close(zip);
+        }
+        zip_close(zip);
+        fs::remove(path);
+        return names;
+    };
+
+    std::ofstream(logs / "wsw_20991231_235959.bktr") << "0 another crash\n";
+    CHECK(report() == std::set<std::string>{ "debug_report.txt", own.filename().string() });
+    CHECK(text.find("A stack trace showing where the crash occurred") != std::string::npos);
+
+    // the crash handler could not write a trace
+    fs::remove(own);
+    CHECK(report() == std::set<std::string>{ "debug_report.txt" });
+    CHECK(text.find("stack trace") == std::string::npos);
+
+    setenv("HOME", home.c_str(), 1);
+    fs::remove_all(dir);
 }

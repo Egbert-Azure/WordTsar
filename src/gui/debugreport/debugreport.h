@@ -39,6 +39,7 @@ public:
     ~cDebugReport(void);
 
     void SetName(std::string name) ;
+    void SetBacktraceFile(const std::string &path) { mBacktraceFile = path; }
     void Show(void) ;
     void Coalesce(void) ;
 
@@ -49,7 +50,6 @@ private:
     bool AddNotes(const std::string &notes) ;
 
     bool FindCoreDump(std::string &dir, std::string &corefilename) ;
-    bool FindBacktrace(std::string &dir, std::string &backtrace) ;
 
     // =================================================================
     // MEMBER VARIABLES
@@ -63,6 +63,7 @@ private:
 
     std::string mName ;
     std::string mPath ;
+    std::string mBacktraceFile ;    // the stack trace of this process, written when it crashes
     std::string mZipName ;      // the ZIP of this report, empty until it is created
 } ;
 

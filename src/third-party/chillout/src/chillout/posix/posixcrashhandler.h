@@ -26,6 +26,7 @@ namespace Debug {
         void setBacktraceCallback(const std::function<void(const char * const)> &callback);
         void backtrace();
         void createCrashDump(void);
+        const std::string &getBacktraceFilePath() const { return m_backtraceFilePath; }
 
     private:
         void walkStackTrace(char *memory, size_t memorySize, int maxFrames=128);

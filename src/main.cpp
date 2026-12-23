@@ -186,6 +186,7 @@ int main(int argc, char *argv[])
     chillout.init(L"WordTsar", buffer);
 #else
     chillout.init("WordTsar", cConfig::GetLogDir());
+    gReport->SetBacktraceFile(chillout.getBacktraceFilePath());
 #endif
     chillout.setBacktraceCallback([](const char * const stackEntry) {
         fprintf(stderr, "my trace:  %s", stackEntry);

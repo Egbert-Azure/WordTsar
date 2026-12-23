@@ -65,6 +65,7 @@
 #include <memory>
 #include <random>
 #include <regex>
+#include <set>
 #include <stdexcept>
 #include <unistd.h>
 #include <sys/xattr.h>
@@ -20467,6 +20468,73 @@ TEST_CASE("Crash report notes go only into the ZIP of their own report")
     CHECK(fs::exists(logs / "notes.txt") == false);
     CHECK(report("") == "");
     CHECK(text.contains("A file attached to a GitHub issue is public."));
+
+    setenv("HOME", home.c_str(), 1);
+    fs::remove_all(dir);
+}
+
+
+TEST_CASE("The crash report has the stack trace of its own crash and no older one")
+{
+    ensureQApplication();
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("wstest-crashtrace-" + std::to_string(getpid()));
+    const fs::path logs = dir / "Library" / "Logs" / "WordTsar";
+    const std::string home = std::getenv("HOME");
+    fs::create_directories(logs);
+    setenv("HOME", dir.c_str(), 1);
+
+    QString text;
+    QTimer closer;
+    QObject::connect(&closer, &QTimer::timeout, [&text]()
+    {
+        if (QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+        {
+            text = box->text();
+            box->accept();
+        }
+    });
+    closer.start(20);
+
+    // the names of the files in the ZIP of one report; removes the ZIP
+    const fs::path own = logs / "WordTsar_20261223_120000.bktr";
+    auto report = [&]()
+    {
+        cDebugReport crash;
+        crash.SetName("WordTsar");
+        crash.SetBacktraceFile(own.string());
+        crash.Coalesce();
+
+        std::set<std::string> names;
+        fs::path path;
+        for (const auto& entry : fs::directory_iterator(logs))
+        {
+            if (entry.path().extension() == ".zip")
+            {
+                path = entry.path();
+            }
+        }
+        zip_t* zip = zip_open(path.c_str(), 0, 'r');
+        REQUIRE(zip != nullptr);
+        for (ssize_t i = 0; i < zip_entries_total(zip); ++i)
+        {
+            zip_entry_openbyindex(zip, i);
+            names.insert(zip_entry_name(zip));
+            zip_entry_close(zip);
+        }
+        zip_close(zip);
+        fs::remove(path);
+        return names;
+    };
+
+    // another crash left a trace, this one wrote none
+    std::ofstream(logs / "WordTsar_20261223_130000.bktr") << "0 another crash\n";
+    CHECK(report() == std::set<std::string>{ "debug_report.txt" });
+    CHECK(text.contains("stack trace") == false);
+
+    std::ofstream(own) << "0 this crash\n";
+    CHECK(report() == std::set<std::string>{ "debug_report.txt", own.filename().string() });
+    CHECK(text.contains("A stack trace showing where the crash occurred"));
 
     setenv("HOME", home.c_str(), 1);
     fs::remove_all(dir);

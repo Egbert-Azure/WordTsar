@@ -64,5 +64,9 @@ namespace Debug {
                 PosixCrashHandler &handler = PosixCrashHandler::getInstance();
                 handler.createCrashDump();
         }
+
+        const Chillout::string_t &Chillout::getBacktraceFilePath() const {
+                return PosixCrashHandler::getInstance().getBacktraceFilePath();
+        }
 #endif
 }
