@@ -19273,6 +19273,54 @@ TEST_CASE("Main window - startup applies the Preferences margins and page offset
 }
 
 
+TEST_CASE("Main window - Recent Files shows an ampersand in a file name")
+{
+    ensureQApplication();
+
+    std::string dir = (std::filesystem::temp_directory_path() / "wordtsar-recentamp-XXXXXX").string();
+    REQUIRE(mkdtemp(dir.data()) != nullptr);
+    const std::string oldHome = std::getenv("HOME");
+    const char* oldXdgEnv = std::getenv("XDG_CONFIG_HOME");
+    const std::string oldXdg = oldXdgEnv != nullptr ? oldXdgEnv : "";
+    setenv("HOME", dir.c_str(), 1);
+    setenv("XDG_CONFIG_HOME", (dir + "/.config").c_str(), 1);
+    REQUIRE(cConfig::GetConfigFilePath().find(dir) == 0);
+
+    {
+        cConfig config;
+        config.Load();
+        config.AddRecentFile("/a&b/Q&A.ws");
+        config.Save();
+    }
+
+    static char name[] = "WordTsar";
+    static char* args[] = {name, nullptr};
+    auto* window = new cWordTsar(1, args);
+    QString label;
+    for (QAction* action : window->findChildren<QAction*>())
+    {
+        if (action->data().toString() == "/a&b/Q&A.ws")
+        {
+            label = action->text();
+        }
+    }
+    CHECK(label.toStdString() == "&1 /a&&b/Q&&A.ws");
+    delete window;
+
+    setenv("HOME", oldHome.c_str(), 1);
+    if (oldXdgEnv != nullptr)
+    {
+        setenv("XDG_CONFIG_HOME", oldXdg.c_str(), 1);
+    }
+    else
+    {
+        unsetenv("XDG_CONFIG_HOME");
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+
 TEST_CASE("Main window - reveal codes pane shows its key help and a pane switch cancels its command")
 {
     ensureQApplication();

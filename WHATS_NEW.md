@@ -25,6 +25,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a comment line (.. or .ig) saved as RTF came back as .<<< COMMENT >>> joined to the next line. It comes back as a .. line with its text. A brace or an umlaut in a comment no longer damages the RTF file.
 - Fixed: a document that does not end in a line break got a space at its end when it was saved as RTF.
 - Fixed: a Word or RTF file with many thousands of nested elements or groups crashed WordTsar. RTF groups nested deeper than 1,000 are left out, and the message after opening names them.
+- Fixed: in WordTsar.app, the & in a file or folder name was missing in the Recent Files menu.
 
 ### Merged from upstream WordTsar 0.5.1926
 

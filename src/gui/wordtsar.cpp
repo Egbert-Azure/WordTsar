@@ -793,9 +793,9 @@ void cWordTsar::UpdateRecentFilesMenu(void)
         {
             // Number prefix with accelerator: "&1 .../dir/file.ws"
             std::string shortPath = AbbreviatePathForDisplay(config.mRecentFiles[i], 70) ;
-            QString label = QString("&%1 %2")
-                .arg((i + 1) % 10)
-                .arg(QString::fromStdString(shortPath)) ;
+            // "&&" shows one "&" in a menu
+            QString shownPath = QString::fromStdString(shortPath).replace("&", "&&") ;
+            QString label = QString("&%1 ").arg((i + 1) % 10) + shownPath ;
 
             QAction *action = mRecentFilesMenu->addAction(label) ;
             action->setData(QString::fromStdString(config.mRecentFiles[i])) ;
