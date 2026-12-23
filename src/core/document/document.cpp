@@ -3340,6 +3340,10 @@ bool cDocument::EvaluateMeasurement(const std::string &text, double defaultTwips
             }
             tok.text = trimmed.substr(numStart, i - numStart) ;
             tok.isNumber = true ;
+            if (tok.text.find('.') != tok.text.rfind('.') || tok.text == ".")
+            {
+                return false ;
+            }
         }
         else if (ch == ')')
         {
@@ -3404,6 +3408,7 @@ bool cDocument::EvaluateMeasurement(const std::string &text, double defaultTwips
     std::string processed ;
     char buf[32] ;
     double value = 0.0 ;
+    bool valid = false ;
 
     if (hasMulDiv || parenUnit)
     {
@@ -3417,7 +3422,11 @@ bool cDocument::EvaluateMeasurement(const std::string &text, double defaultTwips
             processed += tok.text ;
         }
 
-        value = mMath.DoMath(processed) ;
+        value = mMath.DoMath(processed, &valid) ;
+        if (!valid)
+        {
+            return false ;
+        }
         twips = value * (anyUnit ? commonUnit : defaultTwips) ;
     }
     else
@@ -3436,7 +3445,11 @@ bool cDocument::EvaluateMeasurement(const std::string &text, double defaultTwips
             }
         }
 
-        value = mMath.DoMath(processed) ;
+        value = mMath.DoMath(processed, &valid) ;
+        if (!valid)
+        {
+            return false ;
+        }
         twips = anyUnit ? value : value * defaultTwips ;
     }
 

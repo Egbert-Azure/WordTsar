@@ -29,7 +29,7 @@ public:
     cMath(void);
     ~cMath(void);
     
-    double DoMath(std::string expression) ;
+    double DoMath(std::string expression, bool *ok = nullptr) ;
 
 private :
 

@@ -82,6 +82,7 @@ cMath::~cMath(void)
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  std::string expression_str [in] math expression to evaluate
+/// @param  ok [out] optional, false if the expression is malformed
 ///
 /// @return the result of the expression, or 0.0 on failure
 ///
@@ -90,7 +91,7 @@ cMath::~cMath(void)
 /// Returns 0.0 if the expression fails to compile.
 ///
 /////////////////////////////////////////////////////////////////////////////
-double cMath::DoMath(std::string expression_str)
+double cMath::DoMath(std::string expression_str, bool *ok)
 {
     double value = 0.0 ;
 
@@ -98,6 +99,10 @@ double cMath::DoMath(std::string expression_str)
     picomath::PicoMath pm ;
 
     auto result = pm.evalExpression(expression_str.c_str()) ;
+    if (ok != nullptr)
+    {
+        *ok = result.isOk() ;
+    }
     if (result.isOk())
     {
         value = result.getResult() ;

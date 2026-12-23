@@ -4400,3 +4400,15 @@ TEST_CASE("Dot command values - an expression nested too deep or too long is an 
     CHECK(doc.EvaluateMeasurement("((1 + 2) * 3)", 1.0, twips, incdec)) ;
     CHECK(twips == 9.0) ;
 }
+
+
+TEST_CASE("Dot command values - a malformed expression is an error, not a value")
+{
+    ensureQApplication();
+    cDocument doc ;
+    bool incdec = false ;
+    double twips = 0.0 ;
+
+    CHECK_FALSE(doc.EvaluateMeasurement("1..5", 240.0, twips, incdec)) ;
+    CHECK_FALSE(doc.EvaluateMeasurement("((1", 240.0, twips, incdec)) ;
+}
