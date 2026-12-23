@@ -110,6 +110,7 @@ public:
     bool CheckType(std::string filename) ;
 
     bool LoadFile(std::string filename) ;
+    bool HasSkippedRecords(void) const ;        // The last load skipped a color, font or tab record of the wrong size
     const std::string& GetDamage(void) const ;  // Why the last load found the file damaged; empty when intact
     bool SaveFile(std::string filename, POSITION_T size) ;
     bool SaveRange(std::string filename, POSITION_T start, POSITION_T end) ;
@@ -194,6 +195,7 @@ private:
     sNote mNoteChangeNote ;                         ///< the note written there
     bool mNoteChangeEndnote = false ;               ///< mNoteChangeNote is an endnote
     void AppendNoteSequence(const sNote &note, bool endnote, std::string &out, uint32_t &stylecounter) ;
+    bool mSkippedRecord = false ;       ///< a color, font or tab record had the wrong size and was not loaded
     std::string mDamage ;               ///< first structural damage the load found, with its offset; empty when intact
 };
 

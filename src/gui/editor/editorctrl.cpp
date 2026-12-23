@@ -7737,6 +7737,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
     // Load file using file handler
     bool success = fileReader->LoadFile(filename);
     bool damaged = (wsReader != nullptr) && (wsReader->GetDamage().empty() == false);
+    bool skippedRecords = (wsReader != nullptr) && (wsReader->HasSkippedRecords() == true);
 
     // Clean up progress dialog
     mProgress = nullptr;
@@ -7812,6 +7813,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
 
         RecordRecentFile(filename);
         NoteLoadedFile(filename, damaged);
+        NoteSkippedRecords(skippedRecords);
 
         if (keptBackup.empty() == false)
         {

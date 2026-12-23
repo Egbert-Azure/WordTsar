@@ -4412,3 +4412,29 @@ TEST_CASE("Dot command values - a malformed expression is an error, not a value"
     CHECK_FALSE(doc.EvaluateMeasurement("1..5", 240.0, twips, incdec)) ;
     CHECK_FALSE(doc.EvaluateMeasurement("((1", 240.0, twips, incdec)) ;
 }
+
+
+TEST_CASE("cEditorCtrl::LoadFile - a skipped color font or tab record is named on the status line")
+{
+    ensureQApplication();
+    std::filesystem::path dir = UniqueTempDir("wordtsar_skipped_record");
+    std::string path = (dir / "record.ws").string();
+
+    struct sRecord
+    {
+        unsigned char type;
+        size_t size;
+        bool skipped;
+    };
+    for (const sRecord& record : {sRecord{SEQ_COLOR, 1, true}, sRecord{SEQ_FONT, 30, true}, sRecord{SEQ_NEWFONT, 3, true},
+                                  sRecord{SEQ_TAB, 2, true}, sRecord{SEQ_COLOR, sizeof(sWSColor), false}})
+    {
+        CAPTURE(int(record.type));
+        CAPTURE(record.size);
+        WriteFileBytes(path, "Hi" + SequenceBytes(record.type, std::string(record.size, '\x01')) + "!\r\n");
+        cEditorCtrl editor;
+        REQUIRE(editor.LoadFile(path));
+        CHECK((editor.GetStatusMessage().find("record was skipped") != std::string::npos) == record.skipped);
+    }
+    std::filesystem::remove_all(dir);
+}

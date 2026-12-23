@@ -1343,6 +1343,7 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
     // Load synchronously
     bool success = fileReader->LoadFile(filename);
     bool damaged = (wsReader != nullptr) && (wsReader->GetDamage().empty() == false);
+    bool skippedRecords = (wsReader != nullptr) && (wsReader->HasSkippedRecords() == true);
 
     if (mHost != nullptr)
     {
@@ -1400,6 +1401,7 @@ bool cWSEditorCtrl::LoadFile(const std::string& filename)
 
         RecordRecentFile(filepath.string());
         NoteLoadedFile(filepath.string(), damaged);
+        NoteSkippedRecords(skippedRecords);
 
         if (keptBackup.empty() == false)
         {

@@ -866,6 +866,7 @@ bool cWordstarFile::ReadFile(const std::string &filename)
     bool retval = false ;
     mInIndex = false ;
     mDamage.clear() ;
+    mSkippedRecord = false ;
     size_t readresult = 0 ;
 
     // style numbers refer to the library of their file: a document that has
@@ -1000,6 +1001,18 @@ bool cWordstarFile::ReadFile(const std::string &filename)
 const std::string& cWordstarFile::GetDamage(void) const
 {
     return mDamage ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the last LoadFile() skipped a color, font or tab record
+///         of the wrong size; the next save writes the file without it
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWordstarFile::HasSkippedRecords(void) const
+{
+    return mSkippedRecord ;
 }
 
 
@@ -2672,12 +2685,20 @@ void cWordstarFile::HandleSequence(void)
             {
                 ParseColor() ;
             }
+            else
+            {
+                mSkippedRecord = true ;
+            }
             break ;
 
         case eSequence::SEQ_FONT :            // font
             if((closed == false) || (bodySize == sizeof(sWSFont)))
             {
                 ParseFont() ;
+            }
+            else
+            {
+                mSkippedRecord = true ;
             }
             break ;
 
@@ -2689,6 +2710,7 @@ void cWordstarFile::HandleSequence(void)
             else
             {
                 // a font record of the wrong size is skipped
+                mSkippedRecord = true ;
                 std::string skipped ;
                 if(ReadBytes(bodySize, skipped) == false)
                 {
@@ -2702,6 +2724,10 @@ void cWordstarFile::HandleSequence(void)
             if((closed == false) || (bodySize == sizeof(sWSTab)))
             {
                 ParseTab() ;
+            }
+            else
+            {
+                mSkippedRecord = true ;
             }
             break ;
 

@@ -260,6 +260,7 @@ public:
     std::string SaveAsSuggestion(void) const;                 // NAME.ws for a Word or RTF original, NAME-recovered.ws for a damaged file, otherwise empty
     std::string DamagedLoadMessage(void) const;               // The message after a damaged WordStar file loads
     void NoteLoadedFile(const std::string& path, bool damaged);   // After a successful load: protect a damaged file's copies from backups
+    void NoteSkippedRecords(bool skipped);                    // After a successful load: say on the status line that a damaged record is missing
     std::string BackupTarget(void) const;                     // The file a backup writes: mBackupFileName unless a damaged load protects it
     static std::string BackupNameFor(const std::string& path);    // NAME-bak.ws for NAME.ws or NAME, NAME-EXT-bak.ws for NAME.EXT
     std::string KeepNewerBackup(const std::string& path);     // Rename a newer, different backup of path; returns the new name or empty

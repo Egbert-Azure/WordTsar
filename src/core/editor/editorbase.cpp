@@ -1613,6 +1613,31 @@ void cEditorBase::NoteLoadedFile(const std::string& path, bool damaged)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  skipped [in] the load skipped a color, font or tab record
+///
+/// @return nothing
+///
+/// @brief
+/// Names the skipped record on the status line. Any other load removes that
+/// message if it still shows.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorBase::NoteSkippedRecords(bool skipped)
+{
+    const std::string message = "A damaged color, font or tab record was skipped. A save drops it." ;
+    if (skipped == true)
+    {
+        SetStatusMessage(message, false, 300) ;
+    }
+    else if (GetStatusMessage() == message)
+    {
+        SetStatusMessage("", false, 0) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return the file a backup writes
 ///
 /// @brief

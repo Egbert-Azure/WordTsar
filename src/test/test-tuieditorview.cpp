@@ -3064,3 +3064,15 @@ TEST_CASE("cWSEditorCtrl - inserting a file that cannot be read shows a message"
     CHECK(editor.mError.find("Cannot insert") == 0);
     CHECK(editor.mError.find("missing.txt") != std::string::npos);
 }
+
+
+TEST_CASE("cWSEditorCtrl::LoadFile - a skipped color record is named on the status line")
+{
+    std::filesystem::path path = std::filesystem::temp_directory_path() / ("wt-record-" + std::to_string(getpid()) + ".ws");
+    WriteFileBytes(path, std::string("Hi\x1D\x05\x00\x01\x01\x05\x00\x1D!\r\n", 13));
+
+    cWSEditorCtrl editor;
+    REQUIRE(editor.LoadFile(path.string()));
+    CHECK(editor.GetStatusMessage().find("record was skipped") != std::string::npos);
+    std::filesystem::remove(path);
+}
