@@ -5481,52 +5481,8 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
     // Use the actual available line width (accounts for paragraph margin)
     COORD_T boxWidth = maxLineWidth;
 
-    // Get line width excluding trailing spaces
-    COORD_T lineWidth = 0;
-
-    // Find the last non-space character
-    size_t lastNonSpaceSegIndex = 0;
-    size_t lastNonSpaceGlyphIndex = 0;
-    bool foundNonSpace = false;
-
-    for (size_t segIdx = line.segments.size(); segIdx > 0; --segIdx)
-    {
-        size_t segIndex = segIdx - 1;
-        const auto& segment = line.segments[segIndex];
-
-        // TODO: This needs document access to check for spaces
-        // For now, assume last grapheme is non-space
-        if (segment.GetGraphemeCount() > 0)
-        {
-            lastNonSpaceSegIndex = segIndex;
-            lastNonSpaceGlyphIndex = segment.GetGraphemeCount() - 1;
-            foundNonSpace = true;
-            break;
-        }
-
-        if (foundNonSpace)
-        {
-            break;
-        }
-    }
-
-    // If we found a non-space character, get its position
-    if (foundNonSpace && lastNonSpaceGlyphIndex < line.segments[lastNonSpaceSegIndex].position.size())
-    {
-        lineWidth = line.segments[lastNonSpaceSegIndex].position[lastNonSpaceGlyphIndex];
-        // Add width of the last non-space character
-        // Fetch grapheme on-demand from document
-        std::vector<std::string> graphemes;
-        line.segments[lastNonSpaceSegIndex].GetGraphemes(mDocument, graphemes);
-        if (lastNonSpaceGlyphIndex < graphemes.size())
-        {
-            lineWidth += GetTextWidth(graphemes[lastNonSpaceGlyphIndex]);
-        }
-    }
-    else
-    {
-        return;  // Line is all spaces or empty
-    }
+    // Width up to the last visible grapheme; the blanks after it hang past the margin
+    COORD_T lineWidth = line.LayoutEndX() - TrailingBlankWidth(line);
 
     // Handle full justification
     if (line.justify)
@@ -5546,21 +5502,34 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
             return;
         }
 
-        // Count word separators (spaces) in the line
+        // Count word separators (spaces) in the line, not the trailing ones
         // Fetch graphemes on-demand from document
         int spaceCount = 0;
+        int trailingSpaces = 0;
         for (const auto& segment : line.segments)
         {
+            if (segment.isTab)
+            {
+                trailingSpaces = 0;
+                continue;
+            }
+
             std::vector<std::string> graphemes;
             segment.GetGraphemes(mDocument, graphemes);
-            for (const auto& glyph : graphemes)
+            for (size_t i = 0; i < graphemes.size() && i < segment.position.size(); ++i)
             {
-                if (glyph == " ")
+                if (graphemes[i] == " ")
                 {
                     spaceCount++;
+                    trailingSpaces++;
+                }
+                else if (segment.GraphemeWidth(i) > 0)
+                {
+                    trailingSpaces = 0;
                 }
             }
         }
+        spaceCount -= trailingSpaces;
 
         // Can't justify without spaces
         if (spaceCount == 0)
@@ -5572,26 +5541,71 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
         COORD_T spacePerSeparator = extraSpace / spaceCount;
         COORD_T accumulatedOffset = 0;
 
-        // Walk through all segments and adjust positions after each space
+        // Walk through all segments and adjust positions after each separator
         // Fetch graphemes on-demand from document
+        int separatorsLeft = spaceCount;
         for (auto& segment : line.segments)
         {
             std::vector<std::string> graphemes;
             segment.GetGraphemes(mDocument, graphemes);
+            COORD_T segmentStartOffset = accumulatedOffset;
 
             for (size_t i = 0; i < segment.position.size(); ++i)
             {
                 // Apply accumulated offset to this position
                 segment.position[i] += accumulatedOffset;
 
-                // If this is a space, add to accumulated offset
-                if (i < graphemes.size() && graphemes[i] == " ")
+                // If this is a separating space, add to accumulated offset
+                if (i < graphemes.size() && graphemes[i] == " " && separatorsLeft > 0)
                 {
                     accumulatedOffset += spacePerSeparator;
+                    separatorsLeft--;
                 }
             }
+
+            // The space added inside the segment belongs to its width
+            segment.totalWidth += accumulatedOffset - segmentStartOffset;
         }
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  line [in] finalized line
+///
+/// @return width of the spaces and the hard return at the end of the line
+///
+/// @brief
+/// Width of the blanks that hang past the margin of a justified line. Stops
+/// at the first other grapheme that takes width, or at a tab.
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T cLayoutBase::TrailingBlankWidth(const sLineLayout& line) const
+{
+    COORD_T width = 0;
+    for (auto segment = line.segments.rbegin(); segment != line.segments.rend(); ++segment)
+    {
+        if (segment->isTab)
+        {
+            return width;
+        }
+
+        std::vector<std::string> graphemes;
+        segment->GetGraphemes(mDocument, graphemes);
+        for (size_t i = std::min(segment->position.size(), graphemes.size()); i > 0; --i)
+        {
+            const std::string& grapheme = graphemes[i - 1];
+            COORD_T graphemeWidth = segment->GraphemeWidth(i - 1);
+            bool blank = grapheme == " " || (grapheme.size() == 1 && grapheme[0] == HARD_RETURN);
+            if (!blank && graphemeWidth > 0)
+            {
+                return width;
+            }
+            width += graphemeWidth;
+        }
+    }
+    return width;
 }
 
 

@@ -15155,3 +15155,43 @@ TEST_CASE("Print layout: a footnote starts on the page of its reference")
     PAGE_T referencePage = reference->lines.front().pagenumber;
     CHECK(layout.GetPageFootnotes(referencePage).lines.empty() == false);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Every justified line but the last of a paragraph ends at the right
+/// margin: its last visible character, not the space after it.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: justified lines end at the right margin")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert(".oj on\r");
+    for (int word = 0; word < 60; ++word)
+    {
+        doc.Insert("word" + std::to_string(word * 7) + " ");
+    }
+    doc.Insert("end\r");
+    layout.LayoutDocument(&doc);
+
+    const sParagraphLayout* paragraph = layout.GetParagraphLayout(1);
+    REQUIRE(paragraph != nullptr);
+    REQUIRE(paragraph->lines.size() >= 3);
+
+    for (size_t li = 0; li + 1 < paragraph->lines.size(); ++li)
+    {
+        const sLineLayout& line = paragraph->lines[li];
+        CAPTURE(li);
+        POSITION_T last = line.documentPosition - line.linestart + layout.GetLineEndPosition(line.rawLineNumber);
+        while (doc.GetChar(last) == " ")
+        {
+            last--;
+        }
+        CHECK(layout.FindLayoutCoordInLine(last + 1, line.rawLineNumber) == doctest::Approx(layout.GetBoxRight()).epsilon(0.0001));
+    }
+}

@@ -404,6 +404,24 @@ COORD_T sSegmentLayout::GetTagWidth(size_t index) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  index [in] - grapheme index in the segment
+///
+/// @return COORD_T - layout width of the grapheme at index (0 past the end)
+///
+/////////////////////////////////////////////////////////////////////////////
+COORD_T sSegmentLayout::GraphemeWidth(size_t index) const
+{
+    if (index >= position.size())
+    {
+        return 0;
+    }
+    COORD_T end = (index + 1 < position.size()) ? position[index + 1] : position.front() + totalWidth;
+    return end - position[index];
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  paragraphNum [in] paragraph number for debug output
 /// @param  lineNum [in] line number for debug output
 /// @param  other [in] line to compare with this line

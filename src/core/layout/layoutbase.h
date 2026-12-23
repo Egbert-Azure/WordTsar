@@ -480,6 +480,7 @@ protected:
     COORD_T ComputeLineHeightForFont(const std::string& font) const;
 
     // ----- Segment Helpers -----
+    COORD_T TrailingBlankWidth(const sLineLayout& line) const;
     void MarkControlCodesInSegment(sSegmentLayout& segment, const std::vector<std::string>& graphemes);
     void GetParagraphDisplayMarkers(POSITION_T paragraphStart, POSITION_T paragraphEnd, std::vector<sDisplayMarker>& markers);
     std::string TakeDisplayMarkers(const std::vector<sDisplayMarker>& markers, size_t& nextMarker, POSITION_T documentPos) const;

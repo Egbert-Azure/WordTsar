@@ -511,8 +511,7 @@ void cGUIPDFPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segm
             double underlineOffset = pointSize / 7.0;
 
             double startX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.front()));
-            double endX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.back())
-                                        + segment.totalWidth / static_cast<COORD_T>(segment.position.size()));
+            double endX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.front()) + segment.totalWidth);
 
             double baselineY;
             if (segment.isSubscript)

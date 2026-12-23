@@ -825,8 +825,7 @@ void cTUIPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment
 
         // X range: from first glyph to end of last glyph
         double startX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.front()));
-        double endX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.back())
-                                    + segment.totalWidth / static_cast<COORD_T>(segment.position.size()));
+        double endX = TwipsToPoints(lineX + static_cast<COORD_T>(segment.position.front()) + segment.totalWidth);
 
         // Y position: baseline minus offset (PDF Y goes up, so subtract to go down)
         // Use same baseline calculation as text rendering above

@@ -352,6 +352,9 @@ struct sSegmentLayout
     // Total width of the inline markers drawn before grapheme index
     COORD_T GetMarkerWidth(size_t index) const;
     COORD_T GetTagWidth(size_t index) const;
+
+    // Layout width of the grapheme at index
+    COORD_T GraphemeWidth(size_t index) const;
 };
 
 /////////////////////////////////////////////////////////////////////////////

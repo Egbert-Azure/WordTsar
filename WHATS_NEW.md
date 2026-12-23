@@ -42,6 +42,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: replacing backwards through a document never ended when the replacement contained the search text. After a backward replacement the cursor is now at the start of the new text.
 - Fixed: text pasted into ws by the terminal was read as keys, so a control character in it ran a command. It now goes in as text, as one undo step. Tabs and line breaks stay; other control characters are dropped. In a text field a paste is one line. While ^P, ^K or another command key waits, a paste only cancels it. The rest of a paste that arrives late is text too. If the terminal never sends the end of a paste, keys go in as text; pause a second, press Esc and pause again to get the commands back. This needs a terminal with bracketed paste, such as Terminal or iTerm2.
 - Fixed: the page number variable &#& in the text printed the number of the last page on every page, in WordTsar.app and ws. Each page now prints its own number.
+- Fixed: with .oj on, lines ended about 0.1 inch short of the right margin, each by a different amount. They now end at the margin, on screen and in print. Line and page breaks stay the same.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
