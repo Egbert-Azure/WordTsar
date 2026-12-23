@@ -1906,3 +1906,27 @@ TEST_CASE("Layout: positions of lines below an edit are current")
     CHECK(layout.FindCoordInLine(start + 1, line.rawLineNumber) > line.pagex);
     CHECK(layout.FindLayoutCoordInLine(start + 1, line.rawLineNumber) > line.pagex);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// A paragraph is not reported as unchanged while the layout still has an
+/// entry per old paragraph.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: a paragraph inserted above identical blank ones is not unchanged")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert("A\r\r\rB\r");
+    layout.LayoutDocument(&doc);
+    doc.SetPosition(0);
+    doc.Insert("\r");
+    layout.LayoutParagraph(0);
+    layout.LayoutParagraph(1);
+    CHECK(layout.LayoutParagraph(2) == false);
+}

@@ -1039,6 +1039,8 @@ void cLayoutBase::SaveParagraphEndState(PARAGRAPH_T para)
 /// background layout can stop (all following paragraphs are also unchanged).
 ///
 /// Dirty paragraphs always return false (changed) to prevent early stopping.
+/// So does every paragraph while the layout has another number of entries
+/// than the document has paragraphs: the old entry is another paragraph's.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cLayoutBase::CompareWithOldLayout(PARAGRAPH_T para, const sParagraphLayout& oldLayout, bool hadPreviousLayout, bool wasDirty)
@@ -1056,7 +1058,7 @@ bool cLayoutBase::CompareWithOldLayout(PARAGRAPH_T para, const sParagraphLayout&
 #endif
 
     bool result;
-    if (wasDirty)
+    if (wasDirty || (mDocument != nullptr && std::ssize(mParagraphLayout) != mDocument->GetNumberofParagraphs()))
     {
         result = false;
     }

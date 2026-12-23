@@ -62,6 +62,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in ws, the wheel and the scroll bar did not reach the end of a document with .ls 2 or a page break on the last screen, and a view scrolled sideways did not go all the way back.
 - Fixed: ws ignored the arrows, Home, End, Page Up, Page Down and Delete with Shift, Ctrl or Option, and Shift+Tab. Ctrl+Left and Ctrl+Right now move by a word, Ctrl+Home and Ctrl+End go to the start and end of the document, and Shift+Tab goes back one field in a dialog. The terminal has to pass these keys on.
 - Fixed: after an edit, a click, the selection and search highlights could be off by the number of characters typed in the paragraphs below that were not laid out again yet.
+- Fixed: a blank line inserted above other blank lines could stop the page layout early, so the pages below stayed as they were.
 
 **Known**
 
