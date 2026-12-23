@@ -3914,6 +3914,18 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
     };
 
     auto handle = [&](const sInputEvent& event) -> bool {
+        // An open drop-down list takes its keys first
+        if ((event.type == INPUT_TYPE_SPECIAL) &&
+            (focusIndex >= 0) && (focusIndex < static_cast<int>(focusList.size())))
+        {
+            cWidget* open = focusList[static_cast<size_t>(focusIndex)];
+            if ((open != nullptr) && (open->HasOpenOverlay() == true) && (open->HandleEvent(event) == true))
+            {
+                ProcessPaletteWidgets();
+                return true;
+            }
+        }
+
         if (IsEscape(event) == true)
         {
             *resultPtr = false;

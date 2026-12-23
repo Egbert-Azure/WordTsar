@@ -94,6 +94,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in ws dialogs long lines in lists and message texts ran over the border, and the cursor in a text field was in the wrong column after wide characters.
 - In the ws file dialog, typing the name of a folder opens the folder. It was taken as the file to save.
 - In ws, a message longer than the screen scrolls. The rest could not be read.
+- Fixed: in ws, Escape with a drop-down list open cancelled the whole dialog. It now closes the list only. In System Preferences the arrow keys and Enter work in the open list.
 
 **Known**
 

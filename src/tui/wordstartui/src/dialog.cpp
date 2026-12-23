@@ -177,7 +177,9 @@ bool cDialog::HandleEvent(const sInputEvent& event)
         return false;
     }
 
-    if ((event.type == INPUT_TYPE_SPECIAL) && (event.special == SPECIAL_KEY_ESCAPE))
+    // Escape closes an open drop-down list first, else cancels the dialog
+    const bool listOpen = (GetFocusedWidget() != nullptr) && (GetFocusedWidget()->HasOpenOverlay() == true);
+    if ((event.type == INPUT_TYPE_SPECIAL) && (event.special == SPECIAL_KEY_ESCAPE) && (listOpen == false))
     {
         mResult = DIALOG_RESULT_CANCEL;
         return true;

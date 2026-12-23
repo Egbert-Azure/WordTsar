@@ -1238,3 +1238,47 @@ TEST_CASE("TUI message box - the end of a message longer than the screen can be 
     CHECK(host.Shows(" OK "));
     CHECK(host.RightBorderIntact());
 }
+
+
+TEST_CASE("TUI dialogs - Escape with an open drop-down closes the list only")
+{
+    // System Preferences: Keyboard Mode, the second field of the Editor tab
+    cKeyHost preferences;
+    preferences.Special(wordstartui::SPECIAL_KEY_ARROW_RIGHT);
+    preferences.Special(wordstartui::SPECIAL_KEY_ARROW_DOWN);
+    preferences.Type(" ");
+    preferences.Special(wordstartui::SPECIAL_KEY_ESCAPE);
+    preferences.Type(" ");
+    preferences.Special(wordstartui::SPECIAL_KEY_ARROW_DOWN);
+    preferences.Special(wordstartui::SPECIAL_KEY_ENTER);
+    preferences.F10();
+    cConfig config;
+    REQUIRE(config.mInputMode == INPUT_WORDSTAR);
+    CHECK(wsdialogs::SystemPreferences(&preferences, config) == true);
+    CHECK(config.mInputMode == INPUT_MODERN);
+
+    wordstartui::sRect rect;
+    rect.rows = 10;
+    rect.cols = 30;
+    wordstartui::cDialog dialog(rect, "Test");
+    wordstartui::sRect dropRect;
+    dropRect.row = 2;
+    dropRect.col = 2;
+    dropRect.rows = 1;
+    dropRect.cols = 12;
+    auto drop = std::make_unique<wordstartui::cDropdown>(dropRect);
+    drop->SetItems({ "one", "two" });
+    dialog.AddWidget(std::move(drop));
+    dialog.FocusFirst();
+
+    cKeyHost keys;
+    keys.Type(" ");
+    keys.Special(wordstartui::SPECIAL_KEY_ESCAPE);
+    dialog.HandleEvent(keys.mEvents[0]);
+    REQUIRE(dialog.GetFocusedWidget()->HasOpenOverlay() == true);
+    dialog.HandleEvent(keys.mEvents[1]);
+    CHECK(dialog.GetResult() == wordstartui::DIALOG_RESULT_NONE);
+    CHECK(dialog.GetFocusedWidget()->HasOpenOverlay() == false);
+    dialog.HandleEvent(keys.mEvents[1]);
+    CHECK(dialog.GetResult() == wordstartui::DIALOG_RESULT_CANCEL);
+}
