@@ -245,6 +245,18 @@ static std::string RunText(pugi::xml_node run)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  node [in] a w:br or w:cr node
+///
+/// @return true for a page break, false for a line or column break
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool IsPageBreak(pugi::xml_node node)
+{
+    return std::string(node.attribute("w:type").value()) == "page" ;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  parent [in] a container (w:body, w:tbl, w:tr, w:tc)
 /// @param  names [in] element names to collect
 /// @param  out [out] receives the matching nodes in document order
@@ -878,7 +890,8 @@ void cDOCXFile::GetCharacterStyle(pugi::xml_node &style, sCharacterProperties &c
 /// @brief
 /// Process a DOCX paragraph node. Resolves paragraph and run styles,
 /// emits spacing, indent, justification, font, and attribute formatting,
-/// then walks child nodes inserting text, tabs, and image placeholders.
+/// then walks child nodes inserting text, tabs, breaks and image placeholders.
+/// A line or column break becomes a hard return, a page break a .pa line.
 /// Appends a hard return after each paragraph.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -934,12 +947,13 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
             continue ;
         }
 
-        // a run counts if it holds text or a tab
+        // a run counts if it holds text, a tab or a line break
         bool content = false ;
         for(pugi::xml_node child = run.first_child() ; child && !content ; child = child.next_sibling())
         {
             std::string name = child.name() ;
-            content = (name == "w:t" && *child.text().get() != '\0') || name == "w:tab" || name == "w:ptab" ;
+            content = (name == "w:t" && *child.text().get() != '\0') || name == "w:tab" || name == "w:ptab" ||
+                      name == "w:cr" || (name == "w:br" && !IsPageBreak(child)) ;
         }
         // hidden runs (w:vanish) are not imported
         bool hidden = !run.child("w:rPr").child("w:vanish").empty() ;
@@ -1011,6 +1025,17 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
 
                         gDOCXFile->mDocument->InsertTab(tab) ;
                     }
+                    else if((name == "w:br" || name == "w:cr") && !gDOCXFile->mNoteLead)
+                    {
+                        if(IsPageBreak(node) && !gDOCXFile->mNoteText)
+                        {
+                            gDOCXFile->EmitPage() ;
+                        }
+                        else
+                        {
+                            gDOCXFile->mDocument->Insert(HARD_RETURN) ;
+                        }
+                    }
                     else if(name == "w:drawing")
                     {
                         gDOCXFile->mDocument->Insert("<<< INLINE IMAGE >>>\n") ;
@@ -1037,11 +1062,15 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
             simple_walker walker ;
             run.traverse(walker) ;
         }
-
-        std::string page = run.child("w:br").attribute("w:type").value()  ;
-        if(page == "page" && !mNoteText)
+        else if(!mNoteText)
         {
-            EmitPage() ;
+            for(pugi::xml_node child = run.child("w:br") ; child ; child = child.next_sibling("w:br"))
+            {
+                if(IsPageBreak(child))
+                {
+                    EmitPage() ;
+                }
+            }
         }
     }
 
@@ -2275,11 +2304,19 @@ void cDOCXFile::EmitJustify(pugi::xml_node &node, pugi::xml_node run, sDOCXParag
 /// @return nothing
 ///
 /// @brief
-/// Insert a WordStar page break dot command (.pa) into the document.
+/// Insert a WordStar page break dot command (.pa) into the document, on a
+/// line of its own.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDOCXFile::EmitPage(void)
 {
+    POSITION_T start, end ;
+    POSITION_T position = mDocument->GetPosition() ;
+    mDocument->GetParagraphStartandEnd(mDocument->GetParagraphFromPosition(position), start, end) ;
+    if(position > start)
+    {
+        mDocument->Insert(HARD_RETURN) ;
+    }
     mDocument->Insert(".pa\n") ;
 }
 

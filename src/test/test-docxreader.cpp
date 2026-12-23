@@ -664,3 +664,29 @@ TEST_CASE("DOCX reader - a note referenced more than once is imported once")
     CHECK(notes.size() == 1) ;
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n").find("two") != std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX reader - line and page breaks separate the text around them")
+{
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_breaks.docx" ;
+    BuildTestDocx(path.string(),
+                  "<w:p><w:r><w:t>One</w:t><w:br/><w:t>Two</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:t>Three</w:t></w:r><w:r><w:br w:type=\"textWrapping\"/></w:r>"
+                  "<w:r><w:t>Four</w:t><w:cr/><w:t>Five</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:t>Six</w:t><w:br w:type=\"page\"/><w:t>Seven</w:t></w:r></w:p>") ;
+
+    std::string text ;
+    for (const std::string &paragraph : LoadDOCXParagraphs(path.string()))
+    {
+        for (char c : paragraph)
+        {
+            if (static_cast<unsigned char>(c) != static_cast<unsigned char>(MARKER_CHAR))
+            {
+                text += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
+            }
+        }
+    }
+    std::filesystem::remove(path) ;
+
+    CHECK(text.find("One\nTwo\nThree\nFour\nFive\nSix\n.pa\nSeven\n") != std::string::npos) ;
+}
