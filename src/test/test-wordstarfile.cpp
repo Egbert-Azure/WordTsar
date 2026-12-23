@@ -49,6 +49,7 @@
 #include "src/gui/print/pdfprintout.h"
 #include "src/input/keystroke.h"
 #include <QApplication>
+#include <QMimeData>
 #include "zip.h"
 
 
@@ -1059,6 +1060,49 @@ TEST_CASE("cWordstarFile - paragraph styles stay with their text through edits a
         doc->Redo();
     }
     CHECK(saved() == edited);
+}
+
+
+TEST_CASE("cWordstarFile - paragraph styles go to another document or file only with the same style library")
+{
+    ensureQApplication();
+    std::filesystem::path path = TempPath();
+    const std::string otherLibrary = kStyleLibrary + "other";
+    const std::string source = WordStar7File(StyleTag(2) + "New\x0D\x0A") + kStyleLibrary;
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Clear();
+    REQUIRE(RoundTrip(editor, source) == source);
+
+    auto stylesAfterAppend = [&](const std::string& library)
+    {
+        WriteFileBytes(path, WordStar7File("Old\x0D\x0A") + library);
+        REQUIRE(editor.WriteBlock(0, 4, path.string(), false, cEditorBase::eFileExistsChoice::Append) ==
+                cEditorBase::eWriteBlockResult::Written);
+        CHECK((StyleLibraryOf(ReadFileBytes(path)) == library));
+        return StyleSequences(ReadFileBytes(path)).size();
+    };
+    CHECK(stylesAfterAppend(kStyleLibrary) == 1);
+    CHECK(stylesAfterAppend(otherLibrary) == 0);
+
+    doc->mStartBlock = 0;
+    doc->mEndBlock = 4;
+    doc->mBlockSet = true;
+    std::unique_ptr<QMimeData> mime(editor.ClipboardMimeData());
+    REQUIRE(mime != nullptr);
+    auto stylesAfterPaste = [&](const std::string& library)
+    {
+        cEditorCtrl target;
+        target.GetDocument()->Clear();
+        target.GetDocument()->SetStyleLibrary(library);
+        target.PasteMimeData(mime.get());
+        CHECK(target.GetDocument()->GetStyleLibrary() == library);
+        return target.GetDocument()->GetStyleTagCount();
+    };
+    CHECK(stylesAfterPaste(kStyleLibrary) == 1);
+    CHECK(stylesAfterPaste(otherLibrary) == 0);
+
+    std::filesystem::remove(path);
 }
 
 

@@ -5851,6 +5851,7 @@ const char* const COPY_ID_TYPE = "application/x-wordtsar-copy-id" ;      ///< ma
 const char* const RTF_TYPE = "text/rtf" ;
 
 std::vector<sUndoCharInfo> gClipboardBlock ;        ///< the block last copied, with its codes and data
+std::string gClipboardLibrary ;                     ///< the style library of the document it was copied from
 std::string gClipboardCopyID ;                      ///< the copy ID put on the clipboard with it
 
 
@@ -5954,7 +5955,8 @@ QMimeData* cEditorCtrl::ClipboardMimeData(void)
 
     if (IsColumnBlock() == false && end > start)
     {
-        gClipboardBlock = mDocument->CaptureCharacters(start, end - start) ;
+        gClipboardBlock = mDocument->CaptureCharacters(start, end - start, true) ;
+        gClipboardLibrary = mDocument->GetStyleLibrary() ;
         gClipboardCopyID = NewClipboardCopyID() ;
         mime->setData(COPY_ID_TYPE, QByteArray::fromStdString(gClipboardCopyID)) ;
 
@@ -6039,7 +6041,16 @@ void cEditorCtrl::PasteMimeData(const QMimeData* mimeData)
 
         if (ownCopy)
         {
-            mDocument->ReinsertCharacters(mDocument->GetPosition(), gClipboardBlock);
+            // paragraph styles refer to the style library of their document
+            std::vector<sUndoCharInfo> block = gClipboardBlock;
+            if (mDocument->GetStyleLibrary() != gClipboardLibrary)
+            {
+                for (sUndoCharInfo& info : block)
+                {
+                    info.styleTags.clear();
+                }
+            }
+            mDocument->ReinsertCharacters(mDocument->GetPosition(), block);
         }
         else
         {

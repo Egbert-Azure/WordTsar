@@ -6363,7 +6363,8 @@ std::string cEditorBase::GetAsciiBlockText(POSITION_T start, POSITION_T end)
 /// Append to a WordStar file (by content) inserts the block
 /// at its text end (cWordstarFile::InsertAtTextEnd). Into a file with a
 /// WordStar 5+ header, a WordStar document without asciiFormat writes
-/// WordStar bytes (cWordstarFile::EncodeRange). Otherwise it writes the
+/// WordStar bytes (cWordstarFile::EncodeRange), with the paragraph styles
+/// only if the file has the document's style library. Otherwise it writes the
 /// text with CR LF, each character encoded as EncodeRange encodes it
 /// (cWordstarFile::EncodeText). Append to any other file adds the text,
 /// with CRLF if the file contains CRLF, else LF. Before the block, an
@@ -6449,6 +6450,7 @@ cEditorBase::eWriteBlockResult cEditorBase::WriteBlock(POSITION_T start, POSITIO
         {
             return eWriteBlockResult::Declined ;
         }
+        writer.SetWriteStyles(cWordstarFile::StyleLibrary(filename) == mDocument->GetStyleLibrary()) ;
         uint32_t counted = 0 ;
         bytes = writer.EncodeRange(start, end, counted) ;
     }

@@ -118,6 +118,7 @@ public:
     void SetNoteChange(eNoteChange change, POSITION_T position, const sNote &note, bool endnote) ;   // EncodeRange() writes this note at position instead of the document's
     bool ConfirmCodePage(POSITION_T start, POSITION_T end) ;
     bool ConfirmCodePage(const std::string &text) ;
+    void SetWriteStyles(bool write) ;       // false: EncodeRange() leaves out the paragraph styles
     std::string EncodeRange(POSITION_T start, POSITION_T end, uint32_t &stylecounter) ;
     std::string EncodeText(const std::string &text) ;
 
@@ -182,6 +183,7 @@ private:
 
     uint32_t mStyleOffset ;                           ///< pointer to start of tyles (end of document)
 
+    bool mWriteStyles = true ;          ///< SetWriteStyles()
     bool mKeepStyles = true ;           ///< false while a file is read whose style library is not the document's
     bool mInNote = false ;              ///< true while a note body is read: note sequences in it become raw sequences
     eNoteChange mNoteChange = NOTE_CHANGE_NONE ;   ///< SetNoteChange(): what EncodeRange() does at mNoteChangePosition

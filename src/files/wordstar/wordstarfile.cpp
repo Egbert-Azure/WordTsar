@@ -1372,6 +1372,20 @@ bool cWordstarFile::BuildRange(POSITION_T start, POSITION_T end, std::string &by
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  write [in] - false to leave the paragraph styles out of
+///                      EncodeRange(), for a file with another style library
+///
+/// @return nothing
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWordstarFile::SetWriteStyles(bool write)
+{
+    mWriteStyles = write ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  start        [in]     - first position to encode
 /// @param  end          [in]     - position after the last one to encode
 /// @param  stylecounter [in,out] - byte count, advanced by what is encoded
@@ -1420,7 +1434,12 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
         }
 
         // the paragraph styles in front of the character
-        for(const std::string &style : mDocument->GetStyleTags(loop))
+        std::vector<std::string> styles ;
+        if(mWriteStyles == true)
+        {
+            styles = mDocument->GetStyleTags(loop) ;
+        }
+        for(const std::string &style : styles)
         {
             if(superscriptAdded)
             {
