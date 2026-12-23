@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <string>
 
+#include <QMouseEvent>
 #include <QtGlobal>
 #include <QtWidgets>
 #include <QVBoxLayout>
@@ -577,13 +578,13 @@ void cWordTsar::showEvent(QShowEvent *event)
 /// @return bool - true if the event was handled
 ///
 /// @brief
-/// Handle mouse clicks on status bar indicator labels. Clicking an
+/// Handle left mouse clicks on status bar indicator labels. Clicking an
 /// indicator toggles the corresponding formatting or alignment mode.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWordTsar::eventFilter(QObject *obj, QEvent *event)
 {
-    if (event->type() == QEvent::MouseButtonPress)
+    if (event->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton)
     {
         std::function<void()> handler ;
 
