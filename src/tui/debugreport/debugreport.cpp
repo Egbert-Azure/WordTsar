@@ -241,6 +241,7 @@ void cTUIDebugReport::Coalesce(void)
             }
             std::cerr << "\nNo personal information or document content is included.\n\n"
                       << "Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.\n"
+                      << "A file attached to a GitHub issue is public.\n"
                       << std::flush;
         }
     }

@@ -46,6 +46,7 @@ private:
     void GetSystemInfo(void) ;
 
     void DisplayMessage(void) ;
+    bool AddNotes(const std::string &notes) ;
 
     bool FindCoreDump(std::string &dir, std::string &corefilename) ;
     bool FindBacktrace(std::string &dir, std::string &backtrace) ;
@@ -62,6 +63,7 @@ private:
 
     std::string mName ;
     std::string mPath ;
+    std::string mZipName ;      // the ZIP of this report, empty until it is created
 } ;
 
 #endif

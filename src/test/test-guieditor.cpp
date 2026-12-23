@@ -55,6 +55,7 @@
 #include <QFile>
 #include <QMenu>
 #include <QMenuBar>
+#include <QTextEdit>
 
 #include <filesystem>
 #include <fstream>
@@ -67,6 +68,8 @@
 #include <stdexcept>
 #include <unistd.h>
 #include <sys/xattr.h>
+
+#include "zip.h"
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -20384,5 +20387,87 @@ TEST_CASE("The crash report message says created only when the ZIP was written")
     CHECK(failed.contains(QString::fromStdString("could be written in:\n\n" + logs.string())));
     CHECK(failed.contains("has been created") == false);
 
+    fs::remove_all(dir);
+}
+
+
+TEST_CASE("Crash report notes go only into the ZIP of their own report")
+{
+    ensureQApplication();
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("wstest-crashnotes-" + std::to_string(getpid()));
+    const fs::path logs = dir / "Library" / "Logs" / "WordTsar";
+    const std::string home = std::getenv("HOME");
+    fs::create_directories(logs);
+    std::ofstream(logs / "notes.txt") << "notes of an earlier crash";
+    setenv("HOME", dir.c_str(), 1);
+
+    QString text;
+    QString notes;
+    QTimer closer;
+    QObject::connect(&closer, &QTimer::timeout, [&text, &notes]()
+    {
+        QWidget* modal = QApplication::activeModalWidget();
+        if (QMessageBox* box = qobject_cast<QMessageBox*>(modal))
+        {
+            text = box->text();
+            box->accept();
+        }
+        else if (QDialog* dialog = qobject_cast<QDialog*>(modal))
+        {
+            dialog->findChild<QTextEdit*>("notesTextEdit")->setPlainText(notes);
+            dialog->accept();
+        }
+    });
+    closer.start(20);
+
+    // the content of notes.txt in the ZIP of one report, "" without one; removes the ZIP
+    auto report = [&](const QString& typed)
+    {
+        notes = typed;
+        cDebugReport crash;
+        crash.SetName("WordTsar");
+        crash.Coalesce();
+        crash.Show();
+
+        std::string packed;
+        std::vector<fs::path> zips;
+        for (const auto& entry : fs::directory_iterator(logs))
+        {
+            if (entry.path().extension() == ".zip")
+            {
+                zips.push_back(entry.path());
+            }
+        }
+        CHECK(zips.size() == 1);
+        for (const fs::path& path : zips)
+        {
+            zip_t* zip = zip_open(path.c_str(), 0, 'r');
+            REQUIRE(zip != nullptr);
+            CHECK(zip_entry_open(zip, "debug_report.txt") == 0);
+            zip_entry_close(zip);
+            if (zip_entry_open(zip, "notes.txt") == 0)
+            {
+                void* data = nullptr;
+                size_t size = 0;
+                zip_entry_read(zip, &data, &size);
+                packed.assign(static_cast<const char*>(data), size);
+                free(data);
+                zip_entry_close(zip);
+            }
+            zip_close(zip);
+            fs::remove(path);
+        }
+        return packed;
+    };
+
+    CHECK(report("") == "");
+    fs::remove(logs / "notes.txt");
+    CHECK(report("I pressed ^KD") == "I pressed ^KD");
+    CHECK(fs::exists(logs / "notes.txt") == false);
+    CHECK(report("") == "");
+    CHECK(text.contains("A file attached to a GitHub issue is public."));
+
+    setenv("HOME", home.c_str(), 1);
     fs::remove_all(dir);
 }

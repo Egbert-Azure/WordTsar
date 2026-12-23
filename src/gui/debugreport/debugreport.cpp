@@ -38,9 +38,9 @@
  *
  * @section debugreport_packaging Report Packaging
  * All collected data is written into a timestamped ZIP archive containing:
- * - system_info.txt: hardware and OS details
+ * - debug_report.txt: hardware and OS details
  * - backtrace.txt: symbolic stack trace from the core dump
- * - user_notes.txt: user-provided crash description
+ * - notes.txt: user-provided crash description, if any
  * - The core dump file itself (if found and not too large)
  *
  * @author Gerald Brandt
@@ -109,9 +109,9 @@ cDebugReport::~cDebugReport(void)
 ///
 /// @brief
 /// Display a Qt dialog for the user to enter notes about the crash.
-/// If the user clicks Accept, the notes are written to notes.txt in
-/// the folder of the crash report. The notes file is later included
-/// in the crash report ZIP if it exists.
+/// If the user clicks OK, the notes are added as notes.txt to the ZIP
+/// that Coalesce() created. No notes file is written next to the ZIP.
+/// Does nothing without a ZIP.
 ///
 /// @note This method is called from the chillout crash callback after
 ///       Coalesce() has already created the ZIP. Running Qt dialogs
@@ -120,27 +120,74 @@ cDebugReport::~cDebugReport(void)
 /////////////////////////////////////////////////////////////////////////////
 void cDebugReport::Show(void)
 {
+    if (mZipName.empty())
+    {
+        return;
+    }
+
     QDialog dialog(this);
     Ui::DebugReport ui;
     ui.setupUi(&dialog);
 
     // Set the values in the UI
-    ui.systemTextLabel->setText("A debug report is being generated\n\nWe apologize, WordTsar has crashed.\n\nInformation on what to do with the crash report will be displayed after the report is generated.");
+    ui.systemTextLabel->setText("We apologize, WordTsar has crashed.\n\nYour notes are added to the crash report that has been created.");
     ui.notesLabel->setText("If you have any additional information pertaining to this crash\nplease enter it here.");
 
     int ecode = dialog.exec();
     if (ecode == QDialog::Accepted)
     {
         std::string notes = ui.notesTextEdit->toPlainText().toStdString();
-        std::string filename = mPath ;
-        filename += "notes.txt";
-        std::ofstream notesFile(filename);
-        if (notesFile.is_open())
+        if ((notes.empty() == false) && (AddNotes(notes) == false))
         {
-            notesFile << notes;
-            notesFile.close();
+            std::cerr << "Unable to add the notes to the crash report ZIP.\n";
         }
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  notes [in] the text for notes.txt
+///
+/// @return true if the ZIP of this report contains the notes
+///
+/// @brief
+/// Adds notes.txt to a copy of the ZIP, which then replaces the ZIP. The
+/// ZIP stays as it was when that fails.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cDebugReport::AddNotes(const std::string &notes)
+{
+    const std::string copy = mZipName + ".tmp";
+    std::error_code ec;
+    std::filesystem::copy_file(mZipName, copy, std::filesystem::copy_options::overwrite_existing, ec);
+    if (ec)
+    {
+        return false;
+    }
+
+    bool added = false;
+    zip_t *zip = zip_open(copy.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'a');
+    if (zip != nullptr)
+    {
+        if (zip_entry_open(zip, "notes.txt") == 0)
+        {
+            added = (zip_entry_write(zip, notes.data(), notes.size()) == 0);
+            added = (zip_entry_close(zip) == 0) && added;
+        }
+        zip_close(zip);
+    }
+
+    if (added)
+    {
+        std::filesystem::rename(copy, mZipName, ec);
+        added = !ec;
+    }
+    if (added == false)
+    {
+        std::filesystem::remove(copy, ec);
+    }
+    return added;
 }
 
 
@@ -227,7 +274,7 @@ void cDebugReport::Coalesce(void)
 
     // Only add files that actually exist to avoid uninitialized pointers
     // and zip_create() failing on non-existent files
-    const char *filenames[4];
+    const char *filenames[3];
     size_t filecount = 0;
 
     if (dbgWritten)
@@ -243,14 +290,7 @@ void cDebugReport::Coalesce(void)
         filenames[filecount++] = backtrace.c_str();
     }
 
-    // notes.txt is written by Show() -- only add if it actually exists
-    std::string notesfile = mPath;
-    notesfile += "notes.txt";
-    if (std::filesystem::exists(notesfile))
-    {
-        filenames[filecount++] = notesfile.c_str();
-    }
-
+    mZipName.clear();
     bool created = false;
     if (filecount > 0)
     {
@@ -274,6 +314,7 @@ void cDebugReport::Coalesce(void)
         return;
     }
 
+    mZipName = zipname;
     QString tmsg = "WordTsar has crashed. A crash report has been created:\n\n";
     tmsg += zipname.c_str();
     tmsg += "\n\nThe ZIP file contains:\n";
@@ -283,8 +324,10 @@ void cDebugReport::Coalesce(void)
     {
         tmsg += "  - A core dump file\n";
     }
+    tmsg += "  - Your notes, if you enter any in the next window\n";
     tmsg += "\nNo personal information or document content is included.\n\n";
-    tmsg += "Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.";
+    tmsg += "Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP. ";
+    tmsg += "A file attached to a GitHub issue is public.";
     msg.setText(tmsg);
     msg.exec();
 }

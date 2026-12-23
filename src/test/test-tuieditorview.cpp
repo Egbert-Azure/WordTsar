@@ -3505,5 +3505,6 @@ TEST_CASE("ws - the crash report goes to the log folder and names the issue page
 
     CHECK(captured.str().find("A crash report has been created:\n  " + (logs / "crashreport_").string()) != std::string::npos);
     CHECK(captured.str().find("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.") != std::string::npos);
+    CHECK(captured.str().find("A file attached to a GitHub issue is public.") != std::string::npos);
     CHECK(captured.str().find('@') == std::string::npos);
 }
