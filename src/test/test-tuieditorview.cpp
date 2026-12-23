@@ -3042,3 +3042,25 @@ TEST_CASE("cWSEditorView - line scroll and wheel and sideways scroll move the vi
         CHECK(ViewText(view, 10, 40).find("0123456789") == 0);
     }
 }
+
+
+TEST_CASE("cWSEditorCtrl - inserting a file that cannot be read shows a message")
+{
+    class cErrorTextEditor : public cWSEditorCtrl
+    {
+    public:
+        void ShowError(const std::string& /*title*/, const std::string& message) override
+        {
+            mError = message;
+        }
+
+        std::string mError;
+    };
+
+    cErrorTextEditor editor;
+    editor.GetDocument()->Insert("text");
+    std::filesystem::path missing = std::filesystem::temp_directory_path() / "wt-insert-none" / "missing.txt";
+    CHECK(editor.InsertFileAtCursor(missing.string()) == false);
+    CHECK(editor.mError.find("Cannot insert") == 0);
+    CHECK(editor.mError.find("missing.txt") != std::string::npos);
+}

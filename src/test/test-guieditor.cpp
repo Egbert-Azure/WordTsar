@@ -15626,6 +15626,18 @@ public:
     std::string mError;
 };
 
+// Editor that keeps the text of its last error message
+class cErrorTextEditor : public cEditorCtrl
+{
+public:
+    void ShowError(const std::string& /*title*/, const std::string& message) override
+    {
+        mError = message;
+    }
+
+    std::string mError;
+};
+
 // Document listener that throws at the first change
 class cThrowingListener : public cDocumentListener
 {
@@ -15679,6 +15691,21 @@ TEST_CASE("cEditorCtrl::ClipboardPaste - RTF paste in the reveal codes editor af
     CHECK(text.find("first line") != std::string::npos);
 
     codesEditor.reset();
+    std::filesystem::remove_all(dir);
+}
+
+
+TEST_CASE("cEditorCtrl - inserting a file that cannot be read shows a message")
+{
+    ensureQApplication();
+    std::filesystem::path dir = NewTempDir();
+
+    cErrorTextEditor editor;
+    editor.GetDocument()->Insert("text");
+    CHECK(editor.InsertFileAtCursor((dir / "missing.txt").string()) == false);
+    CHECK(editor.mError.find("Cannot insert") == 0);
+    CHECK(editor.mError.find("missing.txt") != std::string::npos);
+
     std::filesystem::remove_all(dir);
 }
 

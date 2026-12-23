@@ -1512,7 +1512,7 @@ bool cWSEditorCtrl::InsertFileAtCursor(const std::string& filename)
         ScrollIntoView();
         Repaint();
     }
-    if (loadError.empty() == false)
+    if (success == false)
     {
         ShowError("Error", InsertFailedMessage(filepath.string(), loadError, partial));
     }

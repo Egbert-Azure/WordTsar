@@ -26,6 +26,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a document that does not end in a line break got a space at its end when it was saved as RTF.
 - Fixed: a Word or RTF file with many thousands of nested elements or groups crashed WordTsar. RTF groups nested deeper than 1,000 are left out, and the message after opening names them.
 - Fixed: in WordTsar.app, the & in a file or folder name was missing in the Recent Files menu.
+- Fixed: inserting a file that cannot be read (^KR or Insert > File) said nothing. Both apps now show a message.
 
 ### Merged from upstream WordTsar 0.5.1926
 

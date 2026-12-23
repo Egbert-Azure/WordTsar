@@ -7931,7 +7931,7 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
         ScrollIntoView();
         update();
     }
-    if (loadError.empty() == false)
+    if (success == false)
     {
         ShowError("Error", InsertFailedMessage(filename, loadError, partial));
     }
