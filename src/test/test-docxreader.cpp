@@ -738,3 +738,52 @@ TEST_CASE("DOCX reader - a huge grid span and a style based on itself or on a mi
         CHECK(text.find(word) != std::string::npos) ;
     }
 }
+
+
+TEST_CASE("DOCX reader - special hyphens and symbols are read")
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_symbols.docx" ;
+    BuildTestDocx(path.string(),
+                  "<w:p><w:r><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t><w:softHyphen/><w:t>c</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:sym w:font=\"Symbol\" w:char=\"F061\"/></w:r><w:r><w:t>d</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:t>e</w:t><w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/><w:t>f</w:t></w:r></w:p>"
+                  "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>g</w:t><w:noBreakHyphen/><w:sym w:font=\"Symbol\" w:char=\"F0B7\"/>"
+                  "<w:t>h</w:t></w:r></w:p></w:tc></w:tr></w:tbl>") ;
+
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    cDOCXFile reader(&editor) ;
+    REQUIRE(reader.LoadFile(path.string())) ;
+    std::filesystem::remove(path) ;
+
+    // the text, with a font change as [name]
+    std::string text ;
+    for (POSITION_T pos = 0 ; pos < doc->GetTextSize() ; pos++)
+    {
+        sInternalFonts font ;
+        if (doc->GetControlChar(pos) == STYLE_FONT1)
+        {
+            REQUIRE(doc->GetFont(pos, font)) ;
+            text += "[" + font.name + "]" ;
+        }
+        else
+        {
+            text += doc->GetCharNoAdvance(pos) ;
+        }
+    }
+    INFO(text) ;
+    CHECK(text.find("a\xE2\x80\x91" "b\xC2\xAD" "c\r") != std::string::npos) ;
+    CHECK(text.find("\xCE\xB1" "d\r") != std::string::npos) ;
+    CHECK(text.find("g\xE2\x80\x91\xE2\x80\xA2h\r") != std::string::npos) ;
+
+    // a Wingdings character has no Unicode equivalent: it keeps its code and its font
+    std::string symbol = "e[Wingdings]\xEF\x83\xBC[" ;
+    size_t found = text.find(symbol) ;
+    REQUIRE(found != std::string::npos) ;
+    size_t end = text.find("]", found + symbol.size()) ;
+    REQUIRE(end != std::string::npos) ;
+    CHECK(text.substr(found + symbol.size(), end - found - symbol.size()) != "Wingdings") ;
+    CHECK(text.substr(end + 1, 2) == "f\r") ;
+}

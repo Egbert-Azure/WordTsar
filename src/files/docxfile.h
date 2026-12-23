@@ -212,6 +212,7 @@ private :
     bool ImportNoteReference(const std::vector<pugi::xml_node> &runs, size_t index, size_t &skip) ;
     std::string StripNoteLead(std::string text, bool consume) ;
     void InsertCellText(pugi::xml_node cellNode) ;
+    void InsertCharacters(const std::string &text, const std::string &font) ;
 
     int FindParagraphStyle(std::string &style) ;
     int FindCharacterStyle(std::string &style) ;
@@ -266,6 +267,7 @@ private :
 
     std::string mFontName ;
     double mFontSize ;
+    sInternalFonts mActiveFont ;                // font in force, the default font before the first font change
 
     int mSpaceBefore ;
     int mSpaceAfter ;

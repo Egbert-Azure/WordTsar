@@ -103,7 +103,9 @@
 #include "src/core/layout/layoutbase.h"
 #include "src/core/layout/dotcommandparser.h"
 #include "src/core/utils/safefile.h"
+#include "src/files/rtf/symbolpua.h"
 #include "src/files/wordstar/wordstarfile.h"
+#include "unicodelib_encodings.h"
 
 #include "zip.h"
 #define MINIZ_HEADER_FILE_ONLY
@@ -228,17 +230,76 @@ static std::vector<pugi::xml_node> ParagraphRuns(pugi::xml_node paragraph)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  node [in] a child of a w:r node
+/// @param  font [out] the symbol font the text needs, else empty
+///
+/// @return the text of a w:t, w:noBreakHyphen, w:softHyphen or w:sym node,
+///         empty for any other
+///
+/// @brief
+/// A character of the Symbol font becomes its Unicode equivalent. One of
+/// another symbol font, such as Wingdings, has none: it keeps its private
+/// use code point (U+F020 to U+F0FF) and needs its font.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::string CharacterText(pugi::xml_node node, std::string &font)
+{
+    font.clear() ;
+    std::string name = node.name() ;
+    if(name == "w:t")
+    {
+        return node.text().get() ;
+    }
+    if(name == "w:noBreakHyphen")
+    {
+        return "\xE2\x80\x91" ;         // U+2011
+    }
+    if(name == "w:softHyphen")
+    {
+        return "\xC2\xAD" ;             // U+00AD
+    }
+
+    std::string text ;
+    if(name == "w:sym")
+    {
+        std::string symbolfont = node.attribute("w:font").value() ;
+        unsigned long code = strtoul(node.attribute("w:char").value(), nullptr, 16) ;
+        bool symbol = symbolfont == "Symbol" || symbolfont == "Webdings" || symbolfont.rfind("Wingdings", 0) == 0 ;
+        if(symbol && code >= 0x20 && code <= 0xFF)
+        {
+            code += 0xF000 ;
+        }
+        if(code < 0x20 || code > 0xFFFF || (code >= 0xD800 && code <= 0xDFFF))
+        {
+            return text ;
+        }
+        if(symbolfont == "Symbol")
+        {
+            code = SymbolPUAToUnicode(static_cast<CHAR_T>(code)) ;
+        }
+        if(code >= 0xF020 && code <= 0xF0FF)
+        {
+            font = symbolfont ;
+        }
+        unicode::utf8::encode_codepoint(static_cast<char32_t>(code), text) ;
+    }
+    return text ;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  run [in] a w:r node
 ///
-/// @return the text of the run's w:t children
+/// @return the text of the run's children (see CharacterText)
 ///
 /////////////////////////////////////////////////////////////////////////////
 static std::string RunText(pugi::xml_node run)
 {
     std::string text ;
-    for(pugi::xml_node t = run.child("w:t") ; t ; t = t.next_sibling("w:t"))
+    std::string font ;
+    for(pugi::xml_node child = run.first_child() ; child ; child = child.next_sibling())
     {
-        text += t.text().get() ;
+        text += CharacterText(child, font) ;
     }
     return text ;
 }
@@ -339,6 +400,18 @@ bool cDOCXFile::ReadFile(const std::string &filename)
 
     mFontName.clear() ;
     mFontSize = 24 ;
+    mActiveFont = sInternalFonts() ;
+    if(mEditor != nullptr && mEditor->GetLayout() != nullptr)
+    {
+        // the default font as "name|size|..."
+        std::string font = mEditor->GetLayout()->GetDefaultFont() ;
+        size_t bar = font.find('|') ;
+        if(bar != std::string::npos)
+        {
+            mActiveFont.name = font.substr(0, bar) ;
+            mActiveFont.size = atof(font.c_str() + bar + 1) ;
+        }
+    }
     mSpaceBefore = 0 ;
     mSpaceAfter = 0 ;
     mAlign = JUST_LEFT ;
@@ -949,10 +1022,11 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
 
         // a run counts if it holds text, a tab or a line break
         bool content = false ;
+        std::string symbolfont ;
         for(pugi::xml_node child = run.first_child() ; child && !content ; child = child.next_sibling())
         {
             std::string name = child.name() ;
-            content = (name == "w:t" && *child.text().get() != '\0') || name == "w:tab" || name == "w:ptab" ||
+            content = !CharacterText(child, symbolfont).empty() || name == "w:tab" || name == "w:ptab" ||
                       name == "w:cr" || (name == "w:br" && !IsPageBreak(child)) ;
         }
         // hidden runs (w:vanish) are not imported
@@ -1044,15 +1118,16 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                     {
                         gDOCXFile->mDocument->Insert("<< FLOATING IMAGE >>") ;          // no cr, embeded in paragraph
                     }
-                    else if(name == "w:t")
+                    else if(name == "w:t" || name == "w:noBreakHyphen" || name == "w:softHyphen" || name == "w:sym")
                     {
-                        std::string text = node.text().get() ;
+                        std::string font ;
+                        std::string text = CharacterText(node, font) ;
                         if(gDOCXFile->mNoteLead)
                         {
                             text = gDOCXFile->StripNoteLead(text, true) ;
                             gDOCXFile->mNoteLead = text.empty() ;
                         }
-                        gDOCXFile->mDocument->Insert(text) ;
+                        gDOCXFile->InsertCharacters(text, font) ;
                     }
 
                     return true; // continue traversal
@@ -1228,6 +1303,7 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
     cDocument *savedDocument = mDocument ;
     std::string savedFontName = mFontName ;
     double savedFontSize = mFontSize ;
+    sInternalFonts savedActiveFont = mActiveFont ;
     bool savedBold = mBold ;
     bool savedItalics = mItalics ;
     bool savedUnderline = mUnderline ;
@@ -1252,6 +1328,8 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
     {
         mFontName = noteFontName ;
         mFontSize = noteFontSize ;
+        mActiveFont.name = noteFontName ;
+        mActiveFont.size = noteFontSize ;
     }
 
     mDocument = &content ;
@@ -1275,6 +1353,7 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
 
     mFontName = savedFontName ;
     mFontSize = savedFontSize ;
+    mActiveFont = savedActiveFont ;
     mBold = savedBold ;
     mItalics = savedItalics ;
     mUnderline = savedUnderline ;
@@ -1296,6 +1375,37 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
     root.remove_child(noteNode) ;
 }
 
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text [in] text to insert
+/// @param  font [in] symbol font the text needs, empty for the font in force
+///
+/// @brief
+/// Inserts text at the current position. Text that needs a symbol font gets
+/// a font change before it and one back after it.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDOCXFile::InsertCharacters(const std::string &text, const std::string &font)
+{
+    if(text.empty())
+    {
+        return ;
+    }
+    bool change = !font.empty() && !mActiveFont.name.empty() && mActiveFont.size > 0 ;
+    if(change)
+    {
+        sInternalFonts symbolfont = mActiveFont ;
+        symbolfont.name = font ;
+        mDocument->InsertFont(symbolfont) ;
+    }
+    mDocument->Insert(text) ;
+    if(change)
+    {
+        mDocument->InsertFont(mActiveFont) ;
+    }
+}
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1359,9 +1469,16 @@ void cDOCXFile::InsertCellText(pugi::xml_node cellNode)
             for(pugi::xml_node child = run.first_child() ; child ; child = child.next_sibling())
             {
                 std::string name = child.name() ;
-                if(name == "w:t")
+                std::string font ;
+                std::string characters = CharacterText(child, font) ;
+                if(!font.empty())
                 {
-                    text += child.text().get() ;
+                    flush() ;
+                    InsertCharacters(characters, font) ;
+                }
+                else if(!characters.empty())
+                {
+                    text += characters ;
                 }
                 else if(name == "w:tab" || name == "w:ptab" || name == "w:br" || name == "w:cr")
                 {
@@ -2077,6 +2194,11 @@ void cDOCXFile::EmitFont(pugi::xml_node &node, pugi::xml_node run, sDOCXParagrap
         font.haveWSFont = false ;
 
         mDocument->InsertFont(font) ;
+        if(font.name.empty())
+        {
+            font.name = mActiveFont.name ;
+        }
+        mActiveFont = font ;
     }
 }
 
