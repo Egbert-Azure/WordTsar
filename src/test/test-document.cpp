@@ -6,6 +6,8 @@
 #include <iostream>
 #include <clocale>
 #include <cstdlib>
+#include <cstring>
+#include <new>
 #include <optional>
 
 #include "src/core/include/config.h"
@@ -11101,4 +11103,30 @@ TEST_CASE("Deleting at the previous block start keeps the previous block start")
     REQUIRE(doc.GetPreviousBlock(start, end));
     CHECK(start == 2);
     CHECK(end == 3);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The document is built in memory filled with ones, so a flag the
+/// constructor does not set reads as true.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("A new document has no saved block")
+{
+    void *memory = std::malloc(sizeof(cDocument)) ;
+    REQUIRE(memory != nullptr) ;
+    std::memset(memory, 1, sizeof(cDocument)) ;
+    cDocument *doc = new (memory) cDocument ;
+    eShowControl show = doc->GetShowControl() ;
+    doc->RestoreBlocks() ;
+    POSITION_T start = 0 ;
+    POSITION_T end = 0 ;
+    bool block = doc->GetBlock(start, end) ;
+    doc->~cDocument() ;
+    std::free(memory) ;
+
+    CHECK(block == false) ;
+    CHECK(show == SHOW_ALL) ;
 }

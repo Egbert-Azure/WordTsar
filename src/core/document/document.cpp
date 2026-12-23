@@ -356,6 +356,13 @@ bool FuzzyCompare(double a, double b)
 /////////////////////////////////////////////////////////////////////////////
 cDocument::cDocument(void)
 {
+    mShowControl = SHOW_ALL ;
+    mCurrentPosition = 0 ;
+    mPreviousPosition = 0 ;
+    std::fill(std::begin(mSavedBlocks), std::end(mSavedBlocks), static_cast<POSITION_T>(NOT_SET)) ;
+    std::fill(std::begin(mSavedBlockSet), std::end(mSavedBlockSet), false) ;
+    mSavedBlockHidden = false ;
+    mMaxThreads = 1 ;
     Clear();
 /*
     int numthreads = static_cast<int>(std::thread::hardware_concurrency()) ;
