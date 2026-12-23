@@ -425,7 +425,8 @@ short ClampChannel(int value)
 /// @return nothing
 ///
 /// @brief
-/// Display a one-button informational message box.
+/// Display a one-button informational message box. A message longer than
+/// the screen scrolls (ScrollingMessageBox).
 ///
 /////////////////////////////////////////////////////////////////////////////
 void MessageBox(iWSDialogHost* host, const std::string& title, const std::string& message)
@@ -448,6 +449,12 @@ void MessageBox(iWSDialogHost* host, const std::string& title, const std::string
     }
 
     int height = static_cast<int>(lines.size()) + 5;
+
+    if (height > host->HostScreenSize().rows)
+    {
+        ScrollingMessageBox(host, title, message);
+        return;
+    }
 
     sRect rect = CenteredRect(host, height, width);
     cDialog dialog(rect, title);

@@ -1222,3 +1222,19 @@ TEST_CASE("TUI Save File dialog - a folder name typed opens the folder")
 
     std::filesystem::remove_all(dir);
 }
+
+
+TEST_CASE("TUI message box - the end of a message longer than the screen can be read")
+{
+    std::string message;
+    for (int line = 0; line < 200; ++line)
+    {
+        message += "line " + std::to_string(line) + "\n";
+    }
+    cKeyHost host;
+    host.Special(wordstartui::SPECIAL_KEY_END);
+    wsdialogs::MessageBox(&host, "Long", message);
+    CHECK(host.Shows("line 199"));
+    CHECK(host.Shows(" OK "));
+    CHECK(host.RightBorderIntact());
+}
