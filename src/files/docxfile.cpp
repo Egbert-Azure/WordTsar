@@ -1098,6 +1098,7 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                         tab.type = TAB_TAB ;
 
                         gDOCXFile->mDocument->InsertTab(tab) ;
+                        gDOCXFile->mAfterBreak = false ;
                     }
                     else if((name == "w:br" || name == "w:cr") && !gDOCXFile->mNoteLead)
                     {
@@ -1108,6 +1109,7 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                         else
                         {
                             gDOCXFile->mDocument->Insert(HARD_RETURN) ;
+                            gDOCXFile->mAfterBreak = true ;
                         }
                     }
                     else if(name == "w:drawing")
@@ -1126,6 +1128,17 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
                         {
                             text = gDOCXFile->StripNoteLead(text, true) ;
                             gDOCXFile->mNoteLead = text.empty() ;
+                        }
+                        if(!text.empty())
+                        {
+                            // a line that starts with a formatting code is no dot command
+                            sInternalFonts active = gDOCXFile->mActiveFont ;
+                            if(gDOCXFile->mAfterBreak && !gDOCXFile->mNoteText && text[0] == '.' &&
+                               !active.name.empty() && active.size > 0)
+                            {
+                                gDOCXFile->mDocument->InsertFont(active) ;
+                            }
+                            gDOCXFile->mAfterBreak = false ;
                         }
                         gDOCXFile->InsertCharacters(text, font) ;
                     }
@@ -1156,6 +1169,7 @@ void cDOCXFile::HandleParagraphNode(pugi::xml_node node, int depth)
     }
 
     mDocument->Insert(HARD_RETURN) ;
+    mAfterBreak = false ;
 
     /// @todo - really parse the section break
     std::string pagebreak = node.child("w:pPr").child("w:sectPr").child("w:type").attribute("w:val").value() ;

@@ -787,3 +787,49 @@ TEST_CASE("DOCX reader - special hyphens and symbols are read")
     CHECK(text.substr(found + symbol.size(), end - found - symbol.size()) != "Wingdings") ;
     CHECK(text.substr(end + 1, 2) == "f\r") ;
 }
+
+
+TEST_CASE("DOCX reader - a line that starts with a dot after a line break is text")
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_dotline.docx" ;
+    BuildTestDocx(path.string(), "<w:p><w:r><w:t>One</w:t><w:br/><w:t>.5 percent</w:t><w:br/></w:r>"
+                                 "<w:r><w:t>.pa stays</w:t></w:r></w:p>") ;
+    cEditorCtrl editor ;
+    editor.GetDocument()->Clear() ;
+    cDOCXFile reader(&editor) ;
+    REQUIRE(reader.LoadFile(path.string())) ;
+    std::filesystem::remove(path) ;
+
+    // also after a save as a WordStar file
+    auto wspath = std::filesystem::temp_directory_path() / "wordtsar_docxtest_dotline.ws" ;
+    cWordstarFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(wspath.string(), editor.GetDocument()->GetTextSize())) ;
+    cEditorCtrl target ;
+    target.GetDocument()->Clear() ;
+    cWordstarFile wsreader(&target) ;
+    REQUIRE(wsreader.LoadFile(wspath.string())) ;
+    std::filesystem::remove(wspath) ;
+
+    for (cEditorCtrl *pane : { &editor, &target })
+    {
+        std::string text ;
+        cDocument *doc = pane->GetDocument() ;
+        for (PARAGRAPH_T para = 0 ; para < doc->GetNumberofParagraphs() ; para++)
+        {
+            std::string paragraph = doc->GetParagraphText(para) ;
+            if (paragraph.empty() || paragraph[0] == '.')
+            {
+                continue ;
+            }
+            for (char c : paragraph)
+            {
+                if (static_cast<unsigned char>(c) != static_cast<unsigned char>(MARKER_CHAR))
+                {
+                    text += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
+                }
+            }
+        }
+        CHECK(text.find("One\n.5 percent\n.pa stays") != std::string::npos) ;
+    }
+}

@@ -7,7 +7,7 @@ Release history for WordTsar, in reverse chronological order.
 **Fixes**
 
 - Fixed: saving a WordStar 5, 6 or 7 file lost its paragraph styles and its style library. Both apps now keep them and write them back unchanged, also after editing, undo and crash recovery. WordTsar does not show, apply or edit styles. A save as text, RTF or Word leaves them out, and the warning before such a save names them. A block pasted in WordTsar.app or appended with ^KW keeps its styles only if the other document has the same style library.
-- Fixed: line breaks in a Word file were dropped, so the words around them ran together. Text before or after a page break in the same paragraph no longer runs into the .pa line.
+- Fixed: line breaks in a Word file were dropped, so the words around them ran together. Text before or after a page break in the same paragraph no longer runs into the .pa line. A line that starts with a dot after a line break stays text and does not become a dot command.
 - Fixed: non-breaking hyphens, optional hyphens and characters from Insert > Symbol in a Word file were dropped. A character of a font such as Wingdings keeps that font.
 - Fixed: a Word file with a style based on itself or on a missing style, or with a table cell spanning a huge number of columns, hung WordTsar.
 - Fixed: in an RTF file, a paragraph that starts with an umlaut, a quote, a tab, a field or another escaped character was joined to the paragraph before it.

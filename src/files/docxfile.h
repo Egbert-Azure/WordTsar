@@ -288,6 +288,7 @@ private :
     pugi::xml_document mFootnotesXml ;          // word/footnotes.xml, empty if the file has none
     pugi::xml_document mEndnotesXml ;           // word/endnotes.xml, empty if the file has none
     bool mNoteText = false ;                    // HandleParagraphNode() reads a note paragraph
+    bool mAfterBreak = false ;                  // no text or tab since the last line break in a paragraph
     bool mNoteLead = false ;                    // white space before the first text of a note is dropped
     std::string mNoteMark ;                     // custom mark of the note being read, dropped from its start
 
