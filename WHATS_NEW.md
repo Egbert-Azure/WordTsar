@@ -36,7 +36,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a note that a Word file refers to more than once was copied for every reference. It is now read once, at the first reference.
 - Fixed: running out of memory while a WordStar, RTF or Word file was opened ended the program. The file is now reported as not opened.
 - Fixed: replacing backwards through a document never ended when the replacement contained the search text. After a backward replacement the cursor is now at the start of the new text.
-- Fixed: text pasted into ws by the terminal was read as keys, so a control character in it ran a command. It now goes in as text, as one undo step. Tabs and line breaks stay; other control characters are dropped. In a text field a paste is one line. While ^P, ^K or another command key waits, a paste only cancels it. This needs a terminal with bracketed paste, such as Terminal or iTerm2.
+- Fixed: text pasted into ws by the terminal was read as keys, so a control character in it ran a command. It now goes in as text, as one undo step. Tabs and line breaks stay; other control characters are dropped. In a text field a paste is one line. While ^P, ^K or another command key waits, a paste only cancels it. The rest of a paste that arrives late is text too. If the terminal never sends the end of a paste, keys go in as text; pause a second, press Esc and pause again to get the commands back. This needs a terminal with bracketed paste, such as Terminal or iTerm2.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

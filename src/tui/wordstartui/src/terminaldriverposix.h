@@ -58,7 +58,8 @@ public:
 private:
     void InitializeEvent(sInputEvent& event) const;
     bool ReadByte(uint8_t& byte, int timeoutMs);
-    void ReadPaste(sInputEvent& event);
+    bool ReadPaste(sInputEvent& event, int timeoutMs);
+    bool CompletePasteStart(uint8_t first);
     bool DecodeBytes(sInputEvent& event, const std::vector<uint8_t>& bytes);
     bool DecodeEscape(sInputEvent& event, const std::vector<uint8_t>& bytes);
     bool DecodeCsi(sInputEvent& event, const std::string& sequence);
@@ -82,7 +83,10 @@ private:
     bool mHaveOriginalTermios;
     sTerminalCapabilities mCapabilities;
     mutable sTerminalSize mSize;
-    std::vector<uint8_t> mPendingBytes;
+    std::vector<uint8_t> mPendingBytes;      // read again before standard input
+    bool mInPaste;                           // the end marker of a paste is missing
+    std::string mPasteHeld;                  // first part of a possible end marker
+    std::string mPasteStartSeen;             // first part of a possible start marker
     bool mCursorVisible;
     bool mLastReadTimedOut;                  // last ReadEvent() found no input
     eCursorShape mCursorShape;

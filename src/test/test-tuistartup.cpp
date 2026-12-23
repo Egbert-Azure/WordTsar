@@ -1573,3 +1573,46 @@ TEST_CASE("TUI terminal - a paste goes in as text and runs no command")
     }
     CHECK(field.GetText() == "onetwothree");
 }
+
+
+TEST_CASE("TUI terminal - a paste that stalls or whose start marker is split runs no command")
+{
+    cStdinPipe input;
+    wordstartui::cTerminalDriverPosix driver;
+    cWSWordTsar app;
+    app.TestEnterEditor();
+    cDocument* document = app.TestGetEditor()->GetDocument();
+    auto feed = [&](const std::string& bytes)
+    {
+        input.Write(bytes);
+        for (size_t count = 0; count < bytes.size() + 2; ++count)
+        {
+            app.TestPumpEvent(driver, 10);
+        }
+    };
+
+    // The rest of a stalled paste is text, also when the stall cuts the end marker
+    feed("\x1b[200~one");
+    feed("\x19two\x1b[20");
+    feed("1~x");
+    CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == "onetwox");
+
+    // The start marker arrives in pieces; its bytes may show, the text runs nothing
+    for (size_t cut = 1; cut < 6; ++cut)
+    {
+        const std::string marker = "\x1b[200~";
+        feed(marker.substr(0, cut));
+        feed(marker.substr(cut) + "\x19" "a\x1b[201~");
+    }
+    feed("\x1b");
+    feed("[");
+    feed("200~\x19" "b\x1b[201~");
+    CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == "onetwoxaaaaa[b");
+
+    // Without an end marker, Esc on its own gives the keys back
+    feed("\x1b[200~c");
+    CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == "onetwoxaaaaa[bc");
+    feed("\x1b");
+    feed("\x7f");
+    CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == "onetwoxaaaaa[b");
+}

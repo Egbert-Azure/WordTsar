@@ -46,6 +46,9 @@ volatile sig_atomic_t gResizePending = 0;
 const std::string PASTE_START = "\x1b[200~";
 const std::string PASTE_END = "\x1b[201~";
 
+// Silence that ends one event of a paste
+const int PASTE_STALL_MS = 1000;
+
 void PosixResizeHandler(int signalNumber)
 {
     if (signalNumber == SIGWINCH)
@@ -82,6 +85,7 @@ cTerminalDriverPosix::cTerminalDriverPosix(void)
     mHaveOriginalTermios = false;
     mCursorVisible = true;
     mLastReadTimedOut = false;
+    mInPaste = false;
     mCursorShape = CURSOR_SHAPE_DEFAULT;
     mSize.rows = 25;
     mSize.cols = 80;
@@ -366,24 +370,25 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
         return true;
     }
 
-    std::vector<uint8_t> bytes;
-
-    if (mPendingBytes.empty() == false)
+    if (mInPaste == true)
     {
-        bytes.push_back(mPendingBytes.front());
-        mPendingBytes.erase(mPendingBytes.begin());
+        return ReadPaste(event, timeoutMs);
     }
-    else
+
+    std::vector<uint8_t> bytes;
+    uint8_t firstByte = 0;
+
+    if (ReadByte(firstByte, timeoutMs) == false)
     {
-        uint8_t byte = 0;
+        mLastReadTimedOut = true;
+        return false;
+    }
 
-        if (ReadByte(byte, timeoutMs) == false)
-        {
-            mLastReadTimedOut = true;
-            return false;
-        }
+    bytes.push_back(firstByte);
 
-        bytes.push_back(byte);
+    if (CompletePasteStart(firstByte) == true)
+    {
+        return ReadPaste(event, PASTE_STALL_MS);
     }
 
     if (bytes[0] == 0x1BU)
@@ -433,10 +438,14 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
             }
         }
 
-        if (std::string(bytes.begin(), bytes.end()) == PASTE_START)
+        const std::string sequence(bytes.begin(), bytes.end());
+        if (sequence == PASTE_START)
         {
-            ReadPaste(event);
-            return true;
+            return ReadPaste(event, PASTE_STALL_MS);
+        }
+        if (PASTE_START.starts_with(sequence) == true)
+        {
+            mPasteStartSeen = sequence;
         }
     }
     else if ((bytes[0] & 0x80U) != 0U)
@@ -474,40 +483,119 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  sInputEvent& event [out] paste event with the pasted text
+/// @param  uint8_t first [in] byte just read
 ///
-/// @return nothing
+/// @return true when the byte and those after it complete the start marker of
+///         a paste whose first part ReadEvent() has already handled
 ///
 /// @brief
-/// Read a bracketed paste up to its end marker. Without an end marker the
-/// paste ends when no byte arrives for a second.
+/// Find a paste start marker that arrives in pieces. When there is none, the
+/// bytes read after the first one are pending again.
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cTerminalDriverPosix::ReadPaste(sInputEvent& event)
+bool cTerminalDriverPosix::CompletePasteStart(uint8_t first)
 {
-    event.type = INPUT_TYPE_PASTE;
+    if (mPasteStartSeen.empty() == true)
+    {
+        return false;
+    }
 
-    std::string& text = event.textUtf8;
+    mPasteStartSeen.push_back(static_cast<char>(first));
+
+    std::string marker = mPasteStartSeen;
+    std::vector<uint8_t> rest;
+    uint8_t byte = 0;
+    while ((marker != PASTE_START) && (PASTE_START.starts_with(marker) == true) && (ReadByte(byte, 50) == true))
+    {
+        marker.push_back(static_cast<char>(byte));
+        rest.push_back(byte);
+    }
+
+    if (marker == PASTE_START)
+    {
+        mPasteStartSeen.clear();
+        return true;
+    }
+
+    mPendingBytes.insert(mPendingBytes.begin(), rest.begin(), rest.end());
+    if (PASTE_START.starts_with(mPasteStartSeen) == false)
+    {
+        mPasteStartSeen.clear();
+    }
+    return false;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  sInputEvent& event [out] paste event with the pasted text
+/// @param  int timeoutMs [in] maximum time to wait for the first byte
+///
+/// @return true when a paste event was read
+///
+/// @brief
+/// Read a bracketed paste up to its end marker. A second of silence ends the
+/// event but not the paste: what comes later is a paste event too, until the
+/// end marker, or until an Esc with a second of silence before and after it.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cTerminalDriverPosix::ReadPaste(sInputEvent& event, int timeoutMs)
+{
+    const bool resumed = mInPaste;
+    const size_t held = mPasteHeld.size();
+    int wait = timeoutMs;
+
+    std::string text = mPasteHeld;
+    mInPaste = true;
+
     while (true)
     {
         uint8_t byte = 0;
         errno = 0;
-        if (ReadByte(byte, 1000) == false)
+        if (ReadByte(byte, wait) == false)
         {
+            if ((resumed == true) && (text.size() == held))
+            {
+                mLastReadTimedOut = true;
+                return false;
+            }
             if (errno == EINTR)
             {
                 continue;
             }
-            return;
+            break;
         }
 
+        wait = PASTE_STALL_MS;
         text.push_back(static_cast<char>(byte));
         if (text.ends_with(PASTE_END) == true)
         {
             text.resize(text.size() - PASTE_END.size());
-            return;
+            mInPaste = false;
+            break;
         }
     }
+
+    mPasteHeld.clear();
+    if ((mInPaste == true) && (resumed == true) && (text.substr(held) == "\x1b"))
+    {
+        mInPaste = false;
+        text.clear();
+    }
+
+    // The first part of an end marker waits for the rest
+    for (size_t size = PASTE_END.size() - 1; (mInPaste == true) && (size > 0); --size)
+    {
+        if (text.ends_with(PASTE_END.substr(0, size)) == true)
+        {
+            mPasteHeld = PASTE_END.substr(0, size);
+            text.resize(text.size() - size);
+            break;
+        }
+    }
+
+    event.type = INPUT_TYPE_PASTE;
+    event.textUtf8 = text;
+    return true;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -719,6 +807,13 @@ void cTerminalDriverPosix::InitializeEvent(sInputEvent& event) const
 /////////////////////////////////////////////////////////////////////////////
 bool cTerminalDriverPosix::ReadByte(uint8_t& byte, int timeoutMs)
 {
+    if (mPendingBytes.empty() == false)
+    {
+        byte = mPendingBytes.front();
+        mPendingBytes.erase(mPendingBytes.begin());
+        return true;
+    }
+
     pollfd descriptor;
     descriptor.fd = STDIN_FILENO;
     descriptor.events = POLLIN;
