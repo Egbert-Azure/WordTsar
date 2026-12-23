@@ -77,79 +77,9 @@
 #include "src/tui/editor/posix/runprogram.h"
 
 #include <filesystem>
-#include <csignal>
 #include <cstdlib>
 #include <cstring>
-#include <map>
-#include <mutex>
 #include <unistd.h>
-
-
-namespace
-{
-
-// The preview PDFs of this process, by process id of their open -W
-struct sPreviews
-{
-    std::mutex lock;
-    std::map<pid_t, std::string> files;
-};
-
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @return the preview PDFs; never destroyed, the threads of
-///         wsprogram::Start() may outlive main()
-///
-/////////////////////////////////////////////////////////////////////////////
-sPreviews& Previews(void)
-{
-    static sPreviews* previews = new sPreviews;
-    return *previews;
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @param  file [in] - path of a preview PDF
-///
-/// @return nothing
-///
-/// @brief
-/// Deletes the PDF and then its folder, unless something else is in it.
-///
-/////////////////////////////////////////////////////////////////////////////
-void RemovePreview(const std::filesystem::path& file)
-{
-    std::error_code ec;
-    std::filesystem::remove(file, ec);
-    std::filesystem::remove(file.parent_path(), ec);
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @param  viewer [in] - process id of an open -W that has ended
-///
-/// @return nothing
-///
-/// @brief
-/// Deletes the preview PDF it showed.
-///
-/////////////////////////////////////////////////////////////////////////////
-void PreviewEnded(pid_t viewer)
-{
-    sPreviews& previews = Previews();
-    std::lock_guard<std::mutex> guard(previews.lock);
-    const auto preview = previews.files.find(viewer);
-    if (preview != previews.files.end())
-    {
-        RemovePreview(preview->second);
-        previews.files.erase(preview);
-    }
-}
-
-} // namespace
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -352,7 +282,6 @@ bool cTUIPrintout::WritePDF(const std::string& filepath, PAGE_T from, PAGE_T to)
 /// Generates a PDF to a temp file and launches the system PDF viewer.
 /// Checks for a graphical desktop environment first. The temp file is
 /// named WordTsar-<docname>-preview.pdf, in a private folder of its own.
-/// Both are deleted when the viewer quits, or by RemovePreviews().
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTUIPrintout::PrintPreview(void)
@@ -381,38 +310,12 @@ void cTUIPrintout::PrintPreview(void)
 
     if (!success)
     {
-        if (tempPath.empty() == false)
-        {
-            RemovePreview(tempPath);
-        }
         mEditor->ShowError("Print Preview", "Failed to generate PDF file.");
         return;
     }
 
     // Launch system PDF viewer
     LaunchPDFViewer(tempPath);
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @return nothing
-///
-/// @brief
-/// Deletes the PDF of every preview whose viewer still runs and ends the
-/// open -W that waits for that viewer. The viewer itself is left alone.
-///
-/////////////////////////////////////////////////////////////////////////////
-void cTUIPrintout::RemovePreviews(void)
-{
-    sPreviews& previews = Previews();
-    std::lock_guard<std::mutex> guard(previews.lock);
-    for (const auto& [viewer, file] : previews.files)
-    {
-        kill(viewer, SIGTERM);
-        RemovePreview(file);
-    }
-    previews.files.clear();
 }
 
 
@@ -1316,18 +1219,7 @@ void cTUIPrintout::LaunchPDFViewer(const std::string& filepath)
     std::string cmd = "start \"\" \"" + filepath + "\"";
     [[maybe_unused]] int ret = std::system(cmd.c_str());
 #elif defined(__APPLE__)
-    // open -W ends when the viewer quits
-    sPreviews& previews = Previews();
-    std::lock_guard<std::mutex> guard(previews.lock);
-    pid_t viewer = 0;
-    if (wsprogram::Start({"open", "-W", filepath}, viewer, PreviewEnded) == true)
-    {
-        previews.files[viewer] = filepath;
-    }
-    else
-    {
-        RemovePreview(filepath);
-    }
+    wsprogram::Start({"open", filepath});
 #else
     wsprogram::Start({"xdg-open", filepath});
 #endif

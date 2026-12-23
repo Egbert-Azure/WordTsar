@@ -214,38 +214,6 @@ bool Start(const std::vector<std::string>& args)
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  args [in] the program name, then its arguments
-/// @param  pid [out] the started program's process id
-/// @param  ended [in] called on another thread when the program has ended,
-///               before it is reaped, so pid is still its own
-///
-/// @return bool - true if the program was started
-///
-/// @brief
-/// Starts a program without waiting for it and tells when it ends.
-///
-/////////////////////////////////////////////////////////////////////////////
-bool Start(const std::vector<std::string>& args, pid_t& pid, const std::function<void(pid_t)>& ended)
-{
-    if (Spawn(args, -1, -1, pid) == false)
-    {
-        return false;
-    }
-    std::thread([child = pid, ended](void)
-    {
-        siginfo_t info;
-        while ((waitid(P_PID, static_cast<id_t>(child), &info, WEXITED | WNOWAIT) != 0) && (errno == EINTR))
-        {
-        }
-        ended(child);
-        Wait(child);
-    }).detach();
-    return true;
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @param  args [in] the program name, then its arguments
 /// @param  input [in] the bytes to give the program on its standard input
 ///
 /// @return bool - true if the program ran and exited with status 0

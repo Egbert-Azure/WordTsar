@@ -44,7 +44,6 @@
 #include "src/core/utils/config.h"
 #include "src/tui/wordstartui/src/listbox.h"
 #include "src/tui/wordstartui/src/utf8helper.h"
-#include "src/tui/print/tuiprintout.h"
 
 #include <algorithm>
 #include <cctype>
@@ -267,7 +266,6 @@ cWSWordTsar::~cWSWordTsar(void)
     {
         WriteConfig();
     }
-    cTUIPrintout::RemovePreviews();
 
     delete mNoteView;
     delete mNoteMenuInput;

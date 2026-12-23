@@ -49,7 +49,6 @@
 #include <fstream>
 #include <string>
 
-#include <csignal>
 #include <unistd.h>
 
 #include <CoreGraphics/CoreGraphics.h>
@@ -3394,81 +3393,6 @@ TEST_CASE("cWSEditorCtrl - ^QN replaces the misspelled word at the cursor with t
     // one Undo puts the word back
     editor.Undo();
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "cat recieve sat");
-}
-
-
-TEST_CASE("ws - Print Preview deletes its PDF when the viewer quits and at the latest when ws exits")
-{
-    namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / ("wstuitest-preview-" + std::to_string(getpid()));
-    const fs::path temp = dir / "tmp";
-    const fs::path started = dir / "started";
-    const fs::path quit = dir / "quit";
-    fs::create_directories(temp / "WordTsar-other");
-    std::ofstream(temp / "WordTsar-other" / "saved.pdf") << "a PDF ws did not make";
-
-    // stands in for /usr/bin/open -W: runs until the file quit exists, 10 seconds at most
-    std::ofstream(dir / "open") << "#!/bin/sh\necho $$ > '" << started.string() << "'\nn=0\n"
-                                << "while [ ! -e '" << quit.string() << "' ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done\n";
-    fs::permissions(dir / "open", fs::perms::owner_all);
-
-    auto keep = [](const char* name)
-    {
-        const char* value = std::getenv(name);
-        return std::pair<bool, std::string>(value != nullptr, value != nullptr ? value : "");
-    };
-    const auto path = keep("PATH");
-    const auto tmpdir = keep("TMPDIR");
-    const auto ssh = keep("SSH_CONNECTION");
-    setenv("PATH", (dir.string() + ":" + path.second).c_str(), 1);
-    setenv("TMPDIR", temp.c_str(), 1);
-    unsetenv("SSH_CONNECTION");
-
-    // waits up to 5 seconds
-    auto until = [](const std::function<bool(void)>& condition)
-    {
-        for (int i = 0; (i < 500) && (condition() == false); ++i)
-        {
-            usleep(10000);
-        }
-        return condition();
-    };
-    auto previews = [&temp](void)
-    {
-        return std::distance(fs::directory_iterator(temp), fs::directory_iterator()) - 1;
-    };
-
-    pid_t viewer = 0;
-    {
-        cWSWordTsar app;
-        app.TestGetEditor()->GetDocument()->Insert("Text\r");
-        app.TestGetEditor()->PrintPreview();
-        CHECK(until([&](void) { return fs::exists(started); }));
-        CHECK(previews() == 1);
-        std::ofstream(quit) << "";
-        CHECK(until([&](void) { return previews() == 0; }));
-
-        fs::remove(quit);
-        fs::remove(started);
-        app.TestGetEditor()->PrintPreview();
-        CHECK(until([&](void) { return fs::exists(started) && (fs::file_size(started) > 0); }));
-        CHECK(previews() >= 1);
-        std::ifstream(started) >> viewer;
-    }
-    CHECK(previews() == 0);
-    CHECK(until([&](void) { return (viewer > 0) && (kill(viewer, 0) != 0); }));
-    CHECK(fs::exists(temp / "WordTsar-other" / "saved.pdf"));
-
-    std::ofstream(quit) << "";
-    auto restore = [](const char* name, const std::pair<bool, std::string>& value)
-    {
-        value.first ? setenv(name, value.second.c_str(), 1) : unsetenv(name);
-    };
-    restore("PATH", path);
-    restore("TMPDIR", tmpdir);
-    restore("SSH_CONNECTION", ssh);
-    usleep(200000);
-    fs::remove_all(dir);
 }
 
 
