@@ -24,14 +24,18 @@
 
 #ifndef _WIN32
 
+#include <functional>
 #include <string>
 #include <vector>
+
+#include <sys/types.h>
 
 namespace wsprogram
 {
 
 int Run(const std::vector<std::string>& args);
 bool Start(const std::vector<std::string>& args);
+bool Start(const std::vector<std::string>& args, pid_t& pid, const std::function<void(pid_t)>& ended);
 bool Write(const std::vector<std::string>& args, const std::string& input);
 std::string Read(const std::vector<std::string>& args);
 bool Exists(const std::string& name);

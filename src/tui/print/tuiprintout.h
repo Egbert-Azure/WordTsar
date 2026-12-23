@@ -77,6 +77,9 @@ public:
     // Print Preview: generate to temp file and launch system PDF viewer
     void PrintPreview(void);
 
+    // Delete the preview PDFs that are left, with their folders
+    static void RemovePreviews(void);
+
     // Check if a graphical desktop is available for launching a PDF viewer
     static bool HasDisplayEnvironment(void);
 

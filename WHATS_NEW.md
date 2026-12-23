@@ -113,7 +113,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in ws, a click past the end of a line put the cursor on the next line. It now goes to the end of the line.
 - Fixed: in ws, the cursor could be out of sight after the window was made smaller.
 - Fixed: in ws, Escape directly before an arrow key or a paste typed stray letters, and the pasted text could run commands. Alt with a digit lost the digit and the next key, the mouse reports of old terminals were typed as text, and a key could be cut in two while the window was resized.
-- The PDF that ws makes for Print and Print Preview goes into a private folder of its own, so files of the same name no longer overwrite each other's. Print removes it once the printer has it.
+- The PDF that ws makes for Print and Print Preview goes into a private folder of its own, so files of the same name no longer overwrite each other's. Print removes it once the printer has it, Print Preview when you quit the PDF viewer, and at the latest when ws ends. After a crash of ws it stays in the temporary folder.
 - At the start ws asks the terminal how wide it draws joined emoji, such as a family, a skin tone or a flag, so they no longer run over the text next to them. A terminal that adds up the widths shows the first emoji only.
 - ws runs on the terminal's alternate screen: when it ends, the shell's screen and its text are back. Fixed: after a crash in ws the mouse, the cursor shape and other terminal settings stayed changed.
 
