@@ -4455,7 +4455,7 @@ COORD_T cLayoutBase::FindCoordInLine(POSITION_T pos, LINE_T lineNumber)
         return 0;
     }
 
-    POSITION_T paraStart = line->documentPosition - line->linestart;
+    POSITION_T paraStart = GetLineStartDocumentPosition(lineNumber) - line->linestart;
     size_t segmentIndex = 0;
     size_t index = 0;
     if (FindGraphemeInLine(*line, pos - paraStart, segmentIndex, index))
@@ -4521,7 +4521,7 @@ COORD_T cLayoutBase::FindLayoutCoordInLine(POSITION_T pos, LINE_T lineNumber)
         return 0;
     }
 
-    POSITION_T paraStart = line->documentPosition - line->linestart;
+    POSITION_T paraStart = GetLineStartDocumentPosition(lineNumber) - line->linestart;
     size_t segmentIndex = 0;
     size_t index = 0;
     if (FindGraphemeInLine(*line, pos - paraStart, segmentIndex, index))
@@ -4560,10 +4560,10 @@ POSITION_T cLayoutBase::FindPositionInLine(COORD_T targetX, LINE_T lineNumber)
 
     if (line->segments.empty())
     {
-        return line->documentPosition;
+        return GetLineStartDocumentPosition(lineNumber);
     }
 
-    POSITION_T paraStart = line->documentPosition - line->linestart;
+    POSITION_T paraStart = GetLineStartDocumentPosition(lineNumber) - line->linestart;
     POSITION_T bestPosition = line->linestart;
     COORD_T minDifference = std::numeric_limits<COORD_T>::max();
 
@@ -4632,17 +4632,28 @@ POSITION_T cLayoutBase::GetLineStartPosition(LINE_T line)
 ///
 /// @brief
 /// Get the starting position of a line in absolute document coordinates.
+/// The paragraph start is read from the document: the stored one is out of
+/// date for a paragraph below an edit until it is laid out again.
 ///
 /////////////////////////////////////////////////////////////////////////////
 POSITION_T cLayoutBase::GetLineStartDocumentPosition(LINE_T line)
 {
-    const sLineLayout* lineLayout = GetLineByRawLineNumber(line);
+    auto [paragraph, lineLayout] = FindLineByRawLineNumber(line);
     if (lineLayout == nullptr)
     {
         return 0;
     }
 
-    return lineLayout->documentPosition;
+    // Laid out paragraphs that the document no longer has
+    if (mDocument == nullptr || paragraph < 0 || paragraph >= mDocument->GetNumberofParagraphs())
+    {
+        return lineLayout->documentPosition;
+    }
+
+    POSITION_T paraStart = 0;
+    POSITION_T paraEnd = 0;
+    mDocument->GetParagraphStartandEnd(paragraph, paraStart, paraEnd);
+    return paraStart + lineLayout->linestart;
 }
 
 

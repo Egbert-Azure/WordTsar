@@ -1875,3 +1875,34 @@ TEST_CASE("Layout - two tabs in a row in a .tb table skip a stop and keep the ro
     layout.SetMarkersVisible(true);
     layout.SetPrintLayout(false);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// After an edit, the lines of paragraphs not laid out again still report
+/// their current document positions.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: positions of lines below an edit are current")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert("A\rB\rC\rD\r");
+    layout.LayoutDocument(&doc);
+    doc.SetPosition(1);
+    doc.Insert("xyz");
+    layout.LayoutParagraph(0);
+
+    const sLineLayout& line = layout.GetParagraphLayout(3)->lines.front();
+    POSITION_T start = 0;
+    POSITION_T end = 0;
+    doc.GetParagraphStartandEnd(3, start, end);
+    CHECK(layout.GetLineStartDocumentPosition(line.rawLineNumber) == start);
+    CHECK(layout.FindPositionInLine(line.pagex, line.rawLineNumber) == start);
+    CHECK(layout.FindCoordInLine(start + 1, line.rawLineNumber) > line.pagex);
+    CHECK(layout.FindLayoutCoordInLine(start + 1, line.rawLineNumber) > line.pagex);
+}
