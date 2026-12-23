@@ -4320,7 +4320,7 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
 
     for (const sPageField& field : pageFields)
     {
-        *field.target = cConfig::ParseMeasurement(field.field->GetText().c_str(), measUnit);
+        cConfig::ReadMeasurement(field.field->GetText(), measUnit, *field.target);  // keeps the old value without a number
     }
 
     config.mLandscape = TriToBool(landscapePtr);

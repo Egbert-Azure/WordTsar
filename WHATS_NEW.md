@@ -95,6 +95,7 @@ Release history for WordTsar, in reverse chronological order.
 - In the ws file dialog, typing the name of a folder opens the folder. It was taken as the file to save.
 - In ws, a message longer than the screen scrolls. The rest could not be read.
 - Fixed: in ws, Escape with a drop-down list open cancelled the whole dialog. It now closes the list only. In System Preferences the arrow keys and Enter work in the open list.
+- Fixed: a page size, margin or offset in Preferences that was empty or not a number was stored as 0. It now keeps the old value, in WordTsar.app and ws.
 
 **Known**
 

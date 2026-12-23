@@ -663,6 +663,28 @@ COORD_T cConfig::ParseMeasurement(const char* value, char defaultUnit)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text        [in] a measurement as typed in a dialog field
+/// @param  defaultUnit [in] unit for a value without a suffix (i, c, m, p)
+/// @param  twips       [out] the value; unchanged when text has no number
+///
+/// @return false when the text is empty or not a number
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cConfig::ReadMeasurement(const std::string& text, char defaultUnit, COORD_T& twips)
+{
+    const char* end = nullptr;
+    ParseDecimal(text.c_str(), &end);
+    if (end == text.c_str())
+    {
+        return false;
+    }
+    twips = ParseMeasurement(text.c_str(), defaultUnit);
+    return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  measurement [in] stored measurement setting, such as "0i",
 ///                          "in", "0cm", "cm", "0mm" or "mm"
 ///

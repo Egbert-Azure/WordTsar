@@ -9520,8 +9520,11 @@ void cEditorCtrl::SystemPreferences(void)
         // Parse current field text to twips, re-format in new unit
         auto convert = [uc, &fieldUnit](QLineEdit* field)
         {
-            COORD_T twips = cConfig::ParseMeasurement(field->text().toStdString().c_str(), fieldUnit);
-            field->setText(QString::fromStdString(cConfig::FormatMeasurement(twips, uc)));
+            COORD_T twips = 0;
+            if (cConfig::ReadMeasurement(field->text().toStdString(), fieldUnit, twips) == true)
+            {
+                field->setText(QString::fromStdString(cConfig::FormatMeasurement(twips, uc)));
+            }
         };
 
         convert(ui.mPaperWidth);
@@ -10128,7 +10131,8 @@ void cEditorCtrl::SystemPreferences(void)
         config.mSpellCheckLanguage = ui.mSpellCheckLanguage->text().toStdString();
 
         // --- Read back Tab 3: Page Setup ---
-        // a page measurement without a unit is in the selected measurement unit
+        // a page measurement without a unit is in the selected measurement unit;
+        // a field without a number keeps the old value
         char measUnit = 'i';
         if (newMeasIdx == 1)
         {
@@ -10138,16 +10142,16 @@ void cEditorCtrl::SystemPreferences(void)
         {
             measUnit = 'm';
         }
-        config.mPaperWidth = cConfig::ParseMeasurement(ui.mPaperWidth->text().toStdString().c_str(), measUnit);
-        config.mPaperHeight = cConfig::ParseMeasurement(ui.mPaperHeight->text().toStdString().c_str(), measUnit);
-        config.mLeftMargin = cConfig::ParseMeasurement(ui.mLeftMargin->text().toStdString().c_str(), measUnit);
-        config.mRightMargin = cConfig::ParseMeasurement(ui.mRightMargin->text().toStdString().c_str(), measUnit);
-        config.mTopMargin = cConfig::ParseMeasurement(ui.mTopMargin->text().toStdString().c_str(), measUnit);
-        config.mBottomMargin = cConfig::ParseMeasurement(ui.mBottomMargin->text().toStdString().c_str(), measUnit);
-        config.mHeaderMargin = cConfig::ParseMeasurement(ui.mHeaderMargin->text().toStdString().c_str(), measUnit);
-        config.mFooterMargin = cConfig::ParseMeasurement(ui.mFooterMargin->text().toStdString().c_str(), measUnit);
-        config.mPageOffsetOdd = cConfig::ParseMeasurement(ui.mPageOffsetOdd->text().toStdString().c_str(), measUnit);
-        config.mPageOffsetEven = cConfig::ParseMeasurement(ui.mPageOffsetEven->text().toStdString().c_str(), measUnit);
+        cConfig::ReadMeasurement(ui.mPaperWidth->text().toStdString(), measUnit, config.mPaperWidth);
+        cConfig::ReadMeasurement(ui.mPaperHeight->text().toStdString(), measUnit, config.mPaperHeight);
+        cConfig::ReadMeasurement(ui.mLeftMargin->text().toStdString(), measUnit, config.mLeftMargin);
+        cConfig::ReadMeasurement(ui.mRightMargin->text().toStdString(), measUnit, config.mRightMargin);
+        cConfig::ReadMeasurement(ui.mTopMargin->text().toStdString(), measUnit, config.mTopMargin);
+        cConfig::ReadMeasurement(ui.mBottomMargin->text().toStdString(), measUnit, config.mBottomMargin);
+        cConfig::ReadMeasurement(ui.mHeaderMargin->text().toStdString(), measUnit, config.mHeaderMargin);
+        cConfig::ReadMeasurement(ui.mFooterMargin->text().toStdString(), measUnit, config.mFooterMargin);
+        cConfig::ReadMeasurement(ui.mPageOffsetOdd->text().toStdString(), measUnit, config.mPageOffsetOdd);
+        cConfig::ReadMeasurement(ui.mPageOffsetEven->text().toStdString(), measUnit, config.mPageOffsetEven);
         config.mLandscape = ui.mLandscape->isChecked();
 
         // --- Read back Tab 4: Colors ---

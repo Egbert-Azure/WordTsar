@@ -1282,3 +1282,32 @@ TEST_CASE("TUI dialogs - Escape with an open drop-down closes the list only")
     dialog.HandleEvent(keys.mEvents[1]);
     CHECK(dialog.GetResult() == wordstartui::DIALOG_RESULT_CANCEL);
 }
+
+
+TEST_CASE("TUI System Preferences - a page field that is empty or no number keeps the old value")
+{
+    cConfig config;
+    const COORD_T width = config.mPaperWidth;
+    const COORD_T height = config.mPaperHeight;
+    REQUIRE(width > 0);
+
+    cKeyHost host;
+    host.Special(wordstartui::SPECIAL_KEY_ARROW_RIGHT);
+    host.Special(wordstartui::SPECIAL_KEY_ARROW_RIGHT);
+    auto clear = [&host]()
+    {
+        host.Special(wordstartui::SPECIAL_KEY_END);
+        for (int i = 0; i < 10; ++i)
+        {
+            host.Special(wordstartui::SPECIAL_KEY_BACKSPACE);
+        }
+    };
+    clear();
+    host.Tab();
+    clear();
+    host.Type("abc");
+    host.F10();
+    CHECK(wsdialogs::SystemPreferences(&host, config) == true);
+    CHECK(config.mPaperWidth == width);
+    CHECK(config.mPaperHeight == height);
+}

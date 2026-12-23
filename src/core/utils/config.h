@@ -163,6 +163,7 @@ public:
     static std::string FormatRGB(short r, short g, short b);
     static COORD_T ParseMeasurement(const char* value);
     static COORD_T ParseMeasurement(const char* value, char defaultUnit);
+    static bool ReadMeasurement(const std::string& text, char defaultUnit, COORD_T& twips);  // false: no number, twips unchanged
     static eMeasurement MeasurementUnit(const std::string& measurement);
     static std::string FormatMeasurement(COORD_T twips, char unit);
     static short BlendChannel(short a, short b, float t);

@@ -20228,3 +20228,40 @@ TEST_CASE("Spell Check Global shows the keys that start at the beginning of the 
     CHECK(cWordStarMenuProvider().GetUtilSpellCheckGlobalLabel() == "&Spell Check Global\t^QR^QL");
     CHECK(cWordStarMenuProvider().GetUtilSpellCheckRestLabel() == "&Rest of Document\t^QL");
 }
+
+
+TEST_CASE("System Preferences keeps the old value of a page field that is empty or no number")
+{
+    ensureQApplication();
+    cConfig saved;
+    saved.Load();
+    cConfig config = saved;
+    config.mLeftMargin = 720;
+    config.mPaperWidth = 12240;
+    config.Save();
+
+    cEditorCtrl editor;
+    const char* testing = std::getenv("QT_TESTING");
+    const std::string oldTesting = testing != nullptr ? testing : "";
+    unsetenv("QT_TESTING");
+    QTimer::singleShot(0, [&]()
+    {
+        QDialog* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog != nullptr)
+        {
+            dialog->findChild<QLineEdit*>("mLeftMargin")->setText("");
+            dialog->findChild<QLineEdit*>("mPaperWidth")->setText("abc");
+            QComboBox* unit = dialog->findChild<QComboBox*>("mMeasurement");
+            unit->setCurrentIndex(unit->currentIndex() == 1 ? 0 : 1);
+            dialog->accept();
+        }
+    });
+    editor.SystemPreferences();
+    setenv("QT_TESTING", oldTesting.c_str(), 1);
+
+    cConfig after;
+    after.Load();
+    CHECK(after.mLeftMargin == 720);
+    CHECK(after.mPaperWidth == 12240);
+    saved.Save();
+}
