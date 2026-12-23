@@ -4285,3 +4285,26 @@ TEST_CASE("Footnotes and endnotes keep their text and numbers")
         CHECK(rels.find("Target=\"endnotes.xml\"") != std::string::npos);
     }
 }
+
+
+TEST_CASE("cWordstarFile::LoadFile - a variable open at the end of the file keeps its characters")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+
+    doc->Clear();
+    RoundTrip(editor, WordStar7File("Smith &"));
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "Smith &");
+
+    doc->Clear();
+    RoundTrip(editor, WordStar7File("Smith &#"));
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "Smith &#");
+
+    // a note text ends without an end of file marker
+    sNote note = cWordstarFile::NewNote(NOTE_KIND_COMMENT);
+    note.raw = note.raw.substr(0, 5) + "Smith &";
+    cDocument content;
+    REQUIRE(cWordstarFile::DecodeNote(note, content));
+    CHECK(content.GetPlainText(0, content.GetTextSize(), "\n") == "Smith &");
+}

@@ -146,6 +146,7 @@ private :
     bool AskCodePage(size_t unmappableCount) ;
     void EncodeCharacter(const std::string &str, std::string &out, uint32_t &stylecounter) ;
 
+    void FlushVariable(void) ;
     void HandleSequence(void) ;
     bool ReadBytes(size_t count, std::string &bytes) ;
     void NoteDamage(const std::string &what, long offset) ;

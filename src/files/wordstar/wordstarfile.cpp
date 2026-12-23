@@ -943,6 +943,7 @@ bool cWordstarFile::LoadFile(std::string filename)
                 HandleChar(mLastChar, mExtStartPosition + 1) ;
             }
         }
+        FlushVariable() ;
 
         fclose(mFile) ;
 
@@ -2488,6 +2489,31 @@ void cWordstarFile::HandleChar(unsigned char c, size_t loop)
 
 
 
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// At the end of the text: the characters of a variable still open are
+/// inserted as text.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWordstarFile::FlushVariable(void)
+{
+    if(mInVariable == false)
+    {
+        return ;
+    }
+
+    mInVariable = false ;
+    mDocument->Insert(static_cast<CHAR_T>('&')) ;
+    if(mVariableChar != 0)
+    {
+        mDocument->Insert(static_cast<CHAR_T>(mVariableChar)) ;
+        mVariableChar = 0 ;
+    }
+}
+
 
 /**
  * @brief Handles a sequence from the WordStar file format
@@ -3369,6 +3395,7 @@ bool cWordstarFile::DecodeNote(const sNote &note, cDocument &content, cEditorBas
         }
         decoder.HandleChar(static_cast<unsigned char>(inchar), loop) ;
     }
+    decoder.FlushVariable() ;
     content.SetLoading(oldLoading) ;
     fclose(file) ;
 
