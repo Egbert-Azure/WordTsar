@@ -92,6 +92,7 @@ Release history for WordTsar, in reverse chronological order.
 - In ws, ^QN and ^QO open the Spelling Check box with the suggestions. ^QN replaces the word; before, both only listed suggestions, and ^QN with the cursor on the first letter took the word before.
 - Spell Check Global starts at the beginning of the document (^QR^QL), as in WordStar 7. It started at the cursor.
 - Fixed: in ws dialogs long lines in lists and message texts ran over the border, and the cursor in a text field was in the wrong column after wide characters.
+- In the ws file dialog, typing the name of a folder opens the folder. It was taken as the file to save.
 
 **Known**
 

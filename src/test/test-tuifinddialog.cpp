@@ -1192,3 +1192,33 @@ TEST_CASE("TUI dialogs - text stays inside its box and the field cursor counts c
     two.HandleEvent(event);
     CHECK(two.GetCursorColumn() == 4);
 }
+
+
+TEST_CASE("TUI Save File dialog - a folder name typed opens the folder")
+{
+    std::filesystem::path dir = std::filesystem::temp_directory_path() /
+                                ("wstest-typedfolder-" + std::to_string(getpid()));
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "sub");
+    std::ofstream(dir / "sub" / "inside.ws").put('x');
+
+    cKeyHost host;
+    host.Type("sub");
+    host.Special(wordstartui::SPECIAL_KEY_ENTER);
+    std::string result;
+    CHECK(wsdialogs::FileBrowser(&host, "Save File", true, dir.string(), result) == false);
+    CHECK(host.mLeftOpen == true);
+    CHECK(host.Shows("inside.ws"));
+
+    // the emptied name field takes the file name
+    cKeyHost save;
+    save.Type("sub");
+    save.Special(wordstartui::SPECIAL_KEY_ENTER);
+    save.Type("new.ws");
+    save.Special(wordstartui::SPECIAL_KEY_ENTER);
+    CHECK(wsdialogs::FileBrowser(&save, "Save File", true, dir.string(), result) == true);
+    CHECK(std::filesystem::path(result).parent_path().filename() == "sub");
+    CHECK(std::filesystem::path(result).filename() == "new.ws");
+
+    std::filesystem::remove_all(dir);
+}

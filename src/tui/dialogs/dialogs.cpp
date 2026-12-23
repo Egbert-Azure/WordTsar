@@ -969,6 +969,14 @@ bool FileBrowser(iWSDialogHost* host, const std::string& title, bool saveMode,
                 if (name.empty() == false)
                 {
                     result = (std::filesystem::path(browser.GetCurrentDirectory()) / name).string();
+                    std::error_code ec;
+                    if (std::filesystem::is_directory(result, ec) == true)
+                    {
+                        browser.SetDirectory(result);
+                        nameField.SetText("");
+                        result.clear();
+                        return true;
+                    }
                     accepted = true;
                     return false;
                 }
