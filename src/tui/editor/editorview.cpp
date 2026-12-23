@@ -974,7 +974,7 @@ LINE_T cWSEditorView::RawLineAtScreenRow(int screenRow) const
 /// Reverse of Draw()'s column walk: starts at the line's indent column and
 /// walks segments/graphemes (expanding tabs to their stop) until the running
 /// column reaches the clicked column. Clamps to the line start on the left and
-/// to the end-of-line position past the last grapheme.
+/// to the last character of the line on the right.
 ///
 /////////////////////////////////////////////////////////////////////////////
 POSITION_T cWSEditorView::PositionInLine(const sLineLayout* line, int targetScreenCol) const
@@ -1068,7 +1068,8 @@ POSITION_T cWSEditorView::PositionInLine(const sLineLayout* line, int targetScre
         }
     }
 
-    return docPos;
+    // Past the end: the last character of the line, as ^QD
+    return std::max(line->documentPosition, docPos - 1);
 }
 
 /////////////////////////////////////////////////////////////////////////////

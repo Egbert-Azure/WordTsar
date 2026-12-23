@@ -2849,6 +2849,41 @@ TEST_CASE("cWSEditorView - soft space dots show on justified lines")
 }
 
 
+TEST_CASE("cWSEditorView - a click past the end of a line stays on that line")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayoutBase* layout = editor.GetLayout();
+    for (int word = 0; word < 30; ++word)
+    {
+        doc->Insert("word" + std::to_string(word) + " ");
+    }
+    doc->Insert("end\rone\rlast");
+    doc->SetPosition(0);
+    editor.LayoutDocument(true);
+
+    cWSEditorView view(&editor);
+    view.SetBounds({0, 0, 20, 120});
+    LINE_T lines = layout->GetNumberOfLines();
+    REQUIRE(lines >= 5);
+    for (LINE_T line = 0; line < lines; ++line)
+    {
+        CAPTURE(line);
+        wordstartui::sInputEvent click{};
+        click.type = wordstartui::INPUT_TYPE_MOUSE;
+        click.mouseButton = wordstartui::MOUSE_BUTTON_LEFT;
+        click.mouseAction = wordstartui::MOUSE_ACTION_PRESS;
+        click.mouseRow = static_cast<int>(line);
+        click.mouseCol = 115;
+        CHECK(view.HandleEvent(click) == true);
+        CHECK(layout->GetLineFromPosition(doc->GetPosition()) == line);
+        POSITION_T clicked = doc->GetPosition();
+        editor.MoveCursorEndLine();
+        CHECK(doc->GetPosition() == clicked);
+    }
+}
+
+
 TEST_CASE("cWSEditorView - a mouse click ends the typing group")
 {
     cWSEditorCtrl editor;

@@ -107,6 +107,7 @@ Release history for WordTsar, in reverse chronological order.
 - After a crash WordTsar.app says that a crash report was created only when it was.
 - Fixed: in ws, a wide character such as 世 or an emoji at the right edge of a box was drawn without its second half. A space is drawn there now.
 - ws writes each screen update in one piece, so there is less flicker. Fixed: resizing the window while ws was drawing could leave parts of the screen undrawn.
+- Fixed: in ws, a click past the end of a line put the cursor on the next line. It now goes to the end of the line.
 - At the start ws asks the terminal how wide it draws joined emoji, such as a family, a skin tone or a flag, so they no longer run over the text next to them. A terminal that adds up the widths shows the first emoji only.
 - ws runs on the terminal's alternate screen: when it ends, the shell's screen and its text are back. Fixed: after a crash in ws the mouse, the cursor shape and other terminal settings stayed changed.
 
