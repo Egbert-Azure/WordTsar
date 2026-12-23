@@ -723,3 +723,16 @@ TEST_CASE("A key that is no command cancels a waiting chord and is ignored, Ente
         editor.GetInput()->CancelPrefix();
     }
 }
+
+
+TEST_CASE("^M\\ inserts the path with a slash before the file name")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    editor.mFileDir = "/folder";
+    editor.mFileName = "x.ws";
+    editor.mInput->HandleKey(CTRL_M, false);
+    editor.mInput->HandleKey('\\', false);
+    cDocument* doc = editor.GetDocument();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "/folder/x.ws");
+}

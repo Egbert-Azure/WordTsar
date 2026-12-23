@@ -1544,7 +1544,7 @@ void cWordStarInput::OnControlMChar(char ch)
 
         case '\\' :
             {
-                std::string name = mEditor->mFileDir + mEditor->mFileName ;
+                std::string name = (std::filesystem::path(mEditor->mFileDir) / mEditor->mFileName).string() ;
                 mEditor->InsertWordStarString(name) ;
                 break ;
             }
