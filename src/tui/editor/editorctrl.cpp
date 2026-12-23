@@ -2542,6 +2542,52 @@ void cWSEditorCtrl::ClipboardPaste(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text [in] text pasted by the terminal
+///
+/// @return nothing
+///
+/// @brief
+/// Insert a terminal paste at the cursor as one undo step. Tabs and line
+/// breaks stay, other control characters are dropped. A pending command
+/// sequence is cancelled.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSEditorCtrl::TerminalPaste(const std::string& text)
+{
+    IInputHandler* input = GetInput();
+    if (input != nullptr)
+    {
+        input->CancelPrefix();
+    }
+
+    std::string plain;
+    for (size_t index = 0; index < text.size(); ++index)
+    {
+        const unsigned char byte = static_cast<unsigned char>(text[index]);
+
+        // U+0080 to U+009F
+        if ((byte == 0xC2U) && (index + 1 < text.size()) &&
+            (static_cast<unsigned char>(text[index + 1]) >= 0x80U) &&
+            (static_cast<unsigned char>(text[index + 1]) <= 0x9FU))
+        {
+            ++index;
+            continue;
+        }
+
+        if (((byte >= 0x20U) && (byte != 0x7FU)) || (byte == '\t') || (byte == '\r') || (byte == '\n'))
+        {
+            plain += text[index];
+        }
+    }
+
+    CloseTypingGroup();
+    InsertPastedText(plain);
+    CloseTypingGroup();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  request [in,out] current values on entry, the answer on return
 ///
 /// @return false if cancelled or there is no dialog host
