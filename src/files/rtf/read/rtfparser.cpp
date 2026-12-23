@@ -212,15 +212,9 @@ void cRTFParser::Init(cDocument *doc, cRTFFile *rtffile)
 
 void cRTFParser::GetChar(void)
 {
-    if(mRTFIndex < mRTF.length())
-    {
-        mChar = mRTF[mRTFIndex] ;
-        mRTFIndex++ ;
-    }
-    else
-    {
-        mChar = 0 ;
-    }
+    // the index moves past the end too, so that a caller can always step back
+    mChar = (mRTFIndex < mRTF.length()) ? mRTF[mRTFIndex] : 0 ;
+    mRTFIndex++ ;
 }
 
 
@@ -461,7 +455,11 @@ void cRTFParser::ParseControlSymbol(void)
         GetChar() ;
         hex += mChar ;
 
-        parameter =  static_cast<int>(strtol(hex.c_str(), nullptr, 16)) ; //  hexdec(hex) ;
+        // a code cut off by the end of the file is no character
+        if(mRTFIndex <= mRTF.length())
+        {
+            parameter =  static_cast<int>(strtol(hex.c_str(), nullptr, 16)) ; //  hexdec(hex) ;
+        }
     }
 
     cRTFControlSymbol *RTFSymbol = new cRTFControlSymbol ;
@@ -531,7 +529,7 @@ void cRTFParser::ParseText(void)
             }
             GetChar() ;
         }
-    } while(!quit && mRTFIndex < mRTF.length()) ;
+    } while(!quit && mRTFIndex <= mRTF.length()) ;
 
 
     if(mGroup != nullptr)

@@ -14,6 +14,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a byte FF in an RTF file ended it, and the rest of the text was not loaded.
 - Fixed: a document saved as RTF had a blank line after every paragraph when it was opened again. Files saved before still open with those blank lines.
 - Fixed: a line break in an RTF header or footer was dropped, so its words ran together, and one at the start of a paragraph was lost.
+- Fixed: an RTF file cut off in the middle of the text lost its last letter, and one cut off in a control word got an extra letter.
 
 ### Merged from upstream WordTsar 0.5.1926
 

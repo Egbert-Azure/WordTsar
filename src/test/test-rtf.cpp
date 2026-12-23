@@ -2215,3 +2215,14 @@ TEST_CASE("RTF reader - \\line breaks a header line and is not lost after \\par"
     CHECK(FindParagraph(paras, ".h1") == ".h1 Left") ;
     CHECK(FindParagraph(paras, ".h2") == ".h2 Right") ;
 }
+
+
+TEST_CASE("RTF reader - a file cut off in text or in a control word keeps its text and adds none")
+{
+    EnsureQApplication() ;
+
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par Two") == "One\nTwo") ;
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\pa") == "One\nTwo") ;
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\") == "One\nTwo") ;
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par Two\\'e") == "One\nTwo") ;
+}
