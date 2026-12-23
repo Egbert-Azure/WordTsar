@@ -223,6 +223,9 @@ void cRTFParser::GetChar(void)
 
 void cRTFParser::Parse(void)
 {
+    // a zero byte is no text; GetChar() returns zero past the end only
+    mRTF.erase(std::remove(mRTF.begin(), mRTF.end(), '\0'), mRTF.end()) ;
+
     mRTFIndex = 0 ;
     mGroup = nullptr ;
     mRoot = nullptr ;
@@ -240,10 +243,6 @@ void cRTFParser::Parse(void)
         }
 
         GetChar() ;
-        if(mChar == 0)
-        {
-            break ;
-        }
 
         // ignore carriage returns and linefeeds
         if(mChar == '\n' || mChar == '\r')

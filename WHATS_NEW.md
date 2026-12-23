@@ -16,6 +16,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a line break in an RTF header or footer was dropped, so its words ran together, and one at the start of a paragraph was lost.
 - Fixed: an RTF file cut off in the middle of the text lost its last letter, and one cut off in a control word got an extra letter.
 - Fixed: characters stored as plain 8-bit bytes in an RTF file were dropped. They are now read in the code page the file names.
+- Fixed: a zero byte in an RTF file ended it, and the rest of the text was not loaded.
 
 ### Merged from upstream WordTsar 0.5.1926
 

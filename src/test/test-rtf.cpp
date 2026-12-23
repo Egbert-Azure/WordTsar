@@ -2239,3 +2239,13 @@ TEST_CASE("RTF reader - raw 8-bit bytes are read in the code page of the file")
     CHECK(RTFLines("{\\rtf1\\mac B\x8Ar}") == "B\xC3\xA4r") ;
     CHECK(FindParagraph(ParseRTF("{\\rtf1\\ansi{\\header B\xE4r}Body}"), ".h1") == ".h1 B\xC3\xA4r") ;
 }
+
+
+TEST_CASE("RTF reader - a zero byte does not end the file")
+{
+    EnsureQApplication() ;
+
+    std::string rtf = "{\\rtf1\\ansi One\\par|{Tw|o}\\par Three}" ;
+    std::replace(rtf.begin(), rtf.end(), '|', '\0') ;
+    CHECK(RTFLines(rtf) == "One\nTwo\nThree") ;
+}
