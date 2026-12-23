@@ -2537,11 +2537,99 @@ TEST_CASE("cWSEditorCtrl - Print Preview passes a file name with shell character
     std::getline(in, count);
     std::getline(in, arg);
     CHECK(count == "1");
-    CHECK(arg == (dir / "WordTsar-x$(touch pwned)-preview.pdf").string());
+    // in a folder of its own that only the user can open
+    std::filesystem::path file(arg);
+    CHECK(file.filename().string() == "WordTsar-x$(touch pwned)-preview.pdf");
+    CHECK(file.parent_path().parent_path() == dir);
+    CHECK(file.parent_path().filename().string().rfind("WordTsar-", 0) == 0);
+    CHECK((std::filesystem::status(file.parent_path()).permissions() & std::filesystem::perms::all) ==
+          std::filesystem::perms::owner_all);
     CHECK(std::filesystem::exists(dir / "pwned") == false);
 
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
+}
+
+
+// Stand-ins for lp and lpstat; nothing reaches a printer
+TEST_CASE("cWSEditorCtrl - Print takes copies and a page range and saves as PDF")
+{
+    std::string pattern = (std::filesystem::temp_directory_path() / "wordtsar-print-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    std::filesystem::path dir = std::filesystem::canonical(pattern);
+    std::filesystem::path record = dir / "args";
+    std::ofstream(dir / "lp") << "#!/bin/sh\nprintf '%s ' \"$@\" > '" << record.string() << "'\n";
+    std::ofstream(dir / "lpstat") << "#!/bin/sh\necho 'printer Test is idle'\n";
+    std::filesystem::permissions(dir / "lp", std::filesystem::perms::owner_all);
+    std::filesystem::permissions(dir / "lpstat", std::filesystem::perms::owner_all);
+
+    std::string oldPath = std::getenv("PATH") ? std::getenv("PATH") : "";
+    std::string oldTmp = std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp";
+    setenv("PATH", (dir.string() + ":/bin").c_str(), 1);
+    setenv("TMPDIR", dir.c_str(), 1);
+
+    cSpellScriptHost host;
+    cWSEditorCtrl editor;
+    editor.SetDialogHost(&host);
+    editor.mFileDir = dir.string();
+    editor.mFileName = "letter.ws";
+    editor.GetDocument()->Insert(".op\ra\r.pa\rbb\r.pa\rccc\r");
+    editor.LayoutDocument(true);
+
+    // Page 9 does not exist, then page 2 to letter.pdf: copies, from, to, box
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueText("9");
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueText(" ");
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_ENTER);
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_ENTER);
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_BACKSPACE);
+    host.QueueText("2");
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_TAB);
+    host.QueueText("2");
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_ENTER);
+    editor.Print();
+    const std::string pdf = (dir / "letter.pdf").string();
+    std::vector<size_t> glyphs;
+    for (size_t page = 1; page <= 2; ++page)
+    {
+        size_t bytes = 0;
+        for (const std::string& shown : PDFPageGlyphs(pdf, page))
+        {
+            bytes += shown.size();
+        }
+        glyphs.push_back(bytes);
+    }
+    const bool printedFirst = std::filesystem::exists(record);
+
+    // Three copies to the printer
+    host.QueueText("3");
+    host.QueueSpecial(wordstartui::SPECIAL_KEY_ENTER);
+    editor.Print();
+    std::string args;
+    std::ifstream in(record);
+    std::getline(in, args);
+
+    int folders = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(dir))
+    {
+        folders += (entry.is_directory() == true) ? 1 : 0;
+    }
+    setenv("PATH", oldPath.c_str(), 1);
+    setenv("TMPDIR", oldTmp.c_str(), 1);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+
+    CHECK(glyphs[0] == 2);        // bb
+    CHECK(glyphs[1] == 0);
+    CHECK(printedFirst == false);
+    CHECK(args.rfind("-d ", 0) == 0);
+    CHECK(args.find(" -n 3 -o collate=true ") != std::string::npos);
+    CHECK(args.find("-print.pdf ") != std::string::npos);
+    CHECK(folders == 0);
 }
 
 

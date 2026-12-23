@@ -80,7 +80,7 @@ And, **WordTsar** has simplicity. A quality people miss in our pressured time!
 - Saving as text, RTF or Word asks first when the format leaves something out, and lists what it leaves out.
 - The initial page/paper size is 8.5" x 11"
 - WordTsar uses UTF-8 for all in-memory storage of the document and supports Unicode version 16.
-- File → Print and `^KP` print directly. File → Print Preview shows the pages first.
+- File → Print and `^KP` print directly; in ws a dialog asks for copies, pages and Save as PDF first. File → Print Preview shows the pages first.
 - Spell check dictionary language (System Preferences > Editor) is applied on macOS via `NSSpellChecker`, so any installed system dictionary (not just English) works.
 - Word import brings over text, character formatting, footnotes, endnotes and basic page setup. Tables come in as rows on tab stops and numbered lists with their numbers as text; images, headers and footers don't come in yet. DOCX export doesn't cover tables. See `WHATS_NEW.md` for the full state.
 

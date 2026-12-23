@@ -79,6 +79,7 @@
 #include <filesystem>
 #include <cstdlib>
 #include <cstring>
+#include <unistd.h>
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -97,6 +98,7 @@ cTUIPrintout::cTUIPrintout(cEditorBase* editor)
     , mLayout(nullptr)
     , mDocument(nullptr)
     , mFontManager(nullptr)
+    , mPageCount(0)
     , mPdfContext(nullptr)
 {
     mLayout = mEditor->GetLayout();
@@ -132,16 +134,19 @@ cTUIPrintout::~cTUIPrintout(void)
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  filepath [in] - Output PDF file path
+/// @param  from     [in] - first page, counted from 1
+/// @param  to       [in] - last page; 0 is the last page of the document
 ///
-/// @return true if PDF was generated successfully, false on error
+/// @return true if PDF was generated successfully, false on error or when
+///         the document has no page from
 ///
 /// @brief
-/// Generates a complete PDF of the document. Lays it out for print first
+/// Generates a PDF of the document's pages. Lays it out for print first
 /// (no control codes, dot commands or markers; footnotes take their space)
 /// and restores the editor's own layout afterwards.
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cTUIPrintout::GeneratePDF(const std::string& filepath)
+bool cTUIPrintout::GeneratePDF(const std::string& filepath, PAGE_T from, PAGE_T to)
 {
     if (!mLayout || !mDocument)
     {
@@ -155,7 +160,8 @@ bool cTUIPrintout::GeneratePDF(const std::string& filepath)
     mLayout->SetPrintLayout(true);      // footnotes take their space on the page
     mEditor->LayoutWholeDocument();
 
-    bool result = WritePDF(filepath);
+    mPageCount = mLayout->GetNumberOfPages();
+    bool result = WritePDF(filepath, from, to);
 
     mLayout->SetShowControl(savedShowControl);
     mLayout->SetMarkersVisible(true);
@@ -169,7 +175,20 @@ bool cTUIPrintout::GeneratePDF(const std::string& filepath)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return pages of the document as laid out for the last GeneratePDF()
+///
+/////////////////////////////////////////////////////////////////////////////
+PAGE_T cTUIPrintout::GetPageCount(void) const
+{
+    return mPageCount;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  filepath [in] - Output PDF file path
+/// @param  from     [in] - first page, counted from 1
+/// @param  to       [in] - last page; 0 is the last page of the document
 ///
 /// @return true if PDF was generated successfully, false on error
 ///
@@ -178,7 +197,7 @@ bool cTUIPrintout::GeneratePDF(const std::string& filepath)
 /// footers and footnotes with embedded TrueType fonts.
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cTUIPrintout::WritePDF(const std::string& filepath)
+bool cTUIPrintout::WritePDF(const std::string& filepath, PAGE_T from, PAGE_T to)
 {
     if (!mLayout || !mDocument)
     {
@@ -187,7 +206,11 @@ bool cTUIPrintout::WritePDF(const std::string& filepath)
 
     // Get total number of pages from layout
     PAGE_T numPages = mLayout->GetNumberOfPages();
-    if (numPages == 0)
+    if ((to < 1) || (to > numPages))
+    {
+        to = numPages;
+    }
+    if ((from < 1) || (from > to))
     {
         return false;
     }
@@ -195,7 +218,7 @@ bool cTUIPrintout::WritePDF(const std::string& filepath)
     // Seed the context with the first page's size; each page below supplies
     // its own media box to CGContextBeginPage regardless, so this is only
     // the fallback default.
-    sPageInfo firstPageInfo = mLayout->GetPageInfo(1);
+    sPageInfo firstPageInfo = mLayout->GetPageInfo(from);
     CGRect initialBox = CGRectMake(0, 0,
         static_cast<CGFloat>(TwipsToPoints(firstPageInfo.paperwidth)),
         static_cast<CGFloat>(TwipsToPoints(firstPageInfo.paperheight)));
@@ -222,7 +245,7 @@ bool cTUIPrintout::WritePDF(const std::string& filepath)
     ClearFontCache();
 
     // Generate each page
-    for (PAGE_T pageNum = 1; pageNum <= numPages; pageNum++)
+    for (PAGE_T pageNum = from; pageNum <= to; pageNum++)
     {
         // Get page dimensions from layout
         sPageInfo pageInfo = mLayout->GetPageInfo(pageNum);
@@ -258,7 +281,7 @@ bool cTUIPrintout::WritePDF(const std::string& filepath)
 /// @brief
 /// Generates a PDF to a temp file and launches the system PDF viewer.
 /// Checks for a graphical desktop environment first. The temp file is
-/// named WordTsar-<docname>-preview.pdf in the system temp directory.
+/// named WordTsar-<docname>-preview.pdf, in a private folder of its own.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTUIPrintout::PrintPreview(void)
@@ -283,7 +306,7 @@ void cTUIPrintout::PrintPreview(void)
     std::string tempPath = BuildPreviewPath();
 
     // Generate the PDF (lays the document out for print and back)
-    bool success = GeneratePDF(tempPath);
+    bool success = (tempPath.empty() == false) && GeneratePDF(tempPath);
 
     if (!success)
     {
@@ -1209,7 +1232,7 @@ void cTUIPrintout::LaunchPDFViewer(const std::string& filepath)
 ///
 /// @brief
 /// Builds the temp file path for print preview. Extracts the document
-/// base name and creates a path like /tmp/WordTsar-myfile-preview.pdf.
+/// base name; the file is WordTsar-myfile-preview.pdf (PrivatePath()).
 ///
 /////////////////////////////////////////////////////////////////////////////
 std::string cTUIPrintout::BuildPreviewPath(void) const
@@ -1222,9 +1245,34 @@ std::string cTUIPrintout::BuildPreviewPath(void) const
         baseName = "Untitled";
     }
 
-    // Build temp path: /tmp/WordTsar-myfile-preview.pdf
-    std::filesystem::path tempPath = std::filesystem::temp_directory_path()
-        / ("WordTsar-" + baseName + "-preview.pdf");
+    return PrivatePath("WordTsar-" + baseName + "-preview.pdf");
+}
 
-    return tempPath.string();
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  name [in] - file name
+///
+/// @return path of the file in a new folder; empty if it cannot be made
+///
+/// @brief
+/// Makes a folder with a unique name in the temp folder. Only the user can
+/// open it.
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cTUIPrintout::PrivatePath(const std::string& name)
+{
+    std::error_code ec;
+    const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
+    if (ec)
+    {
+        return std::string();
+    }
+
+    std::string folder = (temp / "WordTsar-XXXXXX").string();
+    if (mkdtemp(folder.data()) == nullptr)
+    {
+        return std::string();
+    }
+    return (std::filesystem::path(folder) / name).string();
 }

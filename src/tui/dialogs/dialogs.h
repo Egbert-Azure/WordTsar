@@ -132,6 +132,19 @@ sPageLayoutValues PageLayoutDialog(iWSDialogHost* host, const sPageLayoutValues&
 
 // ---- Print ----
 
+struct sPrintOptions
+{
+    int copies = 1;         // for the printer
+    int from = 1;           // first page, counted from 1
+    int to = 0;             // last page; 0 = to the end
+    bool toFile = false;    // write a PDF file instead of printing
+    std::string file;       // the PDF file
+};
+
+// Copies, page range and Save as PDF. Empty fields stand for one copy, the
+// first and the last page. Returns true on OK with checked options.
+bool PrintDialog(iWSDialogHost* host, sPrintOptions& options);
+
 // Pick a printer from a list of CUPS destination names. Returns true on OK
 // with selected set to the chosen printer name.
 bool SelectPrinterDialog(iWSDialogHost* host, const std::vector<std::string>& printers,

@@ -377,7 +377,8 @@ A greyed item whose key is implemented, or an enabled item whose key is not, is 
 [^print-deviation]: ^KP, File > Print and Modern Ctrl+P print the document
 without a preview, as in WordStar 7. File > Print does not save the document
 first. In the GUI they make the PDF and show the macOS Print dialog. In ws
-they run the same code as File > Print: the PDF goes to the default printer
+the Print dialog asks for copies, a page range and Save as PDF; Enter prints
+everything once. The PDF goes to the default printer
 with CUPS `lp`, or the printer is chosen from a list. ^OP and File > Print
 Preview open the print preview.
 

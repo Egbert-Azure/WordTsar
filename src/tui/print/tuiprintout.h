@@ -63,8 +63,16 @@ public:
     explicit cTUIPrintout(cEditorBase* editor);
     ~cTUIPrintout(void);
 
-    // Generate PDF to the specified file path
-    bool GeneratePDF(const std::string& filepath);
+    // Generate PDF of pages from to to, counted from 1, to the specified
+    // file path; to 0 is the last page
+    bool GeneratePDF(const std::string& filepath, PAGE_T from = 1, PAGE_T to = 0);
+
+    // Pages of the document at the last GeneratePDF()
+    PAGE_T GetPageCount(void) const;
+
+    // A path for name in a new folder in the temp folder that only the user
+    // can read; empty if it cannot be made
+    static std::string PrivatePath(const std::string& name);
 
     // Print Preview: generate to temp file and launch system PDF viewer
     void PrintPreview(void);
@@ -74,7 +82,7 @@ public:
 
 private:
     // Write the PDF of the current layout
-    bool WritePDF(const std::string& filepath);
+    bool WritePDF(const std::string& filepath, PAGE_T from, PAGE_T to);
 
     // Coordinate conversion: twips to PDF points (1 point = 20 twips)
     double TwipsToPoints(COORD_T twips) const;
@@ -131,6 +139,8 @@ private:
     cLayoutBase* mLayout;                  // Layout from editor (not owned)
     cDocument* mDocument;                  // Document from layout (not owned)
     cTUIFontManager* mFontManager;         // Font manager for file path resolution (not owned)
+
+    PAGE_T mPageCount;                     // pages at the last GeneratePDF()
 
     // Quartz PDF context, one per GeneratePDF() call
     CGContextRef mPdfContext;

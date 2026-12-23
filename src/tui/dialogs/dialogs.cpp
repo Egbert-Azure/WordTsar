@@ -1615,6 +1615,160 @@ sPageLayoutValues PageLayoutDialog(iWSDialogHost* host, const sPageLayoutValues&
 /////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text [in] text of a number field
+/// @param  empty [in] the value of an empty field
+/// @param  high [in] the largest number allowed
+/// @param  value [out] the number
+///
+/// @return true for an empty field and for a whole number from 1 to high
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool PrintNumber(const std::string& text, int empty, int high, int& value)
+{
+    const size_t first = text.find_first_not_of(' ');
+    if (first == std::string::npos)
+    {
+        value = empty;
+        return true;
+    }
+
+    const std::string digits = text.substr(first, text.find_last_not_of(' ') + 1U - first);
+    if ((digits.size() > 6U) || (digits.find_first_not_of("0123456789") != std::string::npos))
+    {
+        return false;
+    }
+
+    value = std::stoi(digits);
+    return (value >= 1) && (value <= high);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  iWSDialogHost* host [in] dialog host
+/// @param  options [in,out] initial and chosen values
+///
+/// @return true when OK was pressed with valid values
+///
+/// @brief
+/// Display the Print dialog. A wrong number is reported and the dialog stays.
+/// A changed file name chooses the PDF file too.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool PrintDialog(iWSDialogHost* host, sPrintOptions& options)
+{
+    const int width = 54;
+    const int height = 11;
+    const std::string startFile = options.file;
+
+    std::string copies = (options.copies > 1) ? std::to_string(options.copies) : "";
+    std::string from = (options.from > 1) ? std::to_string(options.from) : "";
+    std::string to = (options.to > 0) ? std::to_string(options.to) : "";
+
+    while (true)
+    {
+        sRect rect = CenteredRect(host, height, width);
+        cDialog dialog(rect, "Print");
+
+        auto addLabel = [&dialog, &rect](int row, int col, const std::string& text)
+        {
+            sRect labelRect;
+            labelRect.row = rect.row + row;
+            labelRect.col = rect.col + col;
+            labelRect.rows = 1;
+            labelRect.cols = static_cast<int>(text.size());
+            dialog.AddWidget(std::make_unique<cLabel>(labelRect, text));
+        };
+        auto addField = [&dialog, &rect](int row, int col, int cols, const std::string& text)
+        {
+            sRect fieldRect;
+            fieldRect.row = rect.row + row;
+            fieldRect.col = rect.col + col;
+            fieldRect.rows = 1;
+            fieldRect.cols = cols;
+            auto field = std::make_unique<cTextField>(fieldRect, text);
+            cTextField* pointer = field.get();
+            dialog.AddWidget(std::move(field));
+            return pointer;
+        };
+
+        addLabel(2, 2, "Copies:");
+        cTextField* copiesPtr = addField(2, 14, 6, copies);
+        addLabel(2, 22, "(empty: 1)");
+        addLabel(3, 2, "From page:");
+        cTextField* fromPtr = addField(3, 14, 6, from);
+        addLabel(3, 22, "to:");
+        cTextField* toPtr = addField(3, 26, 6, to);
+        addLabel(3, 34, "(empty: all)");
+
+        sRect fileBoxRect;
+        fileBoxRect.row = rect.row + 5;
+        fileBoxRect.col = rect.col + 2;
+        fileBoxRect.rows = 1;
+        fileBoxRect.cols = 40;
+        auto fileBox = std::make_unique<cCheckBox>(fileBoxRect, "Save as PDF, do not print", BoolToTri(options.toFile));
+        cCheckBox* fileBoxPtr = fileBox.get();
+        dialog.AddWidget(std::move(fileBox));
+
+        addLabel(6, 2, "PDF file:");
+        cTextField* filePtr = addField(6, 14, rect.cols - 16, options.file);
+
+        cDialog* dialogPtr = &dialog;
+
+        sRect okRect;
+        okRect.rows = 1;
+        okRect.cols = 10;
+        okRect.row = rect.row + rect.rows - 2;
+        okRect.col = rect.col + ((rect.cols - 24) / 2);
+        dialog.AddWidget(std::make_unique<cButton>(okRect, "OK", [dialogPtr]() {
+            dialogPtr->SetResult(DIALOG_RESULT_OK);
+        }));
+
+        sRect cancelRect = okRect;
+        cancelRect.col = okRect.col + 12;
+        dialog.AddWidget(std::make_unique<cButton>(cancelRect, "Cancel", [dialogPtr]() {
+            dialogPtr->SetResult(DIALOG_RESULT_CANCEL);
+        }));
+
+        dialog.FocusFirst();
+        host->HostRunModal(dialog);
+
+        if (dialog.GetResult() != DIALOG_RESULT_OK)
+        {
+            return false;
+        }
+
+        copies = copiesPtr->GetText();
+        from = fromPtr->GetText();
+        to = toPtr->GetText();
+        options.file = filePtr->GetText();
+        options.toFile = TriToBool(fileBoxPtr) || (options.file != startFile);
+
+        std::string error;
+        if (PrintNumber(copies, 1, 99, options.copies) == false)
+        {
+            error = "Copies is a number from 1 to 99.";
+        }
+        else if ((PrintNumber(from, 1, 999999, options.from) == false) ||
+                 (PrintNumber(to, 0, 999999, options.to) == false) ||
+                 ((options.to > 0) && (options.from > options.to)))
+        {
+            error = "Pages are numbers from 1, the first not after the last.";
+        }
+        else if ((options.toFile == true) && (options.file.find_first_not_of(' ') == std::string::npos))
+        {
+            error = "Type a name for the PDF file.";
+        }
+
+        if (error.empty() == true)
+        {
+            return true;
+        }
+        MessageBox(host, "Print", error);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  iWSDialogHost* host [in] dialog host
 /// @param  printers [in] available CUPS destination names
 /// @param  selected [out] chosen printer name when OK is pressed

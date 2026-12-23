@@ -3580,7 +3580,8 @@ static std::vector<std::string> GetCupsPrinters(void)
 /// @return nothing
 ///
 /// @brief
-/// Print the document by rendering it to a PDF (Quartz/Core Text) and handing the file
+/// Print the document: the Print dialog, then the chosen pages as a PDF
+/// (Quartz/Core Text), saved as the file named there or handed
 /// to the system print spooler. On non-Windows platforms this targets a CUPS
 /// destination: the configured default if there is one, the sole installed
 /// printer if there's exactly one, or a user pick from a list otherwise
@@ -3590,15 +3591,70 @@ static std::vector<std::string> GetCupsPrinters(void)
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::Print(void)
 {
-    cTUIPrintout printout(this);
-
-    std::string stem = mFileName.empty() ? std::string("untitled") : mFileName;
-    std::filesystem::path path = std::filesystem::temp_directory_path() /
-                                 ("WordTsar-" + stem + "-print.pdf");
-
-    if (printout.GeneratePDF(path.string()) == false)
+    if (mHost == nullptr)
     {
-        ShowError("Print", "Could not generate the document for printing.");
+        return;
+    }
+
+    cTUIPrintout printout(this);
+    std::error_code ec;
+    std::string stem = mFileName.empty() ? std::string("untitled") : mFileName;
+    std::filesystem::path path;
+    std::filesystem::path target;
+
+    wsdialogs::sPrintOptions options;
+    options.file = std::filesystem::path(stem).replace_extension(".pdf").string();
+
+    while (true)
+    {
+        if (wsdialogs::PrintDialog(mHost, options) == false)
+        {
+            return;
+        }
+
+        // A relative name is taken from the document's folder
+        target = options.file;
+        if ((target.is_relative() == true) && (mFileDir.empty() == false))
+        {
+            target = std::filesystem::path(mFileDir) / target;
+        }
+        if ((options.toFile == true) && (std::filesystem::exists(target, ec) == true) &&
+            (AskReplaceFile("Print", target.filename().string() + " exists. Replace it?") == false))
+        {
+            continue;
+        }
+
+        path = cTUIPrintout::PrivatePath("WordTsar-" + stem + "-print.pdf");
+        if ((path.empty() == false) && (printout.GeneratePDF(path.string(), options.from, options.to) == true))
+        {
+            break;
+        }
+
+        if (path.empty() == false)
+        {
+            std::filesystem::remove_all(path.parent_path(), ec);
+        }
+        if ((path.empty() == true) || (options.from <= printout.GetPageCount()))
+        {
+            ShowError("Print", "Could not generate the document for printing.");
+            return;
+        }
+        ShowError("Print", "The last page is " + std::to_string(printout.GetPageCount()) + ".");
+    }
+
+    if (options.toFile == true)
+    {
+        std::filesystem::copy_file(path, target, std::filesystem::copy_options::overwrite_existing, ec);
+        const bool saved = !ec;
+        std::filesystem::remove_all(path.parent_path(), ec);
+        if (saved == true)
+        {
+            SetStatusMessage("Saved as " + target.filename().string(), false, 90);
+        }
+        else
+        {
+            ShowError("Print", "Could not write:\n" + target.string());
+        }
         return;
     }
 
@@ -3642,9 +3698,12 @@ void cWSEditorCtrl::Print(void)
         return;
     }
 
-    int result = wsprogram::Run({"lp", "-d", printerName, path.string()});
+    int result = wsprogram::Run({"lp", "-d", printerName, "-n", std::to_string(options.copies),
+                                 "-o", "collate=true", path.string()});
     if (result == 0)
     {
+        // lp has its own copy
+        std::filesystem::remove_all(path.parent_path(), ec);
         SetStatusMessage("Sent to " + printerName, false, 90);
     }
     else
