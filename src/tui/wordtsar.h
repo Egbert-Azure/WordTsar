@@ -227,6 +227,7 @@ private:
     void OpenPreferences(void);
     void OpenSystemPreferences(void);
     void ApplyConfig(cConfig& config, bool applyColors, bool applyDirectory);
+    void HarvestScreenSettings(cConfig& config);
     void WriteConfig(void);
     void OpenRecentFiles(void);
     // File > Open/Read: prompts for a file and replaces the whole current

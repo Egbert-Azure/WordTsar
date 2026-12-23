@@ -922,6 +922,7 @@ void cWSWordTsar::OpenPreferences(void)
 {
     cConfig config;
     config.Load();
+    HarvestScreenSettings(config);
 
     wordstartui::sTerminalSize size = HostScreenSize();
 
@@ -1070,7 +1071,12 @@ void cWSWordTsar::OpenPreferences(void)
     }
 
     // Apply to the live app + editor and persist.
+    const eShowControl shown = mEditor->GetShowControls();
     ApplyConfig(config, false, false);
+    if (mEditor->GetShowControls() != shown)
+    {
+        mEditor->RelayoutAndRedraw();
+    }
     config.Save();
 }
 
@@ -1106,14 +1112,8 @@ void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors, bool applyDirec
     mEditor->SetPageSetup(config.GetPageSetup());
     mEditor->SetCodePage(static_cast<eCodePage>(config.mCodePage));
     mEditor->SetInputMode(static_cast<eInputMode>(config.mInputMode));
-    if (config.mShowControls == true)
-    {
-        mEditor->SetShowControls(SHOW_ALL);
-    }
-    else
-    {
-        mEditor->SetShowControls(SHOW_NONE);
-    }
+    mEditor->mAlwaysDot = config.mTuiAlwaysDotCommands;
+    mEditor->SetCommandTags(config.mShowControls);
     mEditor->mAlwaysFlag = config.mTuiAlwaysFlagColumn;
     mEditor->mHelpLevel = std::clamp(config.mTuiShowHelp, 0, 4);
     mEditor->SetHelpDisplay((mEditor->mHelpLevel == 3) ? HELP_MAIN : HELP_NONE);
@@ -1151,12 +1151,7 @@ void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors, bool applyDirec
     }
     mEditor->mShortName = config.mShortName;
     mEditor->mLongName = config.mLongName;
-    mEditor->mAlwaysDot = config.mTuiAlwaysDotCommands;
     mEditor->mSoftSpaceDots = config.mTuiSoftSpaceDots;
-    if ((mEditor->GetShowControls() == SHOW_DOT) && (mEditor->mAlwaysDot == false))
-    {
-        mEditor->SetShowDot(false);   // parity with the GUI (wordtsar.cpp:1166-1168)
-    }
 
     // Editor content/style colors are applied only through System Preferences,
     // (the editor keeps its built-in defaults at
@@ -1276,7 +1271,6 @@ void cWSWordTsar::WriteConfig(void)
     config.Load();
 
     // Shared [editor]/[user] settings.
-    config.mShowControls = (mEditor->GetShowControls() == SHOW_ALL);
     config.mMeasurement = mEditor->GetMeasurement();
     config.mCodePage = static_cast<int>(mEditor->GetCodePage());
     config.mInputMode = static_cast<int>(mEditor->GetInputMode());
@@ -1297,18 +1291,37 @@ void cWSWordTsar::WriteConfig(void)
     config.mLongName = mEditor->mLongName;
 
     // TUI chrome flags (as set by ApplyConfig / System Preferences).
+    HarvestScreenSettings(config);
+
+    config.Save();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  config [in,out] settings to fill
+///
+/// @return nothing
+///
+/// @brief
+/// Writes the screen settings of the running program into config: command
+/// tags, help level, dot commands, flag column, soft space dots, the center
+/// view and the bars that show.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSWordTsar::HarvestScreenSettings(cConfig& config)
+{
+    config.mShowControls = (mEditor->GetShowControls() == SHOW_ALL);
     config.mTuiShowHelp = mEditor->mHelpLevel;
     config.mTuiShowTitleBar = mShowTitle;
     config.mTuiShowMenu = mShowMenu;
     config.mTuiShowStyleBar = mShowTopStatus;
     config.mTuiShowRuler = mShowRuler;
     config.mTuiShowStatusBar = mShowBottomStatus;
+    config.mTuiShowScrollBar = mShowScrollBar;
     config.mTuiAlwaysFlagColumn = mEditor->mAlwaysFlag;
     config.mTuiAlwaysDotCommands = mEditor->mAlwaysDot;
     config.mTuiSoftSpaceDots = mEditor->mSoftSpaceDots;
     config.mTuiCenterView = mEditor->IsCenterViewEnabled();
-
-    config.Save();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1330,8 +1343,7 @@ void cWSWordTsar::OpenSystemPreferences(void)
     config.mMeasurement = mEditor->GetMeasurement();
     config.mShortName = mEditor->mShortName;
     config.mLongName = mEditor->mLongName;
-    config.mTuiAlwaysDotCommands = mEditor->mAlwaysDot;
-    config.mTuiSoftSpaceDots = mEditor->mSoftSpaceDots;
+    HarvestScreenSettings(config);
     config.mDefaultFormat = mEditor->mDefaultFormat;
     const std::string storedDirectory = config.mDefaultDirectory;
 

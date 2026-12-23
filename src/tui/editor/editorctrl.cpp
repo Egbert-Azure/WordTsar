@@ -1173,7 +1173,7 @@ void cWSEditorCtrl::GetParagraphsOnScreen(PARAGRAPH_T& first, PARAGRAPH_T& last)
 /// @return nothing
 ///
 /// @brief
-/// Cycle the control-code display mode SHOW_ALL to SHOW_DOT to SHOW_NONE and
+/// ^OD: command tags on (SHOW_ALL) or off (TagsOffShowControl()), and
 /// relayout, since showing/hiding control codes changes the layout.
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -1184,23 +1184,7 @@ void cWSEditorCtrl::ToggleShowControl(void)
         return;
     }
 
-    eShowControl currentMode = mLayout->GetShowControl();
-    eShowControl nextMode;
-
-    if (currentMode == SHOW_ALL)
-    {
-        nextMode = SHOW_DOT;
-    }
-    else if (currentMode == SHOW_DOT)
-    {
-        nextMode = SHOW_NONE;
-    }
-    else
-    {
-        nextMode = SHOW_ALL;
-    }
-
-    SetShowControls(nextMode);
+    SetShowControls((mLayout->GetShowControl() == SHOW_ALL) ? TagsOffShowControl() : SHOW_ALL);
     LayoutWholeDocument();
     Repaint();
 }

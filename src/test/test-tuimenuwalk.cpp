@@ -3713,3 +3713,53 @@ TEST_CASE("TUI settings dialogs - OK does not store the document's folder as the
     std::error_code ec;
     fs::remove_all(dir, ec);
 }
+
+
+TEST_CASE("TUI settings dialogs - OK keeps the command tags and screen settings of the running program")
+{
+    cConfig saved;
+    saved.Load();
+    cConfig config = saved;
+    config.mShowControls = true;
+    config.mTuiAlwaysDotCommands = true;
+    config.mTuiAlwaysFlagColumn = true;
+    config.mTuiShowHelp = 3;
+    config.Save();
+
+    cWSWordTsar app;
+    app.TestEnterEditor();
+    app.TestApplyConfig(config);
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    wordstartui::cScreen screen;
+    screen.Resize(25, 80);
+    app.TestDraw(screen);
+    app.TestAcceptModals();
+
+    // ^OD: tags off, dot commands stay
+    editor->ToggleShowControl();
+    CHECK(editor->GetShowControls() == SHOW_DOT);
+    editor->mAlwaysFlag = false;
+    editor->mHelpLevel = 1;
+
+    app.TestOpenPreferences();
+    CHECK(editor->GetShowControls() == SHOW_DOT);
+    CHECK(editor->mAlwaysFlag == false);
+    CHECK(editor->mHelpLevel == 1);
+
+    editor->ToggleShowControl();
+    editor->ToggleShowControl();
+    editor->mAlwaysFlag = false;
+    editor->mHelpLevel = 1;
+    config.Save();
+    app.TestOpenSystemPreferences();
+    CHECK(editor->GetShowControls() == SHOW_DOT);
+    CHECK(editor->mAlwaysFlag == false);
+    CHECK(editor->mHelpLevel == 1);
+    CHECK(app.TestModalCount() == 2);
+
+    // two states
+    editor->ToggleShowControl();
+    CHECK(editor->GetShowControls() == SHOW_ALL);
+
+    saved.Save();
+}

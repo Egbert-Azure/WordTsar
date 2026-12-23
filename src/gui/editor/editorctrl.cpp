@@ -7637,8 +7637,8 @@ void cEditorCtrl::About(void)
 /// @return nothing
 ///
 /// @brief
-/// Toggle show control codes display mode.
-/// Cycles through: SHOW_ALL to SHOW_DOT to SHOW_NONE to SHOW_ALL
+/// ^OD: command tags on (SHOW_ALL) or off (TagsOffShowControl()). In page
+/// view it opens or closes the reveal codes pane.
 /// [REFACTORED from F2 key handler in editorctrl.cpp::keyPressEvent()]
 ///
 /////////////////////////////////////////////////////////////////////////////
@@ -7667,22 +7667,8 @@ void cEditorCtrl::ToggleShowControl(void)
     }
     else
     {
-        // Continuous mode: cycle SHOW_ALL to SHOW_DOT to SHOW_NONE to SHOW_ALL
-        eShowControl currentMode = mLayout->GetShowControl();
-        eShowControl nextMode;
-
-        if (currentMode == SHOW_ALL)
-        {
-            nextMode = SHOW_DOT;
-        }
-        else if (currentMode == SHOW_DOT)
-        {
-            nextMode = SHOW_NONE;
-        }
-        else
-        {
-            nextMode = SHOW_ALL;
-        }
+        // Continuous mode: command tags on or off
+        eShowControl nextMode = (mLayout->GetShowControl() == SHOW_ALL) ? TagsOffShowControl() : SHOW_ALL;
 
         // Set new mode (syncs to both layout and document)
         SetShowControls(nextMode);
@@ -9283,6 +9269,11 @@ void cEditorCtrl::Preferences(void)
                 SetShowDot(false);
             }
         }
+        if (SetCommandTags(GetShowControls() == SHOW_ALL) == true)
+        {
+            LayoutWholeDocument();
+            UpdateScrollbar();
+        }
 
         // Update flag column display
         if (ui.mFlagAwlaysOn->isChecked())
@@ -9350,10 +9341,38 @@ void cEditorCtrl::ToggleFullscreen(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  config [in,out] settings to fill
+///
 /// @return nothing
 ///
 /// @brief
-/// Show the System Preferences dialog. Loads settings from cConfig,
+/// Writes the screen settings of the running program into config: command
+/// tags, help level, dot commands, flag column, soft space dots and the
+/// parts of the window that show.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::HarvestScreenSettings(cConfig& config) const
+{
+    config.mShowControls = (GetShowControls() == SHOW_ALL);
+    config.mGuiShowHelp = mHelpLevel;
+    config.mGuiShowRuler = mDispRuler;
+    config.mGuiShowScrollBar = mDispScrollBar;
+    config.mGuiShowStatusBar = mDispStatusBar;
+    config.mGuiShowStyleBar = mDispStyleBar;
+    config.mGuiShowMenu = mDispMenu;
+    config.mGuiAlwaysDotCommands = mAlwaysDot;
+    config.mGuiAlwaysFlagColumn = mAlwaysFlag;
+    config.mGuiSoftSpaceDots = mSoftSpaceDots;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Show the System Preferences dialog. Loads settings from cConfig, takes
+/// the screen settings from the running program,
 /// displays a 6-tab dialog, and saves changes back on OK.
 /// This is separate from the existing Preferences dialog.
 ///
@@ -9370,6 +9389,7 @@ void cEditorCtrl::SystemPreferences(void)
     // Load current config from disk
     cConfig config;
     config.Load();
+    HarvestScreenSettings(config);
 
     // Create and set up dialog
     QDialog dialog(this);
@@ -10188,13 +10208,11 @@ void cEditorCtrl::SystemPreferences(void)
         }
 
         // Apply to live editor state
-        if (config.mShowControls)
+        mAlwaysDot = config.mGuiAlwaysDotCommands;
+        if (SetCommandTags(config.mShowControls) == true)
         {
-            SetShowControls(SHOW_ALL);
-        }
-        else
-        {
-            SetShowControls(SHOW_NONE);
+            LayoutWholeDocument();
+            UpdateScrollbar();
         }
 
         mHelpLevel = std::clamp(config.mGuiShowHelp, 0, 4);
@@ -10228,7 +10246,6 @@ void cEditorCtrl::SystemPreferences(void)
         mDispStatusBar = config.mGuiShowStatusBar;
         mDispStyleBar = config.mGuiShowStyleBar;
         mDispMenu = config.mGuiShowMenu;
-        mAlwaysDot = config.mGuiAlwaysDotCommands;
         mAlwaysFlag = config.mGuiAlwaysFlagColumn;
         mSoftSpaceDots = config.mGuiSoftSpaceDots;
 

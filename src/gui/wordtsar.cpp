@@ -1254,15 +1254,9 @@ void cWordTsar::ReadConfig(void)
     mEditor->GetLayout()->SetNoteFont(NOTE_KIND_FOOTNOTE, config.GetFootnoteFontDescriptor().value_or("")) ;
     mEditor->GetLayout()->SetNoteFont(NOTE_KIND_ENDNOTE, config.GetEndnoteFontDescriptor().value_or("")) ;
 
-    // Show controls
-    if (config.mShowControls)
-    {
-        mEditor->SetShowControls(SHOW_ALL) ;
-    }
-    else
-    {
-        mEditor->SetShowControls(SHOW_NONE) ;
-    }
+    // Command tags, and dot commands without them
+    mEditor->mAlwaysDot = config.mGuiAlwaysDotCommands ;
+    mEditor->SetCommandTags(config.mShowControls) ;
 
     // Helper: convert sRGB to QColor (opaque)
     auto toQColor = [](sRGB c) { return QColor(c.r, c.g, c.b) ; } ;
@@ -1358,11 +1352,6 @@ void cWordTsar::ReadConfig(void)
     mEditor->mDispStatusBar = config.mGuiShowStatusBar ;
     mEditor->mDispStyleBar = config.mGuiShowStyleBar ;
     mEditor->mDispMenu = config.mGuiShowMenu ;
-    mEditor->mAlwaysDot = config.mGuiAlwaysDotCommands ;
-    if (mEditor->GetShowControls() == SHOW_DOT && mEditor->mAlwaysDot == false)
-    {
-        mEditor->SetShowDot(false) ;
-    }
     mEditor->mAlwaysFlag = config.mGuiAlwaysFlagColumn ;
     mEditor->mSoftSpaceDots = config.mGuiSoftSpaceDots ;
 
@@ -1404,9 +1393,6 @@ void cWordTsar::WriteConfig(void)
         return { static_cast<short>(c.red()), static_cast<short>(c.green()), static_cast<short>(c.blue()) } ;
     } ;
 
-    // Show controls
-    config.mShowControls = (mEditor->GetShowControls() == SHOW_ALL) ;
-
     // GUI colors
     config.mGuiBackground = fromQColor(mEditor->GetBGroundColour()) ;
     config.mGuiForeground = fromQColor(mEditor->GetTextColour()) ;
@@ -1427,25 +1413,15 @@ void cWordTsar::WriteConfig(void)
     config.mWindowWidth = wsize.width() ;
     config.mWindowHeight = wsize.height() ;
 
-    // Help level (WordStar 7 manual's "Change Help Level", 0-4): unlike
+    // Screen settings. Help level (WordStar 7 manual's "Change Help Level", 0-4): unlike
     // mHelpDisplay, which also carries momentary chord-submenu state
     // (HELP_CTRLM/K/P/Q/O), mHelpLevel only ever changes via
     // ChangeHelpLevel() (F1 F1 or the Preferences dialog), so it's always
     // safe to persist directly.
-    config.mGuiShowHelp = mEditor->mHelpLevel ;
+    mEditor->HarvestScreenSettings(config) ;
 
     // Measurement units
     config.mMeasurement = mEditor->GetMeasurement() ;
-
-    // Display flags
-    config.mGuiShowRuler = mEditor->mDispRuler ;
-    config.mGuiShowScrollBar = mEditor->mDispScrollBar ;
-    config.mGuiShowStatusBar = mEditor->mDispStatusBar ;
-    config.mGuiShowStyleBar = mEditor->mDispStyleBar ;
-    config.mGuiShowMenu = mEditor->mDispMenu ;
-    config.mGuiAlwaysDotCommands = mEditor->mAlwaysDot ;
-    config.mGuiAlwaysFlagColumn = mEditor->mAlwaysFlag ;
-    config.mGuiSoftSpaceDots = mEditor->mSoftSpaceDots ;
 
     // Code page
     config.mCodePage = mEditor->GetCodePage() ;

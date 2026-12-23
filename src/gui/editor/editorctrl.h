@@ -38,6 +38,7 @@
 #include "src/input/inputhandler.h"
 
 // Forward declarations
+class cConfig;
 class cFile;
 class cWordTsar;
 class cRulerCtrl;
@@ -244,6 +245,7 @@ public:
     // --- Main window integration ---
     void Preferences(void) override;
     void ToggleFullscreen(void) override;
+    void HarvestScreenSettings(cConfig& config) const;      // screen settings of the running program into config
     void SystemPreferences(void);
     void SetAutoSaveInterval(int seconds);
     void SetFrame(cWordTsar* frame);

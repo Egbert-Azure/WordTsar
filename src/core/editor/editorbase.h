@@ -493,6 +493,8 @@ public:
     void SetFont(const std::string& font);
     std::string GetFont(void) const;
     void SetShowControls(eShowControl show);
+    eShowControl TagsOffShowControl(void) const;   // display mode with command tags (^OD) off
+    bool SetCommandTags(bool on);                   // returns true if the display mode changed
     eShowControl GetShowControls(void) const;
     bool SoftSpaceDotsShown(void) const;
     void SetShowDot(bool show);

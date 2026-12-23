@@ -7129,6 +7129,45 @@ eShowControl cEditorBase::GetShowControls(void) const
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return SHOW_DOT when dot commands are always shown, else SHOW_NONE
+///
+/// @brief
+/// The display mode with command tags (^OD) off.
+///
+/////////////////////////////////////////////////////////////////////////////
+eShowControl cEditorBase::TagsOffShowControl(void) const
+{
+    return (mAlwaysDot == true) ? SHOW_DOT : SHOW_NONE;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  on [in] true to show command tags
+///
+/// @return true if the display mode changed and the document needs a layout
+///
+/// @brief
+/// Sets the display mode for command tags on or off. Page view shows none;
+/// the mode set here is the one continuous view goes back to.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::SetCommandTags(bool on)
+{
+    eShowControl show = (on == true) ? SHOW_ALL : TagsOffShowControl();
+    if (mDisplaySettings.mode == DISPLAY_PAGE)
+    {
+        mSavedShowControl = show;
+        mDisplaySettings.showControl = show;
+        return false;
+    }
+
+    bool changed = (GetShowControls() != show);
+    SetShowControls(show);
+    return changed;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  show [in] true to show dot commands, false to hide
 ///
 /// @return nothing

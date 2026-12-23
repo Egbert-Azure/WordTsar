@@ -8450,7 +8450,7 @@ TEST_CASE("P3.2: Inserted tabs have zeroed size fields")
 // P3.5: SETTINGS
 /////////////////////////////////////////////////////////////////////////////
 
-TEST_CASE("P3.5: ToggleShowControl - Cycle through display modes")
+TEST_CASE("P3.5: ToggleShowControl - command tags on and off")
 {
     ensureQApplication();
 
@@ -8466,59 +8466,22 @@ TEST_CASE("P3.5: ToggleShowControl - Cycle through display modes")
     doc->Insert("Regular text\r");
     layout->LayoutDocument(doc);
 
-    SUBCASE("Cycle from SHOW_ALL to SHOW_DOT")
+    SUBCASE("Dot Commands: Always On leaves dot commands when the tags go off")
     {
-        // Set initial mode to SHOW_ALL
+        editor.mAlwaysDot = true;
         layout->SetShowControl(SHOW_ALL);
-        CHECK(layout->GetShowControl() == SHOW_ALL);
-
-        // Toggle to next mode
         editor.ToggleShowControl();
-
-        // Should now be SHOW_DOT
         CHECK(layout->GetShowControl() == SHOW_DOT);
-    }
-
-    SUBCASE("Cycle from SHOW_DOT to SHOW_NONE")
-    {
-        // Set initial mode to SHOW_DOT
-        layout->SetShowControl(SHOW_DOT);
-        CHECK(layout->GetShowControl() == SHOW_DOT);
-
-        // Toggle to next mode
         editor.ToggleShowControl();
-
-        // Should now be SHOW_NONE
-        CHECK(layout->GetShowControl() == SHOW_NONE);
-    }
-
-    SUBCASE("Cycle from SHOW_NONE to SHOW_ALL")
-    {
-        // Set initial mode to SHOW_NONE
-        layout->SetShowControl(SHOW_NONE);
-        CHECK(layout->GetShowControl() == SHOW_NONE);
-
-        // Toggle to next mode
-        editor.ToggleShowControl();
-
-        // Should now be SHOW_ALL
         CHECK(layout->GetShowControl() == SHOW_ALL);
     }
 
-    SUBCASE("Full cycle through all modes")
+    SUBCASE("Dot Commands with command tags go off with them")
     {
-        // Start at SHOW_ALL
+        editor.mAlwaysDot = false;
         layout->SetShowControl(SHOW_ALL);
-
-        // First toggle: SHOW_ALL to SHOW_DOT
-        editor.ToggleShowControl();
-        CHECK(layout->GetShowControl() == SHOW_DOT);
-
-        // Second toggle: SHOW_DOT to SHOW_NONE
         editor.ToggleShowControl();
         CHECK(layout->GetShowControl() == SHOW_NONE);
-
-        // Third toggle: SHOW_NONE to SHOW_ALL (back to start)
         editor.ToggleShowControl();
         CHECK(layout->GetShowControl() == SHOW_ALL);
     }
@@ -20079,4 +20042,49 @@ TEST_CASE("Replace all takes a match directly after a replacement")
 
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "catalogcatalog catalog");
     CHECK(editor.mMessage == "Replaced 3 items");
+}
+
+
+TEST_CASE("OK in System Preferences keeps the command tags and screen settings of the running program")
+{
+    ensureQApplication();
+
+    cConfig saved;
+    saved.Load();
+    cConfig config = saved;
+    config.mShowControls = true;
+    config.mGuiAlwaysDotCommands = true;
+    config.mGuiAlwaysFlagColumn = true;
+    config.mGuiShowHelp = 3;
+    config.mGuiShowRuler = true;
+    config.Save();
+
+    cEditorCtrl editor;
+    editor.mAlwaysDot = false;
+    editor.mAlwaysFlag = false;
+    editor.mHelpLevel = 1;
+    editor.mDispRuler = false;
+    editor.SetShowControls(SHOW_NONE);
+
+    const char* testing = std::getenv("QT_TESTING");
+    const std::string oldTesting = testing != nullptr ? testing : "";
+    unsetenv("QT_TESTING");
+    QTimer::singleShot(0, [&]()
+    {
+        QDialog* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog != nullptr)
+        {
+            dialog->accept();
+        }
+    });
+    editor.SystemPreferences();
+    setenv("QT_TESTING", oldTesting.c_str(), 1);
+
+    CHECK(editor.GetShowControls() == SHOW_NONE);
+    CHECK(editor.mAlwaysDot == false);
+    CHECK(editor.mAlwaysFlag == false);
+    CHECK(editor.mHelpLevel == 1);
+    CHECK(editor.mDispRuler == false);
+
+    saved.Save();
 }
