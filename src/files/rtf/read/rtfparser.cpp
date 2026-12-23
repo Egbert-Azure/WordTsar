@@ -2170,12 +2170,17 @@ void cRTFParser::GetHeaderFooter(cRTFGroup *group, const std::string &type)
 /// @param  index [in] - child where a header or footer line starts
 ///
 /// @return true when cRTFWriter marked the line as never set (\*\wsnoline)
+///         or as already written in an earlier group (\*\wssame)
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cRTFParser::IsMissingHeaderLine(cRTFGroup *group, size_t index)
 {
-    return index < group->mChildren.size() && group->mChildren[index]->mType == eRTFTypeGroup &&
-           static_cast<cRTFGroup *>(group->mChildren[index])->GetType() == "wsnoline" ;
+    if(index >= group->mChildren.size() || group->mChildren[index]->mType != eRTFTypeGroup)
+    {
+        return false ;
+    }
+    const std::string type = static_cast<cRTFGroup *>(group->mChildren[index])->GetType() ;
+    return type == "wsnoline" || type == "wssame" ;
 }
 
 
@@ -2254,6 +2259,17 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
     for(size_t loop = 0; loop < group->mChildren.size(); loop++)
     {
         cRTFElement *child = group->mChildren[loop] ;
+
+        if(mHeaderLineMissing)
+        {
+            // nothing of the line counts but its end
+            if(child->mType != eRTFTypeControlWord ||
+               (static_cast<cRTFControlWord *>(child)->mWord != "par" &&
+                static_cast<cRTFControlWord *>(child)->mWord != "line"))
+            {
+                continue ;
+            }
+        }
 
         switch(child->mType)
         {

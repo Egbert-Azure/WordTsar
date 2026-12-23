@@ -53,6 +53,7 @@ struct sRTFHeaderFooter
     sRTFParaFormat paraformat ;
     POSITION_T docStartPos ;    ///< document position where text content starts (for control code lookup)
     bool set = false ;          ///< the line has had text; empty again it is still written
+    bool written = false ;      ///< written as it is, and no body text since
 } ;
 
 
@@ -88,6 +89,7 @@ private :
     void CreateHeadersFooters(int index, enum eHeaderFooter which, std::string &rest, int prefixLen) ;
     std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &HeaderFooterLines(enum eHeaderFooter which) ;
     void WriteHeadersFooters(void) ;
+    void ForgetWrittenHeaders(void) ;
 
     void ControlWord(const std::string &control) ;
     void ControlWord(const std::string &control, const long parameter) ;

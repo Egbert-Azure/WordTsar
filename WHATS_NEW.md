@@ -25,7 +25,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a comment line (.. or .ig) saved as RTF came back as .<<< COMMENT >>> joined to the next line. It comes back as a .. line with its text and tabs. A brace or an umlaut in a comment no longer damages the RTF file.
 - Fixed: a document that does not end in a line break got a space at its end when it was saved as RTF.
 - Fixed: an emoji saved as RTF came back as another character. After a character made of several parts, such as a family emoji, a tab or a bold or italic code later in the paragraph could be lost.
-- Fixed: a header or footer of several lines saved as RTF came back with its first lines repeated, and .h5 after .h2 came back as .h3. The lines keep their numbers now.
+- Fixed: a header or footer of several lines saved as RTF came back with its first lines repeated, and .h5 after .h2 came back as .h3. The lines keep their numbers now, and another dot line between them, such as .hm, no longer repeats them.
 - Fixed: a left-aligned header or footer saved as RTF could come back centered.
 - Fixed: a Word or RTF file with many thousands of nested elements or groups crashed WordTsar. RTF groups nested deeper than 1,000 are left out, and the message after opening names them.
 - Fixed: in WordTsar.app, the & in a file or folder name was missing in the Recent Files menu.
@@ -127,6 +127,7 @@ Release history for WordTsar, in reverse chronological order.
 - A Wingdings symbol from a Word file can be lost when the document is saved as WordStar.
 - In a long document the page layout can stop early after edits.
 - In ws, ^QX can stop short of the last visible line after ^Z.
+- After lines are inserted above a .pn, the page number shown on the screen can stay the old one until the next full layout.
 - At help level 0, block commands still work on a hidden block.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods

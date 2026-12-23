@@ -345,7 +345,7 @@ private:
     bool mInHeaderFooter ;          ///< true while processing header/footer destination
     int mHeaderLineNum ;            ///< current header line number (1-5)
     std::string mHeaderPrefix ;     ///< dot command prefix (.h, .he, .ho, .f, .fe, .fo)
-    bool mHeaderLineMissing ;       ///< true while the current line is one cRTFWriter marked as never set
+    bool mHeaderLineMissing ;       ///< true while the current line is one cRTFWriter marked as never set or repeated
     bool mHeaderNeedAlignTab ;      ///< true until alignment tab emitted for current line
 
     // Unicode/codepage handling

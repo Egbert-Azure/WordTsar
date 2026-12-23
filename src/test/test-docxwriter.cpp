@@ -839,6 +839,29 @@ TEST_CASE("RTF round trip - header and footer lines keep their numbers and are n
 }
 
 
+TEST_CASE("RTF round trip - a dot line between header or footer lines does not repeat them")
+{
+    const std::vector<std::pair<std::string, std::string>> documents = {
+        { ".h1 A\r.hm 2\r.h2 B\rBody\r", ".h1 A\n.h2 B\n" },
+        { ".f1 A \r.mt 1\r.f2 \x02" "B\x02\r.mb 1\r.f1 C\rBody\r", ".f1 A \n.f2 B\n.f1 C\n" },
+        { ".h1 A\r.h3 B # x\r.. note\r.h2 C\r.pa\r.h5 D\rBody\r", ".h1 A\n.h3 B # x\n.h2 C\n.h5 D\n" } } ;
+    for (const auto& [document, expected] : documents)
+    {
+        CAPTURE(document) ;
+        std::string headers ;
+        std::string rest ;
+        for (std::string line : RTFRoundTrip(document))
+        {
+            line.erase(std::remove(line.begin(), line.end(), '\t'), line.end()) ;         // the alignment tab
+            (line.rfind(".h1", 0) == 0 || line.rfind(".h2", 0) == 0 || line.rfind(".h3", 0) == 0 ||
+             line.rfind(".h5", 0) == 0 || line.rfind(".f1", 0) == 0 || line.rfind(".f2", 0) == 0 ? headers : rest) += line ;
+        }
+        CHECK(headers == expected) ;
+        CHECK(rest.find("Body\n") != std::string::npos) ;
+    }
+}
+
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// The writer is built in memory filled with zeros, so a field it does not

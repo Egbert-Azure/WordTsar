@@ -564,6 +564,7 @@ void cRTFWriter::CreateBlock(POSITION_T start, POSITION_T end)
     mGroupCount = groups ;
     mNewLine = true ;
     mPendingHeaders.clear() ;
+    ForgetWrittenHeaders() ;
 
     BlockFormat() ;
 
@@ -595,6 +596,7 @@ void cRTFWriter::CreateBlock(POSITION_T start, POSITION_T end)
                 text.pop_back() ;
             }
             WriteHeadersFooters() ;
+            ForgetWrittenHeaders() ;
             CreateText(text, paragraphEnd) ;
         }
     }
@@ -1017,6 +1019,7 @@ void cRTFWriter::CreateRTF(void)
         if (text[0] != '.')
         {
             WriteHeadersFooters() ;
+            ForgetWrittenHeaders() ;
             CreateText(text) ;
         }
         else
@@ -1748,6 +1751,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
         line.paraformat = paragraph ;
         line.docStartPos = contentDocPos ;
         line.set = true ;
+        line.written = false ;
         mHeaderStored = true ;
         if (std::find(mPendingHeaders.begin(), mPendingHeaders.end(), which) == mPendingHeaders.end())
         {
@@ -1797,8 +1801,9 @@ std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &cRTFWriter::HeaderFooterLines(e
 /// @brief
 /// Writes one RTF group for each header and footer changed since the last
 /// call, with all its lines. A line that was never set, in front of one that
-/// was, is an empty paragraph marked with \*\wsnoline: cRTFParser makes no
-/// dot command of it.
+/// was, is an empty paragraph marked with \*\wsnoline, and a line already
+/// written since the last body text is marked with \*\wssame: cRTFParser
+/// makes no dot command of either.
 /////////////////////////////////////////////////////////////////////////////
 void cRTFWriter::WriteHeadersFooters(void)
 {
@@ -1852,12 +1857,20 @@ void cRTFWriter::WriteHeadersFooters(void)
                 ControlWord("par") ;
                 continue ;
             }
+            if (lines[loop].written == true)
+            {
+                StartGroup() ;
+                ControlWord("*") ;
+                ControlWord("wssame") ;
+                EndGroup() ;
+            }
             ControlWord("pard") ;
             ControlWord("plain") ;
             paragraph = lines[loop].paraformat ;
             ParagraphFormat() ;
             mCurrentPosition = lines[loop].docStartPos ;
             CreateText(lines[loop].text, loop < last) ;
+            lines[loop].written = true ;
         }
         EndGroup() ;
     }
@@ -1865,6 +1878,27 @@ void cRTFWriter::WriteHeadersFooters(void)
     mPendingHeaders.clear() ;
     mCurrentPosition = savedPos ;
     paragraph = para ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Body text follows: the next header or footer group holds its lines in
+/// full, none marked with \*\wssame.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFWriter::ForgetWrittenHeaders(void)
+{
+    for (eHeaderFooter which : { HEADER_BOTH, HEADER_EVEN, HEADER_ODD, FOOTER_BOTH, FOOTER_EVEN, FOOTER_ODD })
+    {
+        for (sRTFHeaderFooter &line : HeaderFooterLines(which))
+        {
+            line.written = false ;
+        }
+    }
 }
 
 
