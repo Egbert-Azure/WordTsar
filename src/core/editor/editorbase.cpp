@@ -4100,7 +4100,7 @@ void cEditorBase::GotoLastFindandReplace(void)
 ///
 /// @param  request [in] Find or Replace answer
 ///
-/// @return the option letters in the order B G R N U W ?
+/// @return the option letters in the order B G R N U M W ?
 ///
 /////////////////////////////////////////////////////////////////////////////
 std::string FindOptionLetters(const sFindRequest& request)
@@ -4126,6 +4126,10 @@ std::string FindOptionLetters(const sFindRequest& request)
     {
         letters += 'U';
     }
+    if (request.maintainCase == true)
+    {
+        letters += 'M';
+    }
     if (request.wholeWord == true)
     {
         letters += 'W';
@@ -4148,6 +4152,7 @@ void ApplyFindOptionLetters(const std::string& letters, sFindRequest& request)
 {
     request.backward = false;
     request.ignoreCase = false;
+    request.maintainCase = false;
     request.wholeWord = false;
     request.wildcard = false;
     request.dontAsk = false;
@@ -4162,6 +4167,7 @@ void ApplyFindOptionLetters(const std::string& letters, sFindRequest& request)
             case 'R': request.scope = 2;         break;
             case 'N': request.dontAsk = true;    break;
             case 'U': request.ignoreCase = true; break;
+            case 'M': request.maintainCase = true; break;
             case 'W': request.wholeWord = true;  break;
             case '?': request.wildcard = true;   break;
             default:                             break;
@@ -4329,6 +4335,25 @@ POSITION_T cEditorBase::FindPrevToReplace(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  length [in] the found text's length, from the cursor
+///
+/// @return the text that replaces the found text; in its case when Maintain
+///         Case is on (cDocument::MatchCase())
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cEditorBase::ReplacementText(POSITION_T length)
+{
+    if ((mMaintainCase == false) || (mDocument == nullptr))
+    {
+        return mReplaceText;
+    }
+    POSITION_T pos = mDocument->GetPosition();
+    return mDocument->MatchCase(mDocument->GetPlainText(pos, pos + length, "\n"), mReplaceText);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @brief
 /// ^QA: asks for the search and replacement text and options, then replaces
 /// the next occurrence, or every occurrence in the entire file (G) or the
@@ -4352,6 +4377,7 @@ void cEditorBase::Replace(void)
     request.wholeWord = mWholeWord;
     request.wildcard = mWildCard;
     request.dontAsk = (mReplaceAsk == false);
+    request.maintainCase = mMaintainCase;
     request.scope = 0;
 
     if ((RequestFind(request, true) == false) || (request.text.empty() == true))
@@ -4366,6 +4392,7 @@ void cEditorBase::Replace(void)
     mWholeWord = request.wholeWord;
     mWildCard = request.wildcard;
     mReplaceAsk = (request.dontAsk == false);
+    mMaintainCase = request.maintainCase;
     mReplaceScope = request.scope;
     mWholeFile = false;
     mReplaceSize = static_cast<POSITION_T>(mSearchText.length());

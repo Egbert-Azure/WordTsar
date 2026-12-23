@@ -105,6 +105,7 @@ struct sReplaceOptions
     bool backward = false;
     bool wildcard = false;
     bool dontAsk = false;
+    bool maintainCase = false;
     int scope = 0;          // 0 = next, 1 = entire file, 2 = rest of file
     bool ok = false;
 };

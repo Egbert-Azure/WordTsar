@@ -6512,8 +6512,9 @@ bool cEditorCtrl::ReplaceAgain(bool noquery)
                 // 2. Insert the replacement text
                 // Batch wraps Delete + Insert (2 notifications) into one visual update
                 BeginBatchUpdate() ;
+                const std::string replacement = ReplacementText(mReplaceSize);
                 Delete(mDocument->GetPosition(), mReplaceSize);
-                mDocument->Insert(mReplaceText.c_str());
+                mDocument->Insert(replacement);
                 EndBatchUpdate() ;
             }
         }
@@ -6604,8 +6605,9 @@ bool cEditorCtrl::ReplaceAgain(bool noquery)
                 // Perform replacement
                 // Batch wraps Delete + Insert (2 notifications) into one visual update
                 BeginBatchUpdate() ;
+                const std::string replacement = ReplacementText(mReplaceSize);
                 Delete(mDocument->GetPosition(), mReplaceSize);
-                mDocument->Insert(mReplaceText.c_str());
+                mDocument->Insert(replacement);
                 mDocument->SetPosition(fpos);
                 EndBatchUpdate() ;
             }
@@ -6640,6 +6642,7 @@ bool cEditorCtrl::PromptReplace(sFindRequest& request)
     findandreplace.setupUi(&dialog);
     findandreplace.mFind->setFocus();
     findandreplace.mNextOccurance->setChecked(true);
+    findandreplace.mMaintCase->setChecked(request.maintainCase);
 
     // Pre-populate with previous search/replace text if available
     if (!request.text.empty())
@@ -6663,6 +6666,7 @@ bool cEditorCtrl::PromptReplace(sFindRequest& request)
     request.wildcard = findandreplace.mUseWildCard->isChecked();
     request.wholeWord = findandreplace.mWholeWords->isChecked();
     request.dontAsk = findandreplace.mDontAsk->isChecked();
+    request.maintainCase = findandreplace.mMaintCase->isChecked();
     request.scope = 0;
     if (findandreplace.mGlobal->isChecked())
     {

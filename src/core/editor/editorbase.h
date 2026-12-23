@@ -86,7 +86,8 @@ struct sStatus
 /// @brief
 /// Answer to a Find or Find and Replace prompt. The options are the WS7
 /// option letters: B backward, G entire file, R rest of file (Replace),
-/// N replace without asking, U ignore case, W whole words, ? wildcard.
+/// N replace without asking, U ignore case, M maintain case (Replace),
+/// W whole words, ? wildcard.
 ///
 /////////////////////////////////////////////////////////////////////////////
 struct sFindRequest
@@ -95,6 +96,7 @@ struct sFindRequest
     std::string replace;            // Replacement text (Replace only)
     bool backward = false;          // B
     bool ignoreCase = false;        // U
+    bool maintainCase = false;      // M (Replace only)
     bool wholeWord = false;         // W
     bool wildcard = false;          // ?
     bool dontAsk = false;           // N
@@ -560,6 +562,9 @@ protected:
     // Find and Replace prompt: request holds the current values on entry
     bool RequestFind(sFindRequest& request, bool replace);
 
+    // Replacement for the length characters at the cursor, in their case when Maintain Case is on
+    std::string ReplacementText(POSITION_T length);
+
     // Start position for the next FindNext/FindPrev call; clears mSearchFromCursor
     POSITION_T NextSearchStart(void);
     POSITION_T FindPrevToReplace(void);
@@ -718,6 +723,7 @@ public:
     bool mCaseCmp;                      // Case-sensitive search
     bool mSearchBackwards;              // Search direction (forward/backward)
     bool mWildCard;                     // Use wildcard matching
+    bool mMaintainCase = false;         // Replace in the found text's case
     bool mWholeWord;                    // Match whole words only
     bool mWholeFile;                    // Search entire file
     bool mSearchFromCursor;             // Next search includes a match at the cursor

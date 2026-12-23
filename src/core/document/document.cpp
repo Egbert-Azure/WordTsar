@@ -5284,6 +5284,42 @@ size_t cDocument::GraphemeCount(const std::string &text, std::vector<POSITION_T>
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  found [in] the text found, whose case to keep
+/// @param  text  [in] the replacement text
+///
+/// @return the replacement in all capitals when the found text is, with a
+///         first capital when the found text starts with one, else as typed
+///
+/// @brief
+/// Find and Replace "Maintain Case".
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cDocument::MatchCase(const std::string &found, const std::string &text)
+{
+    if (found == UpperCase(found) && found != LowerCase(found))
+    {
+        return UpperCase(text) ;
+    }
+
+    std::vector<std::string> foundGraphemes = SplitGraphemes(found) ;
+    std::vector<std::string> textGraphemes = SplitGraphemes(text) ;
+    if (foundGraphemes.empty() || textGraphemes.empty())
+    {
+        return text ;
+    }
+
+    const std::string &first = foundGraphemes.front() ;
+    if (first != UpperCase(first) || first == LowerCase(first))
+    {
+        return text ;
+    }
+    textGraphemes.front() = UpperCase(textGraphemes.front()) ;
+    return std::accumulate(textGraphemes.begin(), textGraphemes.end(), std::string()) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  text [in] UTF-8 text
 ///
 /// @return std::vector<std::string> - the text's graphemes, in order, cut

@@ -1394,10 +1394,19 @@ sReplaceOptions ReplaceDialog(iWSDialogHost* host, const sReplaceOptions& initia
     askRect.row = rect.row + 7;
     askRect.col = rect.col + 2;
     askRect.rows = 1;
-    askRect.cols = 30;
+    askRect.cols = 22;
     auto askBox = std::make_unique<cCheckBox>(askRect, "Don't Ask", BoolToTri(initial.dontAsk));
     cCheckBox* askPtr = askBox.get();
     dialog.AddWidget(std::move(askBox));
+
+    sRect maintainRect;
+    maintainRect.row = rect.row + 7;
+    maintainRect.col = rect.col + 26;
+    maintainRect.rows = 1;
+    maintainRect.cols = 22;
+    auto maintainBox = std::make_unique<cCheckBox>(maintainRect, "Maintain Case", BoolToTri(initial.maintainCase));
+    cCheckBox* maintainPtr = maintainBox.get();
+    dialog.AddWidget(std::move(maintainBox));
 
     sRect scopeRect;
     scopeRect.row = rect.row + 9;
@@ -1444,6 +1453,7 @@ sReplaceOptions ReplaceDialog(iWSDialogHost* host, const sReplaceOptions& initia
         options.backward = TriToBool(backPtr);
         options.wildcard = TriToBool(wildPtr);
         options.dontAsk = TriToBool(askPtr);
+        options.maintainCase = TriToBool(maintainPtr);
         options.scope = scopePtr->GetSelectedValue();
         options.ok = true;
     }

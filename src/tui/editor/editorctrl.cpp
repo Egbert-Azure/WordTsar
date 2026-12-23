@@ -2869,8 +2869,9 @@ bool cWSEditorCtrl::ReplaceAgain(bool noquery)
             if (rep == true)
             {
                 BeginBatchUpdate();
+                const std::string replacement = ReplacementText(mReplaceSize);
                 Delete(mDocument->GetPosition(), mReplaceSize);
-                mDocument->Insert(mReplaceText.c_str());
+                mDocument->Insert(replacement);
                 EndBatchUpdate();
             }
         }
@@ -2935,8 +2936,9 @@ bool cWSEditorCtrl::ReplaceAgain(bool noquery)
             if (rep == true)
             {
                 BeginBatchUpdate();
+                const std::string replacement = ReplacementText(mReplaceSize);
                 Delete(mDocument->GetPosition(), mReplaceSize);
-                mDocument->Insert(mReplaceText.c_str());
+                mDocument->Insert(replacement);
                 mDocument->SetPosition(fpos);
                 EndBatchUpdate();
             }
@@ -2966,6 +2968,7 @@ bool cWSEditorCtrl::PromptReplace(sFindRequest& request)
     initial.replace = request.replace;
     initial.scope = request.scope;
     initial.dontAsk = request.dontAsk;
+    initial.maintainCase = request.maintainCase;
     initial.wholeWord = request.wholeWord;
     initial.ignoreCase = request.ignoreCase;
     initial.backward = request.backward;
@@ -2984,6 +2987,7 @@ bool cWSEditorCtrl::PromptReplace(sFindRequest& request)
     request.backward = result.backward;
     request.wildcard = result.wildcard;
     request.dontAsk = result.dontAsk;
+    request.maintainCase = result.maintainCase;
     request.scope = result.scope;
     return true;
 }

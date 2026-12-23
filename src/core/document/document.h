@@ -520,6 +520,7 @@ public:
     std::string NormalizeToUTF8(const std::u32string &str32) ;
     std::string LowerCase(const std::string &str) ;
     std::string UpperCase(const std::string &str) ;
+    std::string MatchCase(const std::string &found, const std::string &text) ;  // text in the case of found
     std::string TitleCase(const std::string &str) ;
     std::string SentenceCase(const std::string &str) ;
 

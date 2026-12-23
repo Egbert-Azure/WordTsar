@@ -44,6 +44,7 @@
 #include "src/core/utils/config.h"
 #include <QMetaObject>
 #include <QPaintEvent>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QCryptographicHash>
 #include <QFile>
@@ -20152,4 +20153,47 @@ TEST_CASE("A hidden block is protected with a message except at help level 0")
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "twoone ");
     CHECK(doc->mBlockHidden == false);
     CHECK(editor.mMessage.empty());
+}
+
+
+TEST_CASE("Maintain Case in Find and Replace gives the new text the case of the old")
+{
+    ensureQApplication();
+
+    class cMessageEditor : public cEditorCtrl
+    {
+    public:
+        void ShowMessage(const std::string& /*title*/, const std::string& /*message*/) override {}
+    };
+
+    cMessageEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("cat Cat CAT");
+
+    const char* testing = std::getenv("QT_TESTING");
+    const std::string oldTesting = testing != nullptr ? testing : "";
+    unsetenv("QT_TESTING");
+    QTimer::singleShot(0, [&]()
+    {
+        QDialog* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog != nullptr)
+        {
+            dialog->findChild<QLineEdit*>("mFind")->setText("cat");
+            dialog->findChild<QLineEdit*>("mReplace")->setText("dog");
+            dialog->findChild<QAbstractButton*>("mIgnoreCase")->setChecked(true);
+            dialog->findChild<QAbstractButton*>("mMaintCase")->setChecked(true);
+            dialog->findChild<QAbstractButton*>("mDontAsk")->setChecked(true);
+            dialog->findChild<QAbstractButton*>("mGlobal")->setChecked(true);
+            dialog->accept();
+        }
+    });
+    editor.Replace();
+    setenv("QT_TESTING", oldTesting.c_str(), 1);
+
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "dog Dog DOG");
+
+    // the option letter macros use
+    sFindRequest request;
+    ApplyFindOptionLetters("UM", request);
+    CHECK(FindOptionLetters(request).find('M') != std::string::npos);
 }

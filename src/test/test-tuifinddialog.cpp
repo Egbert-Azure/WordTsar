@@ -366,6 +366,7 @@ TEST_CASE("TUI Find and Replace dialog - WordStar 7 wording")
     CHECK(host.Shows("Don't Ask"));
     CHECK(host.Shows("Whole Words"));
     CHECK(host.Shows("Ignore Case (U)"));
+    CHECK(host.Shows("Maintain Case"));
     CHECK(host.Shows("Backward"));
     CHECK(host.Shows("Use ? Wildcard Character"));
     CHECK(host.RightBorderIntact());
@@ -1010,4 +1011,20 @@ TEST_CASE("TUI Open File dialog - a wide folder line cut at an odd width splits 
     CHECK(host.RightBorderIntact());
 
     std::filesystem::remove_all(base);
+}
+
+
+TEST_CASE("TUI Find and Replace dialog - Maintain Case is returned")
+{
+    cEventHost host;
+    host.Type("cat");
+    for (int tabs = 0; tabs < 7; ++tabs)
+    {
+        host.Tab();
+    }
+    host.Type(" ");
+    wsdialogs::sReplaceOptions result = wsdialogs::ReplaceDialog(&host, wsdialogs::sReplaceOptions());
+    CHECK(result.find == "cat");
+    CHECK(result.maintainCase == true);
+    CHECK(result.dontAsk == false);
 }
