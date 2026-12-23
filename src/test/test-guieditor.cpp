@@ -19526,3 +19526,46 @@ TEST_CASE("GUI clipboard - a copy carries text and RTF with the bold run and pas
     CHECK(tabs == 1) ;
     CHECK(fonts == 1) ;
 }
+
+
+TEST_CASE("GUI editor - OK in System Preferences keeps an open document in its own folder")
+{
+    ensureQApplication();
+
+    std::filesystem::path dir = NewTempDir();
+    std::filesystem::create_directories(dir / "own");
+    std::filesystem::create_directories(dir / "default");
+    WriteFileBytes(dir / "own/doc.txt", "text\n");
+
+    cConfig saved;
+    saved.Load();
+    cConfig config = saved;
+    config.mDefaultDirectory = (dir / "default").string();
+    config.Save();
+
+    cEditorCtrl editor;
+    REQUIRE(editor.LoadFile((dir / "own/doc.txt").string()));
+
+    const char* testing = std::getenv("QT_TESTING");
+    const std::string oldTesting = testing != nullptr ? testing : "";
+    unsetenv("QT_TESTING");
+    bool accepted = false;
+    QTimer::singleShot(0, [&]()
+    {
+        QDialog* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog != nullptr)
+        {
+            accepted = true;
+            dialog->accept();
+        }
+    });
+    editor.SystemPreferences();
+    setenv("QT_TESTING", oldTesting.c_str(), 1);
+
+    CHECK(accepted);
+    CHECK(std::filesystem::path(editor.mFileDir) == dir / "own");
+
+    saved.Save();
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}

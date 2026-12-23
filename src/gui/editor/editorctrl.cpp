@@ -10084,7 +10084,8 @@ void cEditorCtrl::SystemPreferences(void)
         mShortName = config.mShortName;
         mLongName = config.mLongName;
 
-        if (!config.mDefaultDirectory.empty())
+        // Only an untitled document moves to the default folder
+        if (!mFileSet && !config.mDefaultDirectory.empty())
         {
             mFileDir = config.mDefaultDirectory;
         }

@@ -8,6 +8,12 @@ Release history for WordTsar, in reverse chronological order.
 
 - Fixed: saving a WordStar 5, 6 or 7 file lost its paragraph styles and its style library. Both apps now keep them and write them back unchanged, also after editing, undo and crash recovery. WordTsar does not show, apply or edit styles. A save as text, RTF or Word leaves them out, and the warning before such a save names them. A block pasted in WordTsar.app or appended with ^KW keeps its styles only if the other document has the same style library.
 
+### Merged from upstream WordTsar 0.5.1926
+
+**Fixes**
+
+- Fixed: OK in System Preferences moved an open document into the default folder in WordTsar.app, so the next save went there and could overwrite a file of the same name. The document now keeps its own folder; only an untitled document moves. In ws, OK in Preferences or System Preferences no longer stores the document's folder as the default folder.
+
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
 **Additions**

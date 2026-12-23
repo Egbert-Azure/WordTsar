@@ -321,7 +321,7 @@ int cWSWordTsar::Run(int argc, char* argv[])
     // Load persisted settings and apply them before opening any file.
     cConfig startupConfig;
     startupConfig.Load();
-    ApplyConfig(startupConfig, true);
+    ApplyConfig(startupConfig, true, true);
 
     // Preferences default font; without one the editor keeps Courier New 12.
     // The relayout refreshes the editor's cached column width.
@@ -533,7 +533,7 @@ void cWSWordTsar::HostRunModal(wordstartui::cDialog& dialog)
         mTestModalCount = mTestModalCount + 1;
         mTestModalScreen.Resize(mRows, mCols);
         dialog.Draw(mTestModalScreen, GetTheme());
-        dialog.SetResult(wordstartui::DIALOG_RESULT_CANCEL);
+        dialog.SetResult(mTestAcceptModals ? wordstartui::DIALOG_RESULT_OK : wordstartui::DIALOG_RESULT_CANCEL);
         return;
     }
 #endif
@@ -584,6 +584,13 @@ void cWSWordTsar::HostRunModalRaw(
     if (mTestCountModals == true)
     {
         mTestModalCount = mTestModalCount + 1;
+        if (mTestAcceptModals == true)
+        {
+            wordstartui::sInputEvent enter{};
+            enter.type = wordstartui::INPUT_TYPE_SPECIAL;
+            enter.special = wordstartui::SPECIAL_KEY_ENTER;
+            handle(enter);
+        }
         return;
     }
 #endif
@@ -915,11 +922,6 @@ void cWSWordTsar::OpenPreferences(void)
     cConfig config;
     config.Load();
 
-    // Seed from the editor's live state, as OpenSystemPreferences() does --
-    // otherwise ApplyConfig() below resets the file browser to the on-disk
-    // default directory, discarding wherever the user navigated this session.
-    config.mDefaultDirectory = mEditor->mFileDir;
-
     wordstartui::sTerminalSize size = HostScreenSize();
 
     sRect rect;
@@ -1048,13 +1050,15 @@ void cWSWordTsar::OpenPreferences(void)
     }
 
     // Apply to the live app + editor and persist.
-    ApplyConfig(config, false);
+    ApplyConfig(config, false, false);
     config.Save();
 }
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  cConfig& config [in] loaded configuration
+/// @param  config [in] loaded configuration
+/// @param  applyColors [in] true to set the editor colors as well
+/// @param  applyDirectory [in] true to go to the default directory as well
 ///
 /// @return nothing
 ///
@@ -1062,7 +1066,7 @@ void cWSWordTsar::OpenPreferences(void)
 /// Apply configuration to the editor colors, chrome visibility, and settings.
 ///
 /////////////////////////////////////////////////////////////////////////////
-void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors)
+void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors, bool applyDirectory)
 {
     mShowTitle = config.mTuiShowTitleBar;
     mShowMenu = config.mTuiShowMenu;
@@ -1106,9 +1110,11 @@ void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors)
     mEditor->mCaretBlinkRate = config.mCaretBlinkRate;
     mEditor->mAutoSaveIntervalSec = config.mAutoSaveInterval;
     mEditor->mDefaultFormat = config.mDefaultFormat;
+    if (applyDirectory == true)
     {
         // The Default Directory preference, or the directory ws was
-        // started from when it is empty.
+        // started from when it is empty. Only an untitled document moves
+        // to it.
         std::error_code ec;
         std::string startDir = config.mDefaultDirectory.empty() == false
             ? config.mDefaultDirectory
@@ -1117,7 +1123,10 @@ void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors)
         {
             startDir = cEditorBase::DefaultFileDir();
         }
-        mEditor->mFileDir = startDir;
+        if (mEditor->mFileSet == false)
+        {
+            mEditor->mFileDir = startDir;
+        }
         mBrowser.SetDirectory(startDir);
     }
     mEditor->mShortName = config.mShortName;
@@ -1301,11 +1310,11 @@ void cWSWordTsar::OpenSystemPreferences(void)
     config.mLongName = mEditor->mLongName;
     config.mTuiAlwaysDotCommands = mEditor->mAlwaysDot;
     config.mDefaultFormat = mEditor->mDefaultFormat;
-    config.mDefaultDirectory = mEditor->mFileDir;
+    const std::string storedDirectory = config.mDefaultDirectory;
 
     if (wsdialogs::SystemPreferences(this, config) == true)
     {
-        ApplyConfig(config, true);
+        ApplyConfig(config, true, config.mDefaultDirectory != storedDirectory);
         config.Save();
 
         // Rebuild the menu bar so its shortcut text matches the (possibly

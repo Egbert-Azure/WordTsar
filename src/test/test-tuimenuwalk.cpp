@@ -3629,3 +3629,45 @@ TEST_CASE("TUI - a status message does not follow a file opened from the Opening
     REQUIRE(app.TestInEditor() == true);
     CHECK(StatusMessage(app).empty() == true);
 }
+
+
+TEST_CASE("TUI settings dialogs - OK does not store the document's folder as the default folder")
+{
+    namespace fs = std::filesystem;
+    std::string pattern = (fs::temp_directory_path() / "wt-default-folder-XXXXXX").string();
+    REQUIRE(mkdtemp(pattern.data()) != nullptr);
+    const fs::path dir = pattern;
+    {
+        std::ofstream out(dir / "doc.txt", std::ios::binary);
+        out << "text\n";
+    }
+
+    cConfig saved;
+    saved.Load();
+    cConfig config = saved;
+    config.mDefaultDirectory = "";
+    config.Save();
+
+    cWSWordTsar app;
+    app.TestOpenFromOpening((dir / "doc.txt").string());
+    const std::string folder = app.TestGetEditor()->mFileDir;
+    wordstartui::cScreen screen;
+    screen.Resize(25, 80);
+    app.TestDraw(screen);
+    app.TestAcceptModals();
+
+    app.TestOpenPreferences();
+    config.Load();
+    CHECK(config.mDefaultDirectory == "");
+    CHECK(app.TestGetEditor()->mFileDir == folder);
+
+    app.TestOpenSystemPreferences();
+    config.Load();
+    CHECK(config.mDefaultDirectory == "");
+    CHECK(app.TestGetEditor()->mFileDir == folder);
+    CHECK(app.TestModalCount() == 2);
+
+    saved.Save();
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}

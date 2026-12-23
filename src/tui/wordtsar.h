@@ -101,7 +101,7 @@ public:
     void TestEnterEditor(void) { BuildMenus(); SetMode(APP_EDITOR); }
     // Screen row of the caret after the last TestDraw.
     int TestCaretRow(void) const;
-    void TestApplyConfig(cConfig& config) { ApplyConfig(config, true); }
+    void TestApplyConfig(cConfig& config) { ApplyConfig(config, true, true); }
     std::string TestTitleText(void) const { return TitleText(); }
     // Load a file the way the command line and the Opening screen do.
     void TestOpenFromOpening(const std::string& path);
@@ -160,6 +160,10 @@ public:
     // Modal dialogs are counted and cancelled instead of run.
     void TestCountModals(void) { mTestCountModals = true; }
     int TestModalCount(void) const { return mTestModalCount; }
+    // Modal dialogs are counted and answered with OK or Enter instead of run.
+    void TestAcceptModals(void) { mTestCountModals = true; mTestAcceptModals = true; }
+    void TestOpenPreferences(void) { OpenPreferences(); }
+    void TestOpenSystemPreferences(void) { OpenSystemPreferences(); }
     // The last counted cDialog, drawn at the screen size of the last TestDraw.
     const wordstartui::cScreen& TestModalScreen(void) const { return mTestModalScreen; }
     std::string TestAboutMessage(void) const { return AboutMessage(); }
@@ -220,7 +224,7 @@ private:
     void CheckCommandSignals(void);
     void OpenPreferences(void);
     void OpenSystemPreferences(void);
-    void ApplyConfig(cConfig& config, bool applyColors);
+    void ApplyConfig(cConfig& config, bool applyColors, bool applyDirectory);
     void WriteConfig(void);
     void OpenRecentFiles(void);
     // File > Open/Read: prompts for a file and replaces the whole current
@@ -337,6 +341,7 @@ private:
     bool mDropTypeAhead;                     // drop input until a read finds none
 #ifdef WORDTSAR_TUI_TEST_HOOKS
     bool mTestCountModals = false;
+    bool mTestAcceptModals = false;
     int mTestModalCount = 0;
     wordstartui::cScreen mTestModalScreen;
 #endif
