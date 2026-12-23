@@ -6017,10 +6017,12 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
     COORD_T baseBoxWidth = mBoxRight - mBoxLeft;
 
     // Safety clamp: prevent zero or negative wrap width from invalid margins
-    // Minimum 720 twips (0.5 inch) ensures word wrap always makes progress
-    if (baseBoxWidth < 720)
+    // Minimum 720 twips (0.5 inch) ensures word wrap always makes progress,
+    // also on a first line whose .pm is near or right of the right margin
+    const COORD_T minimumWidth = 720;
+    if (baseBoxWidth < minimumWidth)
     {
-        baseBoxWidth = 720;
+        baseBoxWidth = minimumWidth;
     }
 
     COORD_T firstLineWidth = baseBoxWidth;
@@ -6031,7 +6033,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
         COORD_T pm = mLayoutState->GetParagraphMargin();
         COORD_T lm = mLayoutState->GetLeftMargin();
         currentLine.pagex += (pm - lm);
-        firstLineWidth = mBoxRight - currentLine.pagex;
+        firstLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
     }
 
     COORD_T maxLineWidth = firstLineWidth;  // First line uses first line width
@@ -6108,7 +6110,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                         COORD_T pm = mLayoutState->GetParagraphMargin();
                         COORD_T lm = mLayoutState->GetLeftMargin();
                         currentLine.pagex += (pm - lm);
-                        maxLineWidth = mBoxRight - currentLine.pagex;
+                        maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                     }
 
                     // Recalculate tab stop from new line position
@@ -6256,7 +6258,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                     COORD_T pm = mLayoutState->GetParagraphMargin();
                     COORD_T lm = mLayoutState->GetLeftMargin();
                     currentLine.pagex += (pm - lm);
-                    maxLineWidth = mBoxRight - currentLine.pagex;
+                    maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                 }
 
                 // Push second part back to front of queue for reprocessing
@@ -6433,7 +6435,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                             COORD_T pm = mLayoutState->GetParagraphMargin();
                             COORD_T lm = mLayoutState->GetLeftMargin();
                             currentLine.pagex += (pm - lm);
-                            maxLineWidth = mBoxRight - currentLine.pagex;
+                            maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                         }
 
                         remainingSegments.push_front(seg2);
@@ -6560,7 +6562,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                             COORD_T pm = mLayoutState->GetParagraphMargin();
                             COORD_T lm = mLayoutState->GetLeftMargin();
                             currentLine.pagex += (pm - lm);
-                            maxLineWidth = mBoxRight - currentLine.pagex;
+                            maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                         }
 
                         // Push segments back to front of queue for reprocessing
@@ -6645,7 +6647,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                             COORD_T pm = mLayoutState->GetParagraphMargin();
                             COORD_T lm = mLayoutState->GetLeftMargin();
                             currentLine.pagex += (pm - lm);
-                            maxLineWidth = mBoxRight - currentLine.pagex;
+                            maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                         }
                     }
                     else
@@ -6679,7 +6681,7 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                             COORD_T pm = mLayoutState->GetParagraphMargin();
                             COORD_T lm = mLayoutState->GetLeftMargin();
                             currentLine.pagex += (pm - lm);
-                            maxLineWidth = mBoxRight - currentLine.pagex;
+                            maxLineWidth = std::max<COORD_T>(mBoxRight - currentLine.pagex, minimumWidth);
                         }
 
                         // Push overflowing segment back to queue for

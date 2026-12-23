@@ -65,6 +65,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a blank line inserted above other blank lines could stop the page layout early, so the pages below stayed as they were.
 - Fixed: the page break of a .cp was lost when the paragraph after it was edited.
 - Fixed: a .pn that was edited into text or deleted kept its page number, and editing an earlier .pn could hide a later one, until the next full layout.
+- Fixed: a paragraph whose .pm is at or right of the right margin did not wrap and ran off the page.
 
 **Known**
 

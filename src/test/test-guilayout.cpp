@@ -2042,3 +2042,22 @@ TEST_CASE("Layout: .pa marks its own paragraph")
     layout.LayoutParagraph(0);
     CHECK(layout.GetParagraphLayout(0)->pageBreak == false);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// A first line whose .pm is right of .rm still wraps.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: a paragraph margin right of the right margin still wraps")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert(".rm 2i\r.pm 3i\rone two three four five six seven eight nine ten eleven twelve thirteen\r");
+    layout.LayoutDocument(&doc);
+    CHECK(layout.GetParagraphLayout(2)->lines.size() > 1);
+}
