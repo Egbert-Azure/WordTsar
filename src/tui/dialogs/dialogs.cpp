@@ -3098,6 +3098,7 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
     cCheckBox* alwaysFlagPtr = nullptr;
     cCheckBox* showStartupPtr = nullptr;
     cDropdown* helpPtr = nullptr;
+    cDropdown* softDotsPtr = nullptr;
 
     {
         // Two-column layout Left column holds the
@@ -3176,6 +3177,14 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
         showStartupPtr = showStartup.get();
         displayFocus.push_back(showStartupPtr);
         displayWidgets.push_back(std::move(showStartup));
+
+        displayLabels.push_back({contentTop + 9, rightCol - 4, "Soft Space Dots:", true});
+        auto softDots = std::make_unique<cDropdown>(MakeDisplayRect(rightCol, 10, fieldWidth));
+        softDots->SetItems({"Always on", "Always off", "With command tags"});
+        softDots->SetSelectedIndex(cConfig::SoftDotsToIndex(config.mTuiSoftSpaceDots));
+        softDotsPtr = softDots.get();
+        displayFocus.push_back(softDotsPtr);
+        displayWidgets.push_back(std::move(softDots));
     }
 
     // ============================ User tab ============================
@@ -4260,6 +4269,7 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
     config.mTuiShowMenu = TriToBool(showMenuPtr);
     config.mTuiAlwaysDotCommands = TriToBool(alwaysDotPtr);
     config.mTuiAlwaysFlagColumn = TriToBool(alwaysFlagPtr);
+    config.mTuiSoftSpaceDots = cConfig::IndexToSoftDots(softDotsPtr->GetSelectedIndex());
     config.mTuiShowStartupScreen = TriToBool(showStartupPtr);
     config.mTuiShowHelp = Clamp(helpPtr->GetSelectedIndex(), 0, 4);
 

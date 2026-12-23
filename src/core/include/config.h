@@ -429,6 +429,20 @@ enum eShowControl
     SHOW_NONE
 };
 
+///////////////////////////////////////////////////////////////////////
+///
+/// @enum eSoftSpaceDots
+///
+/// @note When the soft spaces of justified lines show as dots (Screen Settings)
+///
+///////////////////////////////////////////////////////////////////////
+enum eSoftSpaceDots
+{
+    SOFT_DOTS_OFF,          // Always Off
+    SOFT_DOTS_ON,           // Always On
+    SOFT_DOTS_WITH_TAGS     // Display with Command Tags
+};
+
 
 
 ///////////////////////////////////////////////////////////////////////

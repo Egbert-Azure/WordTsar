@@ -925,7 +925,7 @@ void cWSWordTsar::OpenPreferences(void)
     wordstartui::sTerminalSize size = HostScreenSize();
 
     sRect rect;
-    rect.rows = 17;
+    rect.rows = 18;
     rect.cols = 46;
     rect.row = (size.rows - rect.rows) / 2;
     rect.col = (size.cols - rect.cols) / 2;
@@ -999,8 +999,26 @@ void cWSWordTsar::OpenPreferences(void)
     wordstartui::cDropdown* dropPtr = drop.get();
     dialog.AddWidget(std::move(drop));
 
+    sRect slr;
+    slr.row = rect.row + 12;
+    slr.col = rect.col + 3;
+    slr.rows = 1;
+    slr.cols = 17;
+    dialog.AddWidget(std::make_unique<wordstartui::cLabel>(slr, "Soft space dots:"));
+
+    sRect sdr;
+    sdr.row = rect.row + 12;
+    sdr.col = rect.col + 20;
+    sdr.rows = 1;
+    sdr.cols = 22;
+    std::unique_ptr<wordstartui::cDropdown> softDrop = std::make_unique<wordstartui::cDropdown>(sdr);
+    softDrop->SetItems({"Always on", "Always off", "With command tags"});
+    softDrop->SetSelectedIndex(cConfig::SoftDotsToIndex(config.mTuiSoftSpaceDots));
+    wordstartui::cDropdown* softDropPtr = softDrop.get();
+    dialog.AddWidget(std::move(softDrop));
+
     sRect okr;
-    okr.row = rect.row + 13;
+    okr.row = rect.row + 14;
     okr.col = rect.col + 9;
     okr.rows = 1;
     okr.cols = 10;
@@ -1010,7 +1028,7 @@ void cWSWordTsar::OpenPreferences(void)
     }));
 
     sRect cnr;
-    cnr.row = rect.row + 13;
+    cnr.row = rect.row + 14;
     cnr.col = rect.col + 23;
     cnr.rows = 1;
     cnr.cols = 12;
@@ -1028,6 +1046,7 @@ void cWSWordTsar::OpenPreferences(void)
 
     config.mTuiAlwaysFlagColumn = (cbFlag->GetState() == wordstartui::TRI_STATE_ON);
     config.mTuiAlwaysDotCommands = (cbDot->GetState() == wordstartui::TRI_STATE_ON);
+    config.mTuiSoftSpaceDots = cConfig::IndexToSoftDots(softDropPtr->GetSelectedIndex());
     config.mTuiShowScrollBar = (cbScroll->GetState() == wordstartui::TRI_STATE_ON);
     config.mTuiShowTitleBar = (cbTitle->GetState() == wordstartui::TRI_STATE_ON);
     config.mTuiShowMenu = (cbMenu->GetState() == wordstartui::TRI_STATE_ON);
@@ -1132,6 +1151,7 @@ void cWSWordTsar::ApplyConfig(cConfig& config, bool applyColors, bool applyDirec
     mEditor->mShortName = config.mShortName;
     mEditor->mLongName = config.mLongName;
     mEditor->mAlwaysDot = config.mTuiAlwaysDotCommands;
+    mEditor->mSoftSpaceDots = config.mTuiSoftSpaceDots;
     if ((mEditor->GetShowControls() == SHOW_DOT) && (mEditor->mAlwaysDot == false))
     {
         mEditor->SetShowDot(false);   // parity with the GUI (wordtsar.cpp:1166-1168)
@@ -1284,6 +1304,7 @@ void cWSWordTsar::WriteConfig(void)
     config.mTuiShowStatusBar = mShowBottomStatus;
     config.mTuiAlwaysFlagColumn = mEditor->mAlwaysFlag;
     config.mTuiAlwaysDotCommands = mEditor->mAlwaysDot;
+    config.mTuiSoftSpaceDots = mEditor->mSoftSpaceDots;
     config.mTuiCenterView = mEditor->IsCenterViewEnabled();
 
     config.Save();
@@ -1309,6 +1330,7 @@ void cWSWordTsar::OpenSystemPreferences(void)
     config.mShortName = mEditor->mShortName;
     config.mLongName = mEditor->mLongName;
     config.mTuiAlwaysDotCommands = mEditor->mAlwaysDot;
+    config.mTuiSoftSpaceDots = mEditor->mSoftSpaceDots;
     config.mDefaultFormat = mEditor->mDefaultFormat;
     const std::string storedDirectory = config.mDefaultDirectory;
 

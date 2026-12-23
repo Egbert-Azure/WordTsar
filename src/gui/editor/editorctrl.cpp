@@ -2936,9 +2936,25 @@ void cEditorCtrl::DrawSegment(QPainter& painter, const sLineLayout& line, size_t
     // Block / place markers drawn over the layout
     DrawMarkers(painter, line, segmentIndex, lineY, maxAscent);
 
+    // Soft space dots on a line justified in whole spaces (.uj off)
+    bool softDots = !line.justifyMicro && line.justifyUnits > 0 && SoftSpaceDotsShown();
+    int separator = 0;
+    for (size_t before = 0; softDots && before < segmentIndex; ++before)
+    {
+        std::vector<std::string> previous;
+        line.segments[before].GetGraphemes(mDocument, previous);
+        separator += static_cast<int>(std::count(previous.begin(), previous.end(), " "));
+    }
+
     for (size_t i = 0; i < graphemes.size(); ++i)
     {
         COORD_T x = lineX + segment.position[i] + line.DecorationOffset(segmentIndex, i);
+
+        if (softDots && graphemes[i] == " ")
+        {
+            DrawSoftSpaceDots(painter, x, lineY + maxAscent, segment.GraphemeWidth(i), line.SoftSpacesAfter(separator));
+            separator++;
+        }
 
         // Calculate absolute document position for this grapheme
         POSITION_T docPos = paragraphStart + segment.startPosition + i;
@@ -3053,6 +3069,32 @@ void cEditorCtrl::DrawSegment(QPainter& painter, const sLineLayout& line, size_t
             y -= rollAmount;
         }
         painter.drawText(QPointF(x, y), QString::fromLatin1("-"));
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  painter    [in/out] QPainter to draw with (font and pen already set)
+/// @param  x          [in] display X of the space in TWIPS
+/// @param  baseline   [in] baseline Y in TWIPS
+/// @param  width      [in] width of the space with its soft spaces in TWIPS
+/// @param  softSpaces [in] soft spaces after the space
+///
+/// @return nothing
+///
+/// @brief
+/// Draws one dot in the middle of each soft space after a space.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::DrawSoftSpaceDots(QPainter& painter, COORD_T x, COORD_T baseline, COORD_T width, int softSpaces)
+{
+    const QString dot = QStringLiteral("\u00B7");
+    COORD_T spaceWidth = width / (softSpaces + 1);
+    COORD_T dotWidth = QFontMetricsF(painter.font()).horizontalAdvance(dot);
+    for (int space = 1; space <= softSpaces; ++space)
+    {
+        painter.drawText(QPointF(x + spaceWidth * space + (spaceWidth - dotWidth) / 2, baseline), dot);
     }
 }
 
@@ -9099,8 +9141,9 @@ void cEditorCtrl::Preferences(void)
         ui.mFlagWithTags->setChecked(true);
     }
 
-    // Disable controls we don't implement yet
-    ui.mSoftSpaceDots->setEnabled(false);
+    // Set soft space dots
+    QRadioButton* softDots[] = {ui.radioButton_3, ui.radioButton_4, ui.radioButton_5};
+    softDots[cConfig::SoftDotsToIndex(mSoftSpaceDots)]->setChecked(true);
 
     // Set mMeasurement units
     switch (mMeasure)
@@ -9178,6 +9221,15 @@ void cEditorCtrl::Preferences(void)
         else
         {
             mAlwaysFlag = false;
+        }
+
+        // Update soft space dots
+        for (int index = 0; index < 3; index++)
+        {
+            if (softDots[index]->isChecked())
+            {
+                mSoftSpaceDots = cConfig::IndexToSoftDots(index);
+            }
         }
 
         // Update UI element visibility
@@ -9823,8 +9875,9 @@ void cEditorCtrl::SystemPreferences(void)
         ui.mDotWithTags->setChecked(true) ;
     }
 
-    // Disable unimplemented controls
-    ui.mSoftSpaceDots->setEnabled(false) ;
+    // Set soft space dots
+    QRadioButton* softDots[] = {ui.mSoftSpaceAlwaysOn, ui.mSoftSpaceAlwaysOff, ui.mSoftSpaceWithTags};
+    softDots[cConfig::SoftDotsToIndex(config.mGuiSoftSpaceDots)]->setChecked(true);
 
     // --- Populate Tab 6: User ---
     ui.mShortName->setText(QString::fromStdString(config.mShortName));
@@ -10041,6 +10094,13 @@ void cEditorCtrl::SystemPreferences(void)
         config.mGuiShowMenu = ui.mShowMenu->isChecked();
         config.mGuiAlwaysDotCommands = ui.mDotAlwaysOn->isChecked() ;
         config.mGuiAlwaysFlagColumn = ui.mFlagAlwaysOn->isChecked() ;
+        for (int index = 0; index < 3; index++)
+        {
+            if (softDots[index]->isChecked())
+            {
+                config.mGuiSoftSpaceDots = cConfig::IndexToSoftDots(index);
+            }
+        }
 
         // --- Read back Tab 6: User ---
         config.mShortName = ui.mShortName->text().toStdString();
@@ -10099,6 +10159,7 @@ void cEditorCtrl::SystemPreferences(void)
         mDispMenu = config.mGuiShowMenu;
         mAlwaysDot = config.mGuiAlwaysDotCommands;
         mAlwaysFlag = config.mGuiAlwaysFlagColumn;
+        mSoftSpaceDots = config.mGuiSoftSpaceDots;
 
         // Apply colors
         auto toQColor = [](sRGB c) { return QColor(c.r, c.g, c.b); };

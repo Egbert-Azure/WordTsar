@@ -1364,6 +1364,7 @@ void cWordTsar::ReadConfig(void)
         mEditor->SetShowDot(false) ;
     }
     mEditor->mAlwaysFlag = config.mGuiAlwaysFlagColumn ;
+    mEditor->mSoftSpaceDots = config.mGuiSoftSpaceDots ;
 
     // Code page
     mEditor->SetCodePage(static_cast<eCodePage>(config.mCodePage)) ;
@@ -1444,6 +1445,7 @@ void cWordTsar::WriteConfig(void)
     config.mGuiShowMenu = mEditor->mDispMenu ;
     config.mGuiAlwaysDotCommands = mEditor->mAlwaysDot ;
     config.mGuiAlwaysFlagColumn = mEditor->mAlwaysFlag ;
+    config.mGuiSoftSpaceDots = mEditor->mSoftSpaceDots ;
 
     // Code page
     config.mCodePage = mEditor->GetCodePage() ;

@@ -345,6 +345,7 @@ private:
     void DrawContinuousMode(QPainter& painter, COORD_T viewportHeight);
     void DrawPageMode(QPainter& painter, COORD_T viewportHeight);
     void DrawLine(QPainter& painter, const sLineLayout& line, const QColor& fgOverride = QColor());
+    void DrawSoftSpaceDots(QPainter& painter, COORD_T x, COORD_T baseline, COORD_T width, int softSpaces);
     void DrawSegment(QPainter& painter, const sLineLayout& line, size_t segmentIndex, COORD_T lineY, COORD_T maxAscent, const QColor& fgOverride = QColor());
     void DrawControlCodeBackgrounds(QPainter& painter, const sLineLayout& line, size_t segmentIndex, const std::vector<std::string>& graphemes, COORD_T lineY);
     void DrawMarkers(QPainter& painter, const sLineLayout& line, size_t segmentIndex, COORD_T lineY, COORD_T maxAscent);

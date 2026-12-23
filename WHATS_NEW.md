@@ -30,6 +30,7 @@ Release history for WordTsar, in reverse chronological order.
 **Additions**
 
 - The dot command .uj works. .uj on and .uj dis (the default) spread the extra space of a justified line evenly between its words. .uj off adds only whole spaces, so a line can end up to one space before the right margin. WordTsar never adds space inside words.
+- Soft space dots in Screen Settings: Always On, Always Off or with command tags. ws marks the soft spaces of every justified line, WordTsar.app those of lines justified with .uj off. Justified lines in ws now reach the right margin.
 
 **Fixes**
 

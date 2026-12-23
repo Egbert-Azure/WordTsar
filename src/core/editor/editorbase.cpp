@@ -133,6 +133,7 @@ cEditorBase::cEditorBase(void)
     , mShortName("")
     , mLongName("")
     , mAlwaysDot(true)
+    , mSoftSpaceDots(SOFT_DOTS_OFF)
     , mHelpDisplay(HELP_NONE)
     , mHelpLevel(3)                  // WS4 default: all menus and prompts displayed
     , mRevealCodesVisible(false)
@@ -7020,6 +7021,22 @@ void cEditorBase::SetShowControls(eShowControl show)
         mLayout->SetShowControl(show);
     }
 }
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the soft spaces of justified lines show as dots now
+///
+/// @brief
+/// The Soft Space Dots setting; Display with Command Tags follows the
+/// command tags.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cEditorBase::SoftSpaceDotsShown(void) const
+{
+    return (mSoftSpaceDots == SOFT_DOTS_ON) ||
+           ((mSoftSpaceDots == SOFT_DOTS_WITH_TAGS) && (GetShowControls() == SHOW_ALL));
+}
+
 
 /////////////////////////////////////////////////////////////////////////////
 ///

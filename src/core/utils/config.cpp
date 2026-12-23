@@ -155,6 +155,7 @@ cConfig::cConfig(void)
     mGuiShowMenu = true;
     mGuiAlwaysDotCommands = true;
     mGuiAlwaysFlagColumn = true;
+    mGuiSoftSpaceDots = SOFT_DOTS_OFF;
 
     // [gui.colors] defaults (matching original WordTsar color scheme)
     mGuiBackground = {245, 245, 245};
@@ -196,6 +197,7 @@ cConfig::cConfig(void)
     mTuiShowMenu = true;
     mTuiAlwaysDotCommands = true;
     mTuiAlwaysFlagColumn = true;
+    mTuiSoftSpaceDots = SOFT_DOTS_OFF;
     mTuiCenterView = false;
     mTuiShowStartupScreen = true;
 
@@ -870,6 +872,43 @@ void cConfig::WriteMeasurement(void* ini, const char* section, const char* key, 
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  softSpaceDots [in] eSoftSpaceDots value
+///
+/// @return its place in the lists of the settings dialogs: Always On,
+///         Always Off, With Command Tags; an unknown value counts as off
+///
+/////////////////////////////////////////////////////////////////////////////
+int cConfig::SoftDotsToIndex(int softSpaceDots)
+{
+    switch (softSpaceDots)
+    {
+        case SOFT_DOTS_ON:        return 0;
+        case SOFT_DOTS_WITH_TAGS: return 2;
+        default:                  return 1;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  index [in] place in the lists of the settings dialogs
+///
+/// @return the eSoftSpaceDots value
+///
+/////////////////////////////////////////////////////////////////////////////
+int cConfig::IndexToSoftDots(int index)
+{
+    switch (index)
+    {
+        case 0:  return SOFT_DOTS_ON;
+        case 2:  return SOFT_DOTS_WITH_TAGS;
+        default: return SOFT_DOTS_OFF;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return true if file loaded successfully, false if file doesn't exist
 ///
 /// @brief
@@ -938,6 +977,7 @@ bool cConfig::Load(void)
     mGuiShowMenu = ini.GetBoolValue("gui.display", "showMenu", mGuiShowMenu);
     mGuiAlwaysDotCommands = ini.GetBoolValue("gui.display", "alwaysDotCommands", mGuiAlwaysDotCommands);
     mGuiAlwaysFlagColumn = ini.GetBoolValue("gui.display", "alwaysFlagColumn", mGuiAlwaysFlagColumn);
+    mGuiSoftSpaceDots = IndexToSoftDots(SoftDotsToIndex(static_cast<int>(ini.GetLongValue("gui.display", "softSpaceDots", mGuiSoftSpaceDots))));
 
     // --- [gui.colors] ---
     mGuiBackground = ReadRGB(&ini, "gui.colors", "background", mGuiBackground);
@@ -979,6 +1019,7 @@ bool cConfig::Load(void)
     mTuiShowMenu = ini.GetBoolValue("tui.display", "showMenu", mTuiShowMenu);
     mTuiAlwaysDotCommands = ini.GetBoolValue("tui.display", "alwaysDotCommands", mTuiAlwaysDotCommands);
     mTuiAlwaysFlagColumn = ini.GetBoolValue("tui.display", "alwaysFlagColumn", mTuiAlwaysFlagColumn);
+    mTuiSoftSpaceDots = IndexToSoftDots(SoftDotsToIndex(static_cast<int>(ini.GetLongValue("tui.display", "softSpaceDots", mTuiSoftSpaceDots))));
     mTuiCenterView = ini.GetBoolValue("tui.display", "centerView", mTuiCenterView);
     mTuiShowStartupScreen = ini.GetBoolValue("tui.display", "showStartupScreen", mTuiShowStartupScreen);
 
@@ -1156,6 +1197,7 @@ bool cConfig::Save(void)
     ini.SetBoolValue("gui.display", "showMenu", mGuiShowMenu);
     ini.SetBoolValue("gui.display", "alwaysDotCommands", mGuiAlwaysDotCommands);
     ini.SetBoolValue("gui.display", "alwaysFlagColumn", mGuiAlwaysFlagColumn);
+    ini.SetLongValue("gui.display", "softSpaceDots", mGuiSoftSpaceDots);
 
     // --- [gui.colors] ---
     WriteRGB(&ini, "gui.colors", "background", mGuiBackground);
@@ -1197,6 +1239,7 @@ bool cConfig::Save(void)
     ini.SetBoolValue("tui.display", "showMenu", mTuiShowMenu);
     ini.SetBoolValue("tui.display", "alwaysDotCommands", mTuiAlwaysDotCommands);
     ini.SetBoolValue("tui.display", "alwaysFlagColumn", mTuiAlwaysFlagColumn);
+    ini.SetLongValue("tui.display", "softSpaceDots", mTuiSoftSpaceDots);
     ini.SetBoolValue("tui.display", "centerView", mTuiCenterView);
     ini.SetBoolValue("tui.display", "showStartupScreen", mTuiShowStartupScreen);
 

@@ -19637,3 +19637,45 @@ TEST_CASE("Replace All backwards ends when the replacement contains the search t
     CHECK(count == 3);
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "catalog one catalogcatalog");
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Soft space dots show on lines justified in whole spaces (.uj off) and not
+/// on evenly spread lines (.uj on). Always Off shows none; Display with
+/// Command Tags follows the command tags.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("cEditorCtrl - soft space dots show on lines justified in whole spaces")
+{
+    ensureQApplication();
+
+    for (bool wholeSpaces : {true, false})
+    {
+        CAPTURE(wholeSpaces);
+        cEditorCtrl editor;
+        editor.resize(1000, 600);
+        cDocument* doc = editor.GetDocument();
+        doc->Insert(wholeSpaces ? ".uj off\r.oj on\r" : ".uj on\r.oj on\r");
+        for (int word = 0; word < 60; ++word)
+        {
+            doc->Insert("word" + std::to_string(word * 7) + " ");
+        }
+        doc->Insert("end\r");
+        doc->SetPosition(0);
+        editor.SetShowControls(SHOW_NONE);
+        editor.LayoutDocument(true);
+
+        editor.mSoftSpaceDots = SOFT_DOTS_OFF;
+        QImage off = editor.grab().toImage();
+        editor.mSoftSpaceDots = SOFT_DOTS_ON;
+        QImage on = editor.grab().toImage();
+        CHECK((on != off) == wholeSpaces);
+
+        editor.mSoftSpaceDots = SOFT_DOTS_WITH_TAGS;
+        CHECK(editor.grab().toImage() == off);
+        editor.SetShowControls(SHOW_ALL);
+        CHECK(editor.SoftSpaceDotsShown());
+    }
+}

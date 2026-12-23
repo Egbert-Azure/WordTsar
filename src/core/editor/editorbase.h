@@ -491,6 +491,7 @@ public:
     std::string GetFont(void) const;
     void SetShowControls(eShowControl show);
     eShowControl GetShowControls(void) const;
+    bool SoftSpaceDotsShown(void) const;
     void SetShowDot(bool show);
     bool GetShowDot(void) const;
     void SetMeasurement(const std::string& measure);
@@ -700,6 +701,7 @@ public:
     std::string mShortName;             // User's short name (config [user])
     std::string mLongName;              // User's long name (config [user])
     bool mAlwaysDot;                    // Preference: always show dot commands
+    int mSoftSpaceDots;                 // Preference: eSoftSpaceDots
     eHelpDisplay mHelpDisplay;          // Current help mode display
     int mHelpLevel;                     // WS4 help level 0-3; gates Edit Menu/submenu visibility (see ChangeHelpLevel)
     bool mRevealCodesVisible;           // true if the reveal codes pane should be open for this document

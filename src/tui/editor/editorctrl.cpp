@@ -269,6 +269,7 @@ cEditorBase* cWSEditorCtrl::ShowNotePane(cDocument* note, const std::string& /*t
     pane->mShortName = mShortName;
     pane->mLongName = mLongName;
     pane->mAlwaysDot = mAlwaysDot;
+    pane->mSoftSpaceDots = mSoftSpaceDots;
     pane->mSpellCheckLanguage = mSpellCheckLanguage;
     pane->mSpellCheckDotCommands = mSpellCheckDotCommands;
     pane->mAutoSaveIntervalSec = 0;

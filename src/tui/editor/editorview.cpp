@@ -495,6 +495,7 @@ int cWSEditorView::LineEndCol(const sLineLayout* line, COORD_T twipsPerCol) cons
     POSITION_T docPos = line->documentPosition;
     POSITION_T paraStart = line->documentPosition - line->linestart;
 
+    int separator = 0;   // spaces walked so far
     for (const sSegmentLayout& seg : line->segments)
     {
         docPos = paraStart + seg.startPosition;
@@ -520,6 +521,11 @@ int cWSEditorView::LineEndCol(const sLineLayout* line, COORD_T twipsPerCol) cons
         {
             col += MarkerColumns(seg, gi);
             col += GraphemeColumns(docPos, graphemes[gi], line->pagenumber);
+            if (graphemes[gi] == " ")
+            {
+                col += line->SoftSpacesAfter(separator);
+                separator++;
+            }
             docPos++;
         }
     }
@@ -819,6 +825,7 @@ int cWSEditorView::LogicalColumnAt(const sLineLayout* line, POSITION_T position)
     POSITION_T docPos = line->documentPosition;
     POSITION_T paraStart = line->documentPosition - line->linestart;
 
+    int separator = 0;   // spaces walked so far
     for (const sSegmentLayout& seg : line->segments)
     {
         docPos = paraStart + seg.startPosition;
@@ -852,6 +859,11 @@ int cWSEditorView::LogicalColumnAt(const sLineLayout* line, POSITION_T position)
                 return col;
             }
             col += GraphemeColumns(docPos, graphemes[gi], line->pagenumber);
+            if (graphemes[gi] == " ")
+            {
+                col += line->SoftSpacesAfter(separator);
+                separator++;
+            }
             docPos++;
         }
     }
@@ -995,6 +1007,7 @@ POSITION_T cWSEditorView::PositionInLine(const sLineLayout* line, int targetScre
         return docPos;
     }
 
+    int separator = 0;   // spaces walked so far
     for (const sSegmentLayout& seg : line->segments)
     {
         docPos = paraStart + seg.startPosition;
@@ -1043,6 +1056,15 @@ POSITION_T cWSEditorView::PositionInLine(const sLineLayout* line, int targetScre
             }
             col += width;
             docPos++;
+            if (graphemes[gi] == " ")
+            {
+                col += line->SoftSpacesAfter(separator);
+                separator++;
+                if (targetCol < col)
+                {
+                    return docPos;
+                }
+            }
         }
     }
 
@@ -1409,6 +1431,8 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
             }
         };
 
+        int separator = 0;   // spaces drawn so far
+        const std::string softCell = (mEditor->SoftSpaceDotsShown() == true) ? "\xc2\xb7" : " ";
         for (const sSegmentLayout& seg : line->segments)
         {
             docPos = paraStart + seg.startPosition;
@@ -1643,6 +1667,22 @@ void cWSEditorView::Draw(wordstartui::cScreen& screen)
                         }
                     }
                     col += width;
+                }
+
+                // Soft spaces of a justified line, in the colours of the space before them
+                if (g == " ")
+                {
+                    int softSpaces = line->SoftSpacesAfter(separator);
+                    separator++;
+                    for (int soft = 0; soft < softSpaces; ++soft)
+                    {
+                        int sc = col - hs;
+                        if ((sc >= 0) && (sc < textCols))
+                        {
+                            screen.PutCell(screenRow, mBounds.col + sc, softCell, StyleFor(gFg, gBg, attrs));
+                        }
+                        col++;
+                    }
                 }
 
                 docPos++;

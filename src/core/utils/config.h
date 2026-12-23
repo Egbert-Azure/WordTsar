@@ -165,6 +165,8 @@ public:
     static eMeasurement MeasurementUnit(const std::string& measurement);
     static std::string FormatMeasurement(COORD_T twips, char unit);
     static short BlendChannel(short a, short b, float t);
+    static int SoftDotsToIndex(int softSpaceDots);
+    static int IndexToSoftDots(int index);
     static std::optional<std::string> FontDescriptor(const std::string& name, double size);
 
     // --- Static palette getters ---
@@ -243,6 +245,7 @@ public:
     bool mGuiShowMenu;
     bool mGuiAlwaysDotCommands;
     bool mGuiAlwaysFlagColumn;
+    int mGuiSoftSpaceDots;                 // eSoftSpaceDots
 
     // --- [gui.colors] settings (9 editor color pairs = 18 sRGB values) ---
     sRGB mGuiBackground;
@@ -284,6 +287,7 @@ public:
     bool mTuiShowMenu;
     bool mTuiAlwaysDotCommands;
     bool mTuiAlwaysFlagColumn;
+    int mTuiSoftSpaceDots;                 // eSoftSpaceDots
     bool mTuiCenterView;
     bool mTuiShowStartupScreen;
 

@@ -2767,3 +2767,59 @@ TEST_CASE("cWSEditorView - wide graphemes take two cells")
         }
     }
 }
+
+
+// A justified line ends at the right margin in ws, .uj on or off: its soft
+// spaces take columns, shown as dots when Soft Space Dots is on
+TEST_CASE("cWSEditorView - soft space dots show on justified lines")
+{
+    for (bool wholeSpaces : {true, false})
+    {
+        CAPTURE(wholeSpaces);
+        cWSEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        doc->Insert(wholeSpaces ? ".uj off\r.oj on\r" : ".uj on\r.oj on\r");
+        for (int word = 0; word < 60; ++word)
+        {
+            doc->Insert("word" + std::to_string(word * 7) + " ");
+        }
+        doc->Insert("end\r");
+        doc->SetPosition(0);
+        editor.LayoutDocument(true);
+
+        cWSEditorView view(&editor);
+        view.SetBounds({0, 0, 20, 100});
+        wordstartui::cScreen screen;
+        screen.Resize(20, 100);
+
+        const sParagraphLayout* paragraph = editor.GetLayout()->GetParagraphLayout(2);
+        REQUIRE(paragraph != nullptr);
+        REQUIRE(paragraph->lines.size() >= 3);
+        int marginCol = static_cast<int>((editor.GetLayout()->GetBoxRight() - editor.GetLayout()->GetBoxLeft())
+                                         / editor.GetColumnWidth());
+
+        for (int setting : {SOFT_DOTS_OFF, SOFT_DOTS_ON})
+        {
+            CAPTURE(setting);
+            editor.mSoftSpaceDots = setting;
+            view.Draw(screen);
+            for (size_t li = 0; li + 1 < paragraph->lines.size(); ++li)
+            {
+                CAPTURE(li);
+                int row = 2 + static_cast<int>(li);
+                int dots = 0;
+                int lastCol = -1;
+                for (int col = 0; col < 98; ++col)
+                {
+                    const wordstartui::sCell* cell = screen.GetCell(row, col);
+                    REQUIRE(cell != nullptr);
+                    dots += (cell->textUtf8 == "\xc2\xb7") ? 1 : 0;
+                    lastCol = (cell->textUtf8 != " ") ? col : lastCol;
+                }
+                CHECK(paragraph->lines[li].justifyUnits > 0);
+                CHECK(dots == ((setting == SOFT_DOTS_ON) ? paragraph->lines[li].justifyUnits : 0));
+                CHECK(lastCol + 1 == marginCol);
+            }
+        }
+    }
+}
