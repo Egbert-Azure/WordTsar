@@ -141,6 +141,7 @@ public:
     // --- Load / Save ---
     bool Load(void);
     bool Save(void);
+    void Normalize(void);           // Bring every setting with a range into it
 
     // --- Recent files ---
     void AddRecentFile(const std::string& filename);

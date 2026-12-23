@@ -2524,6 +2524,20 @@ TEST_CASE("TUI System Preferences - Show startup screen on the Display tab")
 }
 
 
+TEST_CASE("TUI System Preferences - numbers out of range are corrected")
+{
+    cConfig config;
+    config.mCodePage = 437;
+    config.mAutoSaveInterval = 99999;
+    config.mDefaultFontSize = 0.0;
+    cClickLabelHost host("Show startup screen");
+    CHECK(wsdialogs::SystemPreferences(&host, config) == true);
+    CHECK(config.mCodePage == CP437);
+    CHECK(config.mAutoSaveInterval == 3600);
+    CHECK(config.mDefaultFontSize == 4.0);
+}
+
+
 namespace
 {
 

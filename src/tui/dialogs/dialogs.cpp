@@ -238,7 +238,8 @@ int WidestLine(const std::vector<std::string>& lines)
 ///
 /// @param  const std::string& text [in] numeric text
 ///
-/// @return the parsed integer, or 0 when parsing fails
+/// @return the parsed integer, or 0 when parsing fails; a longer number
+///         counts as its first nine digits
 ///
 /// @brief
 /// Parse a signed integer from user text without throwing.
@@ -259,6 +260,10 @@ int ParseInt(const std::string& text)
         }
         else if ((ch >= '0') && (ch <= '9'))
         {
+            if (value >= 100000000)
+            {
+                break;
+            }
             value = (value * 10) + (ch - '0');
             started = true;
         }
@@ -4275,6 +4280,7 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
 
     config.mShortName = shortNamePtr->GetText();
     config.mLongName = longNamePtr->GetText();
+    config.Normalize();
 
     return true;
 }

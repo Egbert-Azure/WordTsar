@@ -572,6 +572,61 @@ TEST_CASE("A stored TUI help level 3 stays 3 on load")
 }  // TEST_SUITE
 
 
+TEST_CASE("Settings out of range are corrected on load")
+{
+    TempConfigDir tmpDir;
+    std::filesystem::create_directories(cConfig::GetConfigDir());
+    auto load = [](const std::string& text)
+    {
+        {
+            std::ofstream file(cConfig::GetConfigFilePath(), std::ios::trunc);
+            file << text;
+        }
+        cConfig config;
+        config.Load();
+        return config;
+    };
+
+    cConfig low = load("[editor]\ninputMode = -1\ncodePage = -2\ndefaultFontSize = 0\nfootnoteFontSize = 1\n"
+                       "endnoteFontSize = -5\nautoSaveInterval = -1\ncaretBlinkRate = 0\n"
+                       "[gui]\nwindowWidth = 0\nwindowHeight = -10\n");
+    CHECK(low.mInputMode == 0);
+    CHECK(low.mCodePage == 0);
+    CHECK(low.mDefaultFontSize == 4.0);
+    CHECK(low.mFootnoteFontSize == 4.0);
+    CHECK(low.mEndnoteFontSize == 4.0);
+    CHECK(low.mAutoSaveInterval == 0);
+    CHECK(low.mCaretBlinkRate == 100);
+    CHECK(low.mWindowWidth == 200);
+    CHECK(low.mWindowHeight == 200);
+
+    // 4294967297 is 1 when it is cut to 32 bits
+    cConfig high = load("[editor]\ninputMode = 2\ncodePage = 437\ndefaultFontSize = 1000\nfootnoteFontSize = 200\n"
+                        "endnoteFontSize = 200\nautoSaveInterval = 4294967297\ncaretBlinkRate = 60000\n"
+                        "[gui]\nwindowWidth = 100000\nwindowHeight = 4294967297\n");
+    CHECK(high.mInputMode == 0);
+    CHECK(high.mCodePage == 0);
+    CHECK(high.mDefaultFontSize == 144.0);
+    CHECK(high.mFootnoteFontSize == 144.0);
+    CHECK(high.mEndnoteFontSize == 144.0);
+    CHECK(high.mAutoSaveInterval == 3600);
+    CHECK(high.mCaretBlinkRate == 2000);
+    CHECK(high.mWindowWidth == 16384);
+    CHECK(high.mWindowHeight == 16384);
+
+    // values in range stay
+    cConfig good = load("[editor]\ninputMode = 1\ncodePage = 3\ndefaultFontSize = 10.5\nautoSaveInterval = 0\n"
+                        "caretBlinkRate = 750\n[gui]\nwindowWidth = 800\nwindowHeight = 600\n");
+    CHECK(good.mInputMode == 1);
+    CHECK(good.mCodePage == 3);
+    CHECK(good.mDefaultFontSize == 10.5);
+    CHECK(good.mAutoSaveInterval == 0);
+    CHECK(good.mCaretBlinkRate == 750);
+    CHECK(good.mWindowWidth == 800);
+    CHECK(good.mWindowHeight == 600);
+}
+
+
 TEST_SUITE("cConfig - Startup screen")
 {
 

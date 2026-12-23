@@ -79,6 +79,7 @@
 #include <algorithm>
 #include <optional>
 #include <sstream>
+#include <limits>
 #include <locale>
 #include <iomanip>
 #include <filesystem>
@@ -909,6 +910,57 @@ int cConfig::IndexToSoftDots(int index)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  ini        [in] the settings file
+/// @param  section    [in] INI section name
+/// @param  key        [in] INI key name
+/// @param  defaultVal [in] value when the key is missing
+///
+/// @return the number, at most the largest and at least the smallest int
+///
+/////////////////////////////////////////////////////////////////////////////
+static int ReadInt(const CSimpleIniA& ini, const char* section, const char* key, int defaultVal)
+{
+    long value = ini.GetLongValue(section, key, defaultVal);
+    return static_cast<int>(std::clamp(value, static_cast<long>(std::numeric_limits<int>::min()),
+                                       static_cast<long>(std::numeric_limits<int>::max())));
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Brings the settings with a range into it: auto-save interval, caret blink
+/// rate, font sizes and window size take the nearest valid value, an unknown
+/// input mode becomes WordStar and an unknown code page CP437. The ranges
+/// are those of the System Preferences dialog in WordTsar.app.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cConfig::Normalize(void)
+{
+    if (mInputMode != INPUT_MODERN)
+    {
+        mInputMode = INPUT_WORDSTAR;
+    }
+    if (mCodePage < CP437 || mCodePage > CP1252)
+    {
+        mCodePage = CP437;
+    }
+
+    mAutoSaveInterval = std::clamp(mAutoSaveInterval, 0, 3600);
+    mCaretBlinkRate = std::clamp(mCaretBlinkRate, 100, 2000);
+    for (double* size : {&mDefaultFontSize, &mFootnoteFontSize, &mEndnoteFontSize})
+    {
+        *size = std::clamp(*size, 4.0, 144.0);
+    }
+    mWindowWidth = std::clamp(mWindowWidth, 200, 16384);
+    mWindowHeight = std::clamp(mWindowHeight, 200, 16384);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @return true if file loaded successfully, false if file doesn't exist
 ///
 /// @brief
@@ -930,9 +982,9 @@ bool cConfig::Load(void)
     }
 
     // --- [editor] ---
-    mInputMode = static_cast<int>(ini.GetLongValue("editor", "inputMode", mInputMode));
+    mInputMode = ReadInt(ini, "editor", "inputMode", mInputMode);
     mShowControls = ini.GetBoolValue("editor", "showControls", mShowControls);
-    mCodePage = static_cast<int>(ini.GetLongValue("editor", "codePage", mCodePage));
+    mCodePage = ReadInt(ini, "editor", "codePage", mCodePage);
     mMeasurement = ini.GetValue("editor", "measurement", mMeasurement.c_str());
     mDefaultFont = ini.GetValue("editor", "defaultFont", mDefaultFont.c_str());
     mDefaultFontSize = ReadDecimal(ini, "editor", "defaultFontSize", mDefaultFontSize);
@@ -941,8 +993,8 @@ bool cConfig::Load(void)
     mEndnoteFont = ini.GetValue("editor", "endnoteFont", mEndnoteFont.c_str());
     mEndnoteFontSize = ReadDecimal(ini, "editor", "endnoteFontSize", mEndnoteFontSize);
     mDefaultFormat = ini.GetValue("editor", "defaultFormat", mDefaultFormat.c_str());
-    mAutoSaveInterval = static_cast<int>(ini.GetLongValue("editor", "autoSaveInterval", mAutoSaveInterval));
-    mCaretBlinkRate = static_cast<int>(ini.GetLongValue("editor", "caretBlinkRate", mCaretBlinkRate));
+    mAutoSaveInterval = ReadInt(ini, "editor", "autoSaveInterval", mAutoSaveInterval);
+    mCaretBlinkRate = ReadInt(ini, "editor", "caretBlinkRate", mCaretBlinkRate);
     mSpellCheckLanguage = ini.GetValue("editor", "spellCheckLanguage", mSpellCheckLanguage.c_str());
     mSpellCheckDotCommands = ini.GetBoolValue("editor", "spellCheckDotCommands", mSpellCheckDotCommands);
     mDefaultDirectory = ini.GetValue("editor", "defaultDirectory", mDefaultDirectory.c_str());
@@ -965,8 +1017,8 @@ bool cConfig::Load(void)
     mLongName = ini.GetValue("user", "longName", mLongName.c_str());
 
     // --- [gui] ---
-    mWindowWidth = static_cast<int>(ini.GetLongValue("gui", "windowWidth", mWindowWidth));
-    mWindowHeight = static_cast<int>(ini.GetLongValue("gui", "windowHeight", mWindowHeight));
+    mWindowWidth = ReadInt(ini, "gui", "windowWidth", mWindowWidth);
+    mWindowHeight = ReadInt(ini, "gui", "windowHeight", mWindowHeight);
 
     // --- [gui.display] ---
     mGuiShowHelp = static_cast<int>(ini.GetLongValue("gui.display", "showHelp", mGuiShowHelp));
@@ -1088,6 +1140,7 @@ bool cConfig::Load(void)
         mRecentFiles[i] = ini.GetValue("recentFiles", key.c_str(), "");
     }
 
+    Normalize();
     return true;
 }
 
