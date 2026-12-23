@@ -704,50 +704,7 @@ bool cSpellCheck::PrepareText(PARAGRAPH_T para, std::vector<std::string> &graphe
     POSITION_T end ;
     mEditor->GetDocument()->GetParagraphStartandEnd(para, pstart, end) ;
 
-    if(graphemes.size() < 2 || graphemes[0] != ".")
-    {
-        return graphemes.empty() == false ;
-    }
-
-    if(!mSpellCheckDotCommands)
-    {
-        // Skip all dot-prefixed lines when option is off
-        return false ;
-    }
-
-    // Spell checking enabled -- blank out the command portion
-    size_t blank = 0 ;
-    if(graphemes[1] == ".")
-    {
-        // Comment line (..) -- blank the two-dot prefix
-        blank = 2 ;
-    }
-    else if(graphemes.size() >= 3 && (graphemes[1] == "i" || graphemes[1] == "I") && (graphemes[2] == "g" || graphemes[2] == "G"))
-    {
-        // Ignore/comment line (.ig) -- blank the .ig prefix
-        blank = 3 ;
-    }
-    else
-    {
-        // Dot command (.HE, .FO, .LM, etc.) -- blank everything up to first space
-        while(blank < graphemes.size() && graphemes[blank] != " ")
-        {
-            blank++ ;
-        }
-
-        if(blank == graphemes.size())
-        {
-            // No text after the command -- nothing to spell check
-            return false ;
-        }
-    }
-
-    for(size_t i = 0; i < blank; i++)
-    {
-        graphemes[i] = " " ;
-    }
-
-    return true ;
+    return PrepareSpellLine(graphemes, mSpellCheckDotCommands) ;
 }
 
 void cSpellCheck::AddWord(std::string word)

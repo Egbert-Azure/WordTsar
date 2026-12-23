@@ -3150,3 +3150,33 @@ TEST_CASE("ws ruler - caret on an even page with its own offset, and the paragra
     CHECK(marginCol == expected);
     CHECK(caretCol == expected);
 }
+
+
+TEST_CASE("cWSEditorCtrl - spell check leaves dot command lines alone unless they are to be checked")
+{
+    const std::string language = "en_US";
+    cSpellChecker checker(language);
+    REQUIRE(checker.CheckWord("recieve") == false);
+    REQUIRE(checker.suggestions("recieve").empty() == false);
+    const std::string fixed = checker.suggestions("recieve")[0];
+
+    for (bool dots : { false, true })
+    {
+        CAPTURE(dots);
+        cWSEditorCtrl editor;
+        cSpellScriptHost host;
+        editor.SetDialogHost(&host);
+        editor.mSpellCheckLanguage = language;
+        editor.mSpellCheckDotCommands = dots;
+        cDocument* doc = editor.GetDocument();
+        doc->Insert(".he recieve\rrecieve\r");
+        editor.LayoutDocument(true);
+        doc->SetPosition(0);
+
+        host.QueueText("1");
+        editor.SpellCheckDocument();
+
+        CHECK(doc->GetParagraphText(0) == ".he " + (dots ? fixed : std::string("recieve")) + "\r");
+        CHECK(doc->GetParagraphText(1) == (dots ? std::string("recieve") : fixed) + "\r");
+    }
+}

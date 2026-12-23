@@ -3694,6 +3694,10 @@ void cWSEditorCtrl::SpellCheckDocument(void)
             std::vector<std::string> graphemes;
             std::vector<POSITION_T> offsets;
             mDocument->GetParagraphGraphemes(para, graphemes, offsets);
+            if (PrepareSpellLine(graphemes, mSpellCheckDotCommands) == false)
+            {
+                break;
+            }
 
             POSITION_T paraStart = 0;
             POSITION_T paraEnd = 0;

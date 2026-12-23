@@ -88,6 +88,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: ^M\ left out the slash between the folder and the file name.
 - Fixed: with a left margin (.lm) the ruler in WordTsar.app marked the cursor one left margin too far left, and command tags moved the mark. It now shows the printed position.
 - Fixed: the ws ruler marked the cursor wrong on even pages with their own page offset (.poe), and the paragraph margin wrong with a left margin.
+- Fixed: the ws spell check ignored the setting for dot commands and always checked them.
 
 **Known**
 

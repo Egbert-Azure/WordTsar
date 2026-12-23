@@ -45,6 +45,11 @@ struct sSpellWord
 // touch a digit are skipped.
 std::vector<sSpellWord> FindSpellWords(const std::vector<std::string> &graphemes);
 
+// Prepares a paragraph's graphemes for FindSpellWords(). A dot command or
+// comment line is not checked unless checkDotLines is set; its command is then
+// blanked. Returns false when there is nothing to check.
+bool PrepareSpellLine(std::vector<std::string> &graphemes, bool checkDotLines);
+
 // Returns how many graphemes from wordEnd on the replacement already ends
 // with, such as the period after "evtl" when the replacement is "evtl.".
 // Those graphemes are replaced along with the word.
