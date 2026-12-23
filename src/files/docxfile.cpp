@@ -2435,7 +2435,8 @@ void cDOCXFile::EmitTabs(pugi::xml_node &node, sDOCXParagraphStyle &style)
 ///
 /// @brief
 /// Format a numbering counter per a DOCX w:numFmt. Unrecognized formats
-/// fall back to plain decimal rather than emitting nothing.
+/// and letters past 780 (30 times z) fall back to plain decimal rather
+/// than emitting nothing.
 ///
 /////////////////////////////////////////////////////////////////////////////
 std::string cDOCXFile::FormatNumberingCounter(int count, const std::string &format)
@@ -2445,7 +2446,7 @@ std::string cDOCXFile::FormatNumberingCounter(int count, const std::string &form
         count = 1 ;
     }
 
-    if(format == "lowerLetter" || format == "upperLetter")
+    if((format == "lowerLetter" || format == "upperLetter") && count <= 780)
     {
         // Word's own scheme: 1-26 = a..z, 27-52 = aa..zz, 53-78 = aaa..zzz, ...
         int cycle = (count - 1) / 26 + 1 ;
@@ -2647,7 +2648,7 @@ void cDOCXFile::ParseNumbering(pugi::xml_node numbering)
             level.text = lvl.child("w:lvlText").attribute("w:val").value() ;
 
             std::string startstr = lvl.child("w:start").attribute("w:val").value() ;
-            level.start = startstr.empty() ? 1 : atoi(startstr.c_str()) ;
+            level.start = startstr.empty() ? 1 : std::min(atoi(startstr.c_str()), 32767) ;
 
             def.levels[ilvl] = level ;
         }

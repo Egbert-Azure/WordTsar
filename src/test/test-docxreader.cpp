@@ -21,6 +21,7 @@
 
 #include "doctest.h"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -608,4 +609,33 @@ TEST_CASE("DOCX reader - footnotes and endnotes come back as notes at their plac
     CHECK(notes == "F:Star note|F:Cell note|") ;
     CHECK(body.find("Star[note] after") != std::string::npos) ;
     CHECK(body.find("Cell[note]") != std::string::npos) ;
+}
+
+
+TEST_CASE("DOCX reader - a huge list start number stays short")
+{
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_liststart.docx" ;
+    std::string numbering =
+        "<w:abstractNum w:abstractNumId=\"0\">"
+        "<w:lvl w:ilvl=\"0\"><w:start w:val=\"30000\"/><w:numFmt w:val=\"lowerLetter\"/><w:lvlText w:val=\"%1.\"/></w:lvl>"
+        "</w:abstractNum>"
+        "<w:abstractNum w:abstractNumId=\"1\">"
+        "<w:lvl w:ilvl=\"0\"><w:start w:val=\"2000000000\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl>"
+        "</w:abstractNum>"
+        "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>"
+        "<w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>" ;
+    std::string body =
+        "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>One</w:t></w:r></w:p>"
+        "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr></w:pPr><w:r><w:t>Two</w:t></w:r></w:p>" ;
+    BuildTestDocx(path.string(), body, numbering) ;
+
+    std::string text ;
+    for (const std::string &paragraph : LoadDOCXParagraphs(path.string()))
+    {
+        text += paragraph ;
+    }
+    std::filesystem::remove(path) ;
+
+    CHECK(text.find("30000.  One") != std::string::npos) ;
+    CHECK(text.find("32767.  Two") != std::string::npos) ;
 }
