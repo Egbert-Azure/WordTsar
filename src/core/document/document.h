@@ -257,6 +257,7 @@ struct sUndoAction
 
     std::optional<std::vector<StyleTagPair>> stylesBefore ; ///< the document's paragraph styles before the action, set when it moves or drops one
     std::vector<StyleTagPair> stylesAfter ;             ///< the document's paragraph styles after the action, set with stylesBefore
+    std::string addedLibrary ;                          ///< style library an inserted file brought into a document without one
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -569,7 +570,8 @@ private:
     // --- Undo Helpers ---
     void RecordAction(eUndoActionType type, POSITION_T position, POSITION_T length,
                       const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore,
-                      const std::optional<std::vector<StyleTagPair>> &stylesBefore = std::nullopt) ;
+                      const std::optional<std::vector<StyleTagPair>> &stylesBefore = std::nullopt,
+                      const std::string &addedLibrary = std::string()) ;
     void CommitOpenUndoGroup(void) ;
     void RecordMerge(POSITION_T position, const std::vector<sUndoCharInfo> &before, POSITION_T cursorBefore) ;
     void PushUndoGroup(sUndoGroup &group) ;
@@ -619,6 +621,7 @@ private:
     POSITION_T mInsertTextSize = 0 ;                    ///< text size when BeginFileInsert() was called
     std::vector<StyleTagPair> mInsertStyles ;           ///< paragraph styles when BeginFileInsert() was called
     bool mInsertUnrecorded = false ;                    ///< mUnrecordedChange when BeginFileInsert() was called
+    bool mInsertHadLibrary = false ;                    ///< the document had a style library when BeginFileInsert() was called
     bool mSuppressNotify ;                              ///< true to suppress listener notifications without affecting undo
     bool mSuppressUndo ;                                ///< true to suppress undo recording without implying file-load semantics
     bool mTextFile ;                                    ///< true if the document was loaded or last saved as plain text

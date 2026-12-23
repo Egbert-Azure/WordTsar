@@ -2446,6 +2446,7 @@ void cDocument::BeginFileInsert(void)
     mInsertTextSize = GetTextSize() ;
     mInsertStyles = mStyleTags ;
     mInsertUnrecorded = mUnrecordedChange ;
+    mInsertHadLibrary = (mStyleLibrary.empty() == false) ;
     SetLoading(true) ;
 }
 
@@ -2456,7 +2457,8 @@ void cDocument::BeginFileInsert(void)
 ///
 /// @brief
 /// End reading a file in: clears the loading flag and records the text and
-/// paragraph styles read since BeginFileInsert() as one undo action.
+/// paragraph styles read since BeginFileInsert() as one undo action, with the
+/// style library if the document had none. A file without text leaves none.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDocument::EndFileInsert(void)
@@ -2467,8 +2469,12 @@ void cDocument::EndFileInsert(void)
     if (length > 0)
     {
         RecordAction(UNDO_ACTION_INSERT, mInsertPosition, length, CaptureCharacters(mInsertPosition, length),
-                     mInsertPosition, mInsertStyles) ;
+                     mInsertPosition, mInsertStyles, mInsertHadLibrary ? std::string() : mStyleLibrary) ;
         mUnrecordedChange = mInsertUnrecorded ;
+    }
+    else if (mInsertHadLibrary == false)
+    {
+        mStyleLibrary.clear() ;
     }
     mInsertStyles.clear() ;
 }
@@ -4410,6 +4416,8 @@ void cDocument::GetDisplayMarkers(POSITION_T start, POSITION_T end, std::vector<
 /// @param  cursorBefore  [IN] - cursor position before the action
 /// @param  stylesBefore  [IN] - the paragraph styles before the action, for
 ///                              an action that moves, drops or adds one
+/// @param  addedLibrary  [IN] - the style library the action brought into a
+///                              document without one, else empty
 ///
 /// @return nothing
 ///
@@ -4421,7 +4429,8 @@ void cDocument::GetDisplayMarkers(POSITION_T start, POSITION_T end, std::vector<
 /////////////////////////////////////////////////////////////////////////////
 void cDocument::RecordAction(eUndoActionType type, POSITION_T position, POSITION_T length,
                              const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore,
-                             const std::optional<std::vector<StyleTagPair>> &stylesBefore)
+                             const std::optional<std::vector<StyleTagPair>> &stylesBefore,
+                             const std::string &addedLibrary)
 {
     if (mUndoDisabled || mIsLoading || mSuppressUndo)
     {
@@ -4440,6 +4449,7 @@ void cDocument::RecordAction(eUndoActionType type, POSITION_T position, POSITION
     {
         action.stylesAfter = mStyleTags ;
     }
+    action.addedLibrary = addedLibrary ;
 
     // clear redo stack on new action (a save point on it becomes unreachable)
     if (std::any_of(mRedoStack.begin(), mRedoStack.end(),
@@ -4883,6 +4893,10 @@ bool cDocument::Undo(void)
         {
             mStyleTags = action.stylesBefore.value() ;
         }
+        if (action.addedLibrary.empty() == false)
+        {
+            mStyleLibrary.clear() ;
+        }
     }
 
     // restore cursor to position before the group
@@ -4943,6 +4957,10 @@ bool cDocument::Redo(void)
         if (action.stylesBefore.has_value())
         {
             mStyleTags = action.stylesAfter ;
+        }
+        if (action.addedLibrary.empty() == false)
+        {
+            mStyleLibrary = action.addedLibrary ;
         }
     }
 

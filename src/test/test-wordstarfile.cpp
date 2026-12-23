@@ -1138,6 +1138,36 @@ TEST_CASE("Undo and Redo of an inserted file take out and put back exactly its t
 }
 
 
+TEST_CASE("Undo of an inserted file takes out the style library it brought and Redo puts it back")
+{
+    ensureQApplication();
+    const std::filesystem::path source = TempPath();
+    std::ofstream(source, std::ios::binary) << WordStar7File(StyleTag(3) + "New\x0D\x0A") + kStyleLibrary;
+
+    for (bool hadLibrary : { false, true })
+    {
+        CAPTURE(hadLibrary);
+        cEditorCtrl editor;
+        cDocument* doc = editor.GetDocument();
+        doc->Clear();
+        doc->Insert("One\r");
+        doc->SetStyleLibrary(hadLibrary ? kStyleLibrary : std::string());
+        doc->ClearUndoHistory();
+        doc->SetPosition(0);
+
+        REQUIRE(editor.InsertFileAtCursor(source.string()));
+        CHECK(doc->GetStyleLibrary() == kStyleLibrary);
+        editor.Undo();
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "One\n");
+        CHECK(doc->GetStyleLibrary() == (hadLibrary ? kStyleLibrary : std::string()));
+        editor.Redo();
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "New\nOne\n");
+        CHECK(doc->GetStyleLibrary() == kStyleLibrary);
+    }
+    std::filesystem::remove(source);
+}
+
+
 TEST_CASE("cWordstarFile - paragraph styles go to another document or file only with the same style library")
 {
     ensureQApplication();
