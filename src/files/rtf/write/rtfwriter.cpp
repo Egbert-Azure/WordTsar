@@ -424,6 +424,9 @@ bool cRTFWriter::Start(std::string &infilename)
     paragraph.character.superscript = false ;
     paragraph.character.strikethrough = false ;
     paragraph.character.smallcaps = false ;
+    paragraph.align = ALIGNLEFT ;
+    paragraph.fontindex = 0 ;
+    paragraph.fontsize = 24 ;
 
     mFile.str(std::string()) ;
     mFile.clear() ;

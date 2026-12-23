@@ -22,9 +22,11 @@
 #include "doctest.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -33,6 +35,7 @@
 #include "src/gui/editor/editorctrl.h"
 #include "src/files/docxfile.h"
 #include "src/files/rtffile.h"
+#include "src/files/rtf/write/rtfwriter.h"
 #include "src/core/layout/layoutbase.h"
 #include "src/files/wordstar/wordstarfile.h"
 #include <QApplication>
@@ -833,6 +836,42 @@ TEST_CASE("RTF round trip - header and footer lines keep their numbers and are n
     }
     // a later change writes every line in force again, and an emptied line stays empty
     CHECK(headers == ".h1 A\n.h2 B\n.h5 E\n.f3 F\n.h1 C\n.h2 B\n.h5 E\n.h1 C\n.h2 B\n.h5 \n") ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// The writer is built in memory filled with zeros, so a field it does not
+/// set reads as 0, which is ALIGNCENTER.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("RTF writer - a left-aligned header is written left-aligned")
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_rtf_leftheader.rtf" ;
+
+    cEditorCtrl editor ;
+    editor.GetDocument()->Clear() ;
+    editor.GetDocument()->Insert(".h1 Left\rBody\r") ;
+    editor.GetLayout()->LayoutDocument(editor.GetDocument()) ;
+
+    void *memory = std::calloc(1, sizeof(cRTFWriter)) ;
+    REQUIRE(memory != nullptr) ;
+    cRTFWriter *writer = new (memory) cRTFWriter(&editor) ;
+    std::string name = path.string() ;
+    bool written = writer->Start(name) ;
+    writer->~cRTFWriter() ;
+    std::free(memory) ;
+    REQUIRE(written) ;
+
+    std::ifstream file(path, std::ios::binary) ;
+    std::string rtf((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>()) ;
+    file.close() ;
+    std::filesystem::remove(path) ;
+
+    REQUIRE(rtf.find("\\header") != std::string::npos) ;
+    CHECK(rtf.find("\\qc") == std::string::npos) ;
+    CHECK(rtf.find("\\ql") != std::string::npos) ;
 }
 
 
