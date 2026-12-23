@@ -2772,6 +2772,27 @@ TEST_CASE("cWSEditorView - wide graphemes take two cells")
 }
 
 
+TEST_CASE("cScreen - a wide character cut by the edge of its box shows as a space")
+{
+    const std::string world = "\xE4\xB8\x96";
+    wordstartui::sStyle style{};
+    wordstartui::cScreen screen;
+    screen.Resize(1, 6);
+    screen.FillRect({0, 0, 1, 6}, "#", style);
+    screen.PushClip({0, 0, 1, 4});
+    screen.PutText(0, 1, world + world, style);
+    screen.PopClip();
+    screen.PutCell(0, 5, world, style);
+
+    CHECK(screen.GetCell(0, 1)->textUtf8 == world);
+    CHECK(screen.GetCell(0, 2)->wideTail == true);
+    CHECK(screen.GetCell(0, 3)->textUtf8 == " ");
+    CHECK(screen.GetCell(0, 3)->width == 1);
+    CHECK(screen.GetCell(0, 4)->textUtf8 == "#");
+    CHECK(screen.GetCell(0, 5)->textUtf8 == " ");
+}
+
+
 // A justified line ends at the right margin in ws, .uj on or off: its soft
 // spaces take columns, shown as dots when Soft Space Dots is on
 TEST_CASE("cWSEditorView - soft space dots show on justified lines")

@@ -164,7 +164,8 @@ void cScreen::Clear(const sStyle& style)
 /// @return nothing
 ///
 /// @brief
-/// Put one grapheme cluster into the back buffer.
+/// Put one grapheme cluster into the back buffer. A wide one whose right half
+/// is outside the clip is drawn as a space.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cScreen::PutCell(int row, int col, const std::string& graphemeUtf8, const sStyle& style)
@@ -184,11 +185,6 @@ void cScreen::PutCell(int row, int col, const std::string& graphemeUtf8, const s
     if (width > 2)
     {
         width = 2;
-    }
-
-    if ((col + width) > mCols)
-    {
-        return;
     }
 
     sCell cell;
@@ -218,6 +214,11 @@ void cScreen::PutCell(int row, int col, const std::string& graphemeUtf8, const s
     if (substituted == true)
     {
         cell.textUtf8 = "?";
+    }
+    else if ((width == 2) && (IsInsideClip(row, col + 1) == false))
+    {
+        cell.textUtf8 = " ";
+        width = 1;
     }
     cell.style = style;
     cell.width = (substituted == true) ? 1 : width;

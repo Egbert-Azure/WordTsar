@@ -105,6 +105,7 @@ Release history for WordTsar, in reverse chronological order.
 - Only the left mouse button runs the commands on the status bar.
 - After a crash both apps end at once, without the normal clean-up, which could crash or hang again.
 - After a crash WordTsar.app says that a crash report was created only when it was.
+- Fixed: in ws, a wide character such as 世 or an emoji at the right edge of a box was drawn without its second half. A space is drawn there now.
 
 **Known**
 
@@ -115,6 +116,9 @@ Release history for WordTsar, in reverse chronological order.
 - A paragraph in a Word file that starts with "." can become a dot command, also right after a page break.
 - A Wingdings symbol from a Word file can be lost when the document is saved as WordStar.
 - In a long document the page layout can stop early after edits.
+- In ws, ^QX can stop short of the last visible line after ^Z.
+- A crash report of WordTsar.app started from the Finder cannot be written, because the current folder is not writable. The message says so.
+- At help level 0, block commands still work on a hidden block.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
