@@ -198,6 +198,13 @@ bool cDialog::HandleEvent(const sInputEvent& event)
 
     cWidget* widget = GetFocusedWidget();
 
+    if ((mOkKeys == true) && (IsOkKey(event) == true) &&
+        ((widget == nullptr) || (widget->HasOpenOverlay() == false)))
+    {
+        mResult = DIALOG_RESULT_OK;
+        return true;
+    }
+
     if (widget != nullptr)
     {
         if (widget->HandleEvent(event) == true)
@@ -216,6 +223,31 @@ bool cDialog::HandleEvent(const sInputEvent& event)
     }
 
     return false;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  const sInputEvent& event [in] input event
+///
+/// @return true for F10 and ^K, the WordStar keys for OK
+///
+/////////////////////////////////////////////////////////////////////////////
+bool IsOkKey(const sInputEvent& event)
+{
+    return ((event.type == INPUT_TYPE_FUNCTION) && (event.functionKey == 10)) ||
+           ((event.type == INPUT_TYPE_CONTROL) && (event.controlCode == 11));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  bool on [in] F10 and ^K press OK; off for a dialog without OK
+///
+/// @return nothing
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDialog::SetOkKeys(bool on)
+{
+    mOkKeys = on;
 }
 
 /////////////////////////////////////////////////////////////////////////////

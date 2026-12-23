@@ -84,6 +84,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: ^KV left the moved text unmarked. It now stays marked, so the block can be moved again, as in WordStar 7.
 - ^KH protects the hidden block, as in WordStar 7: block commands and ^K] say "Hidden block. Press ^KH and try again." and change nothing. At help level 0 they work on the hidden block.
 - Maintain Case in Find and Replace works, in WordTsar.app and ws: a word in capitals is replaced in capitals, one with a first capital with a first capital. WordTsar.app showed the option and ignored it, ws did not have it.
+- F10 and ^K press OK in the ws dialogs, as in WordStar 7.
 
 **Known**
 

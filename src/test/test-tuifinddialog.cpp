@@ -20,6 +20,7 @@
 
 #include "doctest.h"
 
+#include "src/core/utils/config.h"
 #include "src/tui/dialogs/dialoghost.h"
 #include "src/tui/dialogs/dialogs.h"
 #include "src/tui/wordstartui/src/dialog.h"
@@ -1027,4 +1028,112 @@ TEST_CASE("TUI Find and Replace dialog - Maintain Case is returned")
     CHECK(result.find == "cat");
     CHECK(result.maintainCase == true);
     CHECK(result.dontAsk == false);
+}
+
+
+namespace
+{
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief Dialog host that runs dialogs on a list of events, as the
+/// application does; a dialog left open when the list ends is cancelled.
+///
+/////////////////////////////////////////////////////////////////////////////
+class cKeyHost : public cEventHost
+{
+public:
+    size_t mNext = 0;               // next event to deliver
+    bool mLeftOpen = false;         // the events ended with a dialog open
+
+    void HostRunModal(wordstartui::cDialog& dialog) override
+    {
+        dialog.FocusForRun();
+        while ((dialog.GetResult() == wordstartui::DIALOG_RESULT_NONE) && (mNext < mEvents.size()))
+        {
+            dialog.HandleEvent(mEvents[mNext++]);
+        }
+        if (dialog.GetResult() == wordstartui::DIALOG_RESULT_NONE)
+        {
+            mLeftOpen = true;
+            cRenderHost::HostRunModal(dialog);
+        }
+    }
+
+    void HostRunModalRaw(
+        const std::function<void(wordstartui::cScreen&, const wordstartui::cTheme&)>& draw,
+        const std::function<bool(const wordstartui::sInputEvent&)>& handle) override
+    {
+        while (mNext < mEvents.size())
+        {
+            if (handle(mEvents[mNext++]) == false)
+            {
+                return;
+            }
+        }
+        mLeftOpen = true;
+        cRenderHost::HostRunModalRaw(draw, handle);
+    }
+
+    void Special(wordstartui::eSpecialKey key)
+    {
+        wordstartui::sInputEvent event{};
+        event.type = wordstartui::INPUT_TYPE_SPECIAL;
+        event.special = key;
+        mEvents.push_back(event);
+    }
+
+    void F10(void)
+    {
+        wordstartui::sInputEvent event{};
+        event.type = wordstartui::INPUT_TYPE_FUNCTION;
+        event.functionKey = 10;
+        mEvents.push_back(event);
+    }
+
+    void CtrlK(void)
+    {
+        wordstartui::sInputEvent event{};
+        event.type = wordstartui::INPUT_TYPE_CONTROL;
+        event.controlCode = 11;
+        mEvents.push_back(event);
+    }
+};
+
+}
+
+
+TEST_CASE("TUI dialogs - F10 and ^K press OK")
+{
+    for (bool f10 : { true, false })
+    {
+        CAPTURE(f10);
+        auto press = [f10](cKeyHost& host) { f10 ? host.F10() : host.CtrlK(); };
+
+        cKeyHost find;
+        find.Type("cat");
+        press(find);
+        wsdialogs::sFindOptions found = wsdialogs::FindDialog(&find, wsdialogs::sFindOptions());
+        CHECK(found.ok == true);
+        CHECK(found.text == "cat");
+
+        cKeyHost preferences;
+        press(preferences);
+        cConfig config;
+        CHECK(wsdialogs::SystemPreferences(&preferences, config) == true);
+
+        cKeyHost save;
+        save.Type("new.ws");
+        press(save);
+        std::string result;
+        CHECK(wsdialogs::FileBrowser(&save, "Save File", true,
+                                     std::filesystem::temp_directory_path().string(), result) == true);
+        CHECK(std::filesystem::path(result).filename() == "new.ws");
+
+        // a question without an OK button stays open
+        cKeyHost question;
+        press(question);
+        CHECK(wsdialogs::YesNo(&question, "Question", "Sure?", false) == false);
+        CHECK(question.mLeftOpen == true);
+    }
 }

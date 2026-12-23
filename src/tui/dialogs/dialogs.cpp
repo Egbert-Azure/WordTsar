@@ -585,6 +585,7 @@ bool YesNo(iWSDialogHost* host, const std::string& title, const std::string& que
 
     sRect rect = CenteredRect(host, height, width);
     cDialog dialog(rect, title);
+    dialog.SetOkKeys(false);
 
     int row = 2;
 
@@ -675,6 +676,7 @@ int ThreeChoice(iWSDialogHost* host, const std::string& title, const std::string
 
     sRect rect = CenteredRect(host, height, width);
     cDialog dialog(rect, title);
+    dialog.SetOkKeys(false);
 
     int row = 2;
 
@@ -928,8 +930,17 @@ bool FileBrowser(iWSDialogHost* host, const std::string& title, bool saveMode,
         }
     };
 
-    auto handle = [&](const sInputEvent& event) -> bool
+    auto handle = [&](const sInputEvent& input) -> bool
     {
+        // F10 and ^K are Enter here
+        sInputEvent event = input;
+        if (IsOkKey(input) == true)
+        {
+            event = sInputEvent{};
+            event.type = INPUT_TYPE_SPECIAL;
+            event.special = SPECIAL_KEY_ENTER;
+        }
+
         if (IsEscape(event) == true)
         {
             accepted = false;
@@ -1152,7 +1163,7 @@ void TextViewer(iWSDialogHost* host, const std::string& title,
     };
 
     auto handle = [&](const sInputEvent& event) -> bool {
-        if (IsEscape(event) == true)
+        if ((IsEscape(event) == true) || (IsOkKey(event) == true))
         {
             return false;
         }
@@ -3921,6 +3932,13 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
         if ((focusIndex >= 0) && (focusIndex < static_cast<int>(focusList.size())))
         {
             focused = focusList[static_cast<size_t>(focusIndex)];
+        }
+
+        if ((IsOkKey(event) == true) && ((focused == nullptr) || (focused->HasOpenOverlay() == false)))
+        {
+            *resultPtr = true;
+            *closePtr = true;
+            return false;
         }
 
         // On the Colors tab, the leading nullptr focus entry is the color list.

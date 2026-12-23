@@ -47,6 +47,7 @@ public:
     void FocusFirst(void);
     void FocusLast(void);
     bool IsFocusChosen(void) const;     // FocusLast() chose the focus
+    void SetOkKeys(bool on);            // F10 and ^K press OK (default on)
     void FocusForRun(void);             // Host focus before a run: the chosen one, else the first
     cWidget* GetFocusedWidget(void);
 
@@ -67,8 +68,11 @@ private:
     std::vector<std::unique_ptr<cWidget>> mWidgets;
     int mFocusIndex;
     bool mFocusChosen = false;
+    bool mOkKeys = true;
     eDialogResult mResult;
 };
+
+bool IsOkKey(const sInputEvent& event);     // F10 or ^K
 
 }
 
