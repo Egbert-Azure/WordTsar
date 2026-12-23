@@ -2095,3 +2095,30 @@ TEST_CASE("Layout: line numbers have no gap when an empty line is dropped")
         }
     }
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Laying a paragraph out again does not list its lines in the box again.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: the line list of a box does not grow when a paragraph is laid out again")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert("First\r..comment\rThird\r");
+    layout.LayoutDocument(&doc);
+    const sBoxes* box = layout.GetBoxByIndex(0);
+    REQUIRE(box != nullptr);
+    std::vector<LINE_T> before = box->containedLines;
+    for (int loop = 0; loop < 5; loop++)
+    {
+        layout.LayoutParagraph(1);
+        layout.LayoutParagraph(2);
+    }
+    CHECK(layout.GetBoxByIndex(0)->containedLines == before);
+}

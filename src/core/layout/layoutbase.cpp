@@ -2537,6 +2537,28 @@ void cLayoutBase::ShrinkToFit(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  box        [in/out] the box
+/// @param  lineNumber [in] raw line number of a line in the box
+///
+/// @return nothing
+///
+/// @brief
+/// Lists a line in the box once and in order. A line laid out again is
+/// already listed.
+///
+/////////////////////////////////////////////////////////////////////////////
+static void ListLineInBox(sBoxes& box, LINE_T lineNumber)
+{
+    auto at = std::lower_bound(box.containedLines.begin(), box.containedLines.end(), lineNumber);
+    if (at == box.containedLines.end() || *at != lineNumber)
+    {
+        box.containedLines.insert(at, lineNumber);
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  line [in] dot command / comment line to register
 ///
 /// @return nothing
@@ -2568,7 +2590,7 @@ void cLayoutBase::RegisterDotLineInBox(const sLineLayout& line)
         box->screenYTop = line.screeny;
     }
 
-    box->containedLines.push_back(line.rawLineNumber);
+    ListLineInBox(*box, line.rawLineNumber);
 
     COORD_T bottom = line.screeny + line.lineheight;
     if (bottom > box->screenYBottom)
@@ -2684,7 +2706,7 @@ bool cLayoutBase::SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line)
             currentBox->screenYTop = line.screeny;
         }
 
-        currentBox->containedLines.push_back(line.rawLineNumber);
+        ListLineInBox(*currentBox, line.rawLineNumber);
 
         // Update box's current Y position (tracks how full the box is)
         currentBox->currentY += line.lineheight;
