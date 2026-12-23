@@ -643,7 +643,7 @@ void cTUIPrintout::RenderLine(CGContextRef ctx, const sLineLayout& line, double 
     // Render each segment in the line
     for (const auto& segment : line.segments)
     {
-        RenderSegment(ctx, segment, line.pagex, line.pagey, lineHeight, pageHeightPt);
+        RenderSegment(ctx, segment, line.pagex, line.pagey, lineHeight, pageHeightPt, line.pagenumber);
     }
 }
 
@@ -656,6 +656,7 @@ void cTUIPrintout::RenderLine(CGContextRef ctx, const sLineLayout& line, double 
 /// @param  lineY [in] - Line's Y position on page (twips)
 /// @param  lineHeight [in] - Max segment height in line (twips, for baseline)
 /// @param  pageHeightPt [in] - Page height in PDF points (for Y flip)
+/// @param  pageNumber [in] - Page the line is on (for the page variable)
 ///
 /// @return nothing
 ///
@@ -674,7 +675,7 @@ void cTUIPrintout::RenderLine(CGContextRef ctx, const sLineLayout& line, double 
 /////////////////////////////////////////////////////////////////////////////
 void cTUIPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment,
                                   COORD_T lineX, COORD_T lineY, COORD_T lineHeight,
-                                  double pageHeightPt)
+                                  double pageHeightPt, PAGE_T pageNumber)
 {
     // Skip empty segments
     if (!mDocument || segment.position.empty() || segment.GetGraphemeCount() == 0)
@@ -735,8 +736,7 @@ void cTUIPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment
             else if (controlType == STYLE_VARIABLE)
             {
                 // Expand variable (page number, date, etc.)
-                eVariableType varType = mDocument->GetVariable(docPos);
-                displayGrapheme = mLayout->GetVariableExpansion(varType);
+                displayGrapheme = mLayout->GetDisplayCharacter(docPos, graphemes[i], pageNumber);
             }
             else
             {

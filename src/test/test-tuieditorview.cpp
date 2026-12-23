@@ -1685,6 +1685,74 @@ int CountPDFStrokes(const std::string& path)
     return strokes;
 }
 
+void AddShownText(CGPDFStringRef text, std::vector<std::string>* shown)
+{
+    shown->push_back(std::string(reinterpret_cast<const char*>(CGPDFStringGetBytePtr(text)),
+                                 CGPDFStringGetLength(text)));
+}
+
+void CollectTj(CGPDFScannerRef scanner, void* info)
+{
+    CGPDFStringRef text = nullptr;
+    if (CGPDFScannerPopString(scanner, &text))
+    {
+        AddShownText(text, static_cast<std::vector<std::string>*>(info));
+    }
+}
+
+void CollectTJ(CGPDFScannerRef scanner, void* info)
+{
+    CGPDFArrayRef array = nullptr;
+    if (CGPDFScannerPopArray(scanner, &array))
+    {
+        for (size_t i = 0; i < CGPDFArrayGetCount(array); i++)
+        {
+            CGPDFStringRef text = nullptr;
+            if (CGPDFArrayGetString(array, i, &text))
+            {
+                AddShownText(text, static_cast<std::vector<std::string>*>(info));
+            }
+        }
+    }
+}
+
+// Glyph strings shown on a page of a PDF, in drawing order.
+std::vector<std::string> PDFPageGlyphs(const std::string& path, size_t page)
+{
+    std::vector<std::string> shown;
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+        kCFAllocatorDefault,
+        reinterpret_cast<const UInt8*>(path.c_str()),
+        static_cast<CFIndex>(path.length()),
+        false);
+    if (!url)
+    {
+        return shown;
+    }
+    CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL(url);
+    CFRelease(url);
+    if (!pdf)
+    {
+        return shown;
+    }
+
+    CGPDFPageRef pdfPage = CGPDFDocumentGetPage(pdf, page);
+    if (pdfPage)
+    {
+        CGPDFOperatorTableRef table = CGPDFOperatorTableCreate();
+        CGPDFOperatorTableSetCallback(table, "Tj", CollectTj);
+        CGPDFOperatorTableSetCallback(table, "TJ", CollectTJ);
+        CGPDFContentStreamRef stream = CGPDFContentStreamCreateWithPage(pdfPage);
+        CGPDFScannerRef scanner = CGPDFScannerCreate(stream, table, &shown);
+        CGPDFScannerScan(scanner);
+        CGPDFScannerRelease(scanner);
+        CGPDFContentStreamRelease(stream);
+        CGPDFOperatorTableRelease(table);
+    }
+    CGPDFDocumentRelease(pdf);
+    return shown;
+}
+
 }   // anonymous namespace
 
 
@@ -1706,6 +1774,37 @@ TEST_CASE("cTUIPrintout - the PDF draws a line through ^PX text")
     cTUIPrintout printout(&editor);
     REQUIRE(printout.GeneratePDF(path));
     CHECK(CountPDFStrokes(path) == 1);
+
+    std::remove(path.c_str());
+}
+
+
+// Each page shows the page variable, then its number typed as text
+TEST_CASE("cTUIPrintout - the page variable in the text prints each page's own number")
+{
+    cWSEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+
+    doc->Insert(".op\r");
+    doc->InsertVariable(VAR_PAGE_NUMBER);
+    doc->Insert("1\r.pa\r");
+    doc->InsertVariable(VAR_PAGE_NUMBER);
+    doc->Insert("2\r");
+    editor.LayoutDocument(true);
+
+    std::string path = (std::filesystem::temp_directory_path()
+                        / ("WordTsar-test-ws-pagevariable-" + std::to_string(getpid()) + ".pdf")).string();
+
+    cTUIPrintout printout(&editor);
+    REQUIRE(printout.GeneratePDF(path));
+
+    for (size_t page = 1; page <= 2; page++)
+    {
+        CAPTURE(page);
+        std::vector<std::string> glyphs = PDFPageGlyphs(path, page);
+        REQUIRE(glyphs.size() == 2);
+        CHECK(glyphs[0] == glyphs[1]);
+    }
 
     std::remove(path.c_str());
 }

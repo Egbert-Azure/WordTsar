@@ -33,6 +33,8 @@
 
 #include <filesystem>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 /////////////////////////////////////////////////////////////////////////////
 ///
@@ -122,6 +124,74 @@ namespace
         CGPDFOperatorTableRelease(table);
         CGPDFDocumentRelease(pdf);
         return strokes;
+    }
+
+    void AddShownText(CGPDFStringRef text, std::vector<std::string>* shown)
+    {
+        shown->push_back(std::string(reinterpret_cast<const char*>(CGPDFStringGetBytePtr(text)),
+                                     CGPDFStringGetLength(text)));
+    }
+
+    void CollectTj(CGPDFScannerRef scanner, void* info)
+    {
+        CGPDFStringRef text = nullptr;
+        if (CGPDFScannerPopString(scanner, &text))
+        {
+            AddShownText(text, static_cast<std::vector<std::string>*>(info));
+        }
+    }
+
+    void CollectTJ(CGPDFScannerRef scanner, void* info)
+    {
+        CGPDFArrayRef array = nullptr;
+        if (CGPDFScannerPopArray(scanner, &array))
+        {
+            for (size_t i = 0; i < CGPDFArrayGetCount(array); i++)
+            {
+                CGPDFStringRef text = nullptr;
+                if (CGPDFArrayGetString(array, i, &text))
+                {
+                    AddShownText(text, static_cast<std::vector<std::string>*>(info));
+                }
+            }
+        }
+    }
+
+    // Glyph strings shown on a page of a PDF, in drawing order.
+    std::vector<std::string> PDFPageGlyphs(const std::string& path, size_t page)
+    {
+        std::vector<std::string> shown;
+        CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault,
+            reinterpret_cast<const UInt8*>(path.c_str()),
+            static_cast<CFIndex>(path.length()),
+            false);
+        if (!url)
+        {
+            return shown;
+        }
+        CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL(url);
+        CFRelease(url);
+        if (!pdf)
+        {
+            return shown;
+        }
+
+        CGPDFPageRef pdfPage = CGPDFDocumentGetPage(pdf, page);
+        if (pdfPage)
+        {
+            CGPDFOperatorTableRef table = CGPDFOperatorTableCreate();
+            CGPDFOperatorTableSetCallback(table, "Tj", CollectTj);
+            CGPDFOperatorTableSetCallback(table, "TJ", CollectTJ);
+            CGPDFContentStreamRef stream = CGPDFContentStreamCreateWithPage(pdfPage);
+            CGPDFScannerRef scanner = CGPDFScannerCreate(stream, table, &shown);
+            CGPDFScannerScan(scanner);
+            CGPDFScannerRelease(scanner);
+            CGPDFContentStreamRelease(stream);
+            CGPDFOperatorTableRelease(table);
+        }
+        CGPDFDocumentRelease(pdf);
+        return shown;
     }
 
     // Unique temp path for a test's generated PDF, cleaned up by the caller.
@@ -463,6 +533,45 @@ TEST_CASE("GeneratePDF draws a line through ^PX text")
 
     REQUIRE(printout.GeneratePDF(path));
     CHECK(CountPDFStrokes(path) == 1);
+
+    std::remove(path.c_str());
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// The page number variable in the text prints the number of its own page:
+/// each page shows the variable, then its number typed as text.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("GeneratePDF prints each page's own number for the page variable in the text")
+{
+    ensureQApplication();
+
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    cLayout* layout = dynamic_cast<cLayout*>(editor.GetLayout());
+    layout->SetDocument(doc);
+
+    doc->Insert(".op\r");
+    doc->InsertVariable(VAR_PAGE_NUMBER);
+    doc->Insert("1\r.pa\r");
+    doc->InsertVariable(VAR_PAGE_NUMBER);
+    doc->Insert("2\r");
+    layout->LayoutDocument(doc);
+
+    cGUIPDFPrintout printout(&editor);
+    std::string path = TempPDFPath("pagevariable");
+    REQUIRE(printout.GeneratePDF(path));
+
+    for (size_t page = 1; page <= 2; page++)
+    {
+        CAPTURE(page);
+        std::vector<std::string> glyphs = PDFPageGlyphs(path, page);
+        REQUIRE(glyphs.size() == 2);
+        CHECK(glyphs[0] == glyphs[1]);
+    }
 
     std::remove(path.c_str());
 }

@@ -372,7 +372,7 @@ void cGUIPDFPrintout::RenderLine(CGContextRef ctx, const sLineLayout& line, doub
 
     for (const auto& segment : line.segments)
     {
-        RenderSegment(ctx, segment, line.pagex, line.pagey, lineHeight, pageHeightPt);
+        RenderSegment(ctx, segment, line.pagex, line.pagey, lineHeight, pageHeightPt, line.pagenumber);
     }
 }
 
@@ -380,7 +380,7 @@ void cGUIPDFPrintout::RenderLine(CGContextRef ctx, const sLineLayout& line, doub
 /////////////////////////////////////////////////////////////////////////////
 void cGUIPDFPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segment,
                                      COORD_T lineX, COORD_T lineY, COORD_T lineHeight,
-                                     double pageHeightPt)
+                                     double pageHeightPt, PAGE_T pageNumber)
 {
     if (!mDocument || segment.position.empty() || segment.GetGraphemeCount() == 0)
     {
@@ -429,8 +429,7 @@ void cGUIPDFPrintout::RenderSegment(CGContextRef ctx, const sSegmentLayout& segm
             }
             else if (controlType == STYLE_VARIABLE)
             {
-                eVariableType varType = mDocument->GetVariable(docPos);
-                displayGrapheme = mLayout->GetVariableExpansion(varType);
+                displayGrapheme = mLayout->GetDisplayCharacter(docPos, graphemes[i], pageNumber);
             }
             else
             {
