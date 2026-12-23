@@ -20038,3 +20038,45 @@ TEST_CASE("Opening a file puts the cursor where it was when the file was saved")
     CHECK(doc->GetPosition() == 8);
     std::filesystem::remove_all(dir);
 }
+
+
+namespace
+{
+
+class cReplaceAnswerEditor : public cEditorCtrl
+{
+public:
+    bool PromptReplace(sFindRequest& request) override
+    {
+        request = mAnswer;
+        return true;
+    }
+
+    void ShowMessage(const std::string& /*title*/, const std::string& message) override
+    {
+        mMessage = message;
+    }
+
+    sFindRequest mAnswer;
+    std::string mMessage;
+};
+
+}
+
+
+TEST_CASE("Replace all takes a match directly after a replacement")
+{
+    ensureQApplication();
+    cReplaceAnswerEditor editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("catcat cat");
+
+    editor.mAnswer.text = "cat";
+    editor.mAnswer.replace = "catalog";
+    editor.mAnswer.dontAsk = true;
+    editor.mAnswer.scope = 1;
+    editor.Replace();
+
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "catalogcatalog catalog");
+    CHECK(editor.mMessage == "Replaced 3 items");
+}

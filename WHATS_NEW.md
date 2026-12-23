@@ -77,6 +77,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: the auto-save interval in System Preferences had no effect in WordTsar.app, which always made its backup every 60 seconds. In both apps, 0 now turns off only the backup to NAME-bak.ws: the recovery file is still written every minute.
 - Fixed: Print Preview in the File and View menus of WordTsar.app saved a changed document first. It now leaves the file alone, as ^OP does.
 - Fixed: Page Down in WordTsar.app could move the old cursor line just above the window when the last line in the window was cut off. The old line now stays at the top, except where the step crosses a page break.
+- Fixed: Replace of the entire or the rest of the file skipped a match directly after a replacement, and the count was too low.
 
 **Known**
 

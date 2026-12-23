@@ -4399,7 +4399,11 @@ void cEditorBase::Replace(void)
     {
         count++;
         done = ReplaceAgain(true);
+
+        // forward, a match can start right behind the replacement
+        mSearchFromCursor = (mSearchBackwards == false);
     }
+    mSearchFromCursor = false;
     EndBatchUpdate();
     mDocument->EndUndoGroup();
 
