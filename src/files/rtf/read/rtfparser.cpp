@@ -93,14 +93,14 @@ cRTFParser::cRTFParser(FILE *fp, cDocument *doc, cRTFFile *rtffile)
     // move RTF file to a string
     while(true)
     {
-        char ch = static_cast<char>(fgetc(fp)) ;
+        int ch = fgetc(fp) ;
         if(ch == EOF)
         {
             break ;
         }
 //        if(ch != 10 && ch != 13)
         {
-            mRTF.push_back(ch) ;
+            mRTF.push_back(static_cast<char>(ch)) ;
         }
 //        else
 //        {

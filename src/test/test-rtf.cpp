@@ -2183,3 +2183,23 @@ TEST_CASE("RTF reader - \\uc sets how many fallback characters follow \\uN")
     // a brace or a control word is no fallback character
     CHECK(RTFLines("{\\rtf1\\ansi a{\\u228}b\\u228\\par c}") == "a\xC3\xA4" "b\xC3\xA4\nc") ;
 }
+
+
+TEST_CASE("RTF reader - a byte FF does not end the file")
+{
+    EnsureQApplication() ;
+
+    FILE *fp = tmpfile() ;
+    REQUIRE(fp != nullptr) ;
+    fputs("{\\rtf1\\ansi abc \xFF def\\par last}", fp) ;
+    rewind(fp) ;
+
+    cDocument doc ;
+    doc.Clear() ;
+    cRTFParser parser(fp, &doc, nullptr) ;
+    fclose(fp) ;
+
+    std::string text = PlainLines(doc) ;
+    CHECK(text.rfind("abc ", 0) == 0) ;
+    CHECK(text.find(" def\nlast") != std::string::npos) ;
+}
