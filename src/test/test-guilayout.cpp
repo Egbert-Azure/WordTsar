@@ -2061,3 +2061,37 @@ TEST_CASE("Layout: a paragraph margin right of the right margin still wraps")
     layout.LayoutDocument(&doc);
     CHECK(layout.GetParagraphLayout(2)->lines.size() > 1);
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// A line that is dropped (a tab past the last stop at the start of a
+/// paragraph) leaves no gap in the line numbers.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: line numbers have no gap when an empty line is dropped")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    layout.SetShowControl(SHOW_NONE);
+    doc.Insert(".rm 2i\r.pm 3i\r");
+    sWSTab tab = {};
+    tab.type = TAB_TAB;
+    doc.InsertTab(tab);
+    doc.Insert("word\rnext\r");
+    layout.LayoutDocument(&doc);
+
+    LINE_T expected = 0;
+    for (PARAGRAPH_T para = 0; para < doc.GetNumberofParagraphs(); ++para)
+    {
+        for (const sLineLayout& line : layout.GetParagraphLayout(para)->lines)
+        {
+            CHECK(line.rawLineNumber == expected);
+            expected++;
+        }
+    }
+}

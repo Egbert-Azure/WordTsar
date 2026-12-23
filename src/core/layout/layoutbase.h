@@ -250,6 +250,7 @@ public:
     void FinalizeLine(sLineLayout& line, COORD_T maxLineWidth, bool isFinalLine = false);
     bool SaveLine(PARAGRAPH_T paragraphNum, sLineLayout& line);
     sLineLayout CreateLine(PARAGRAPH_T paragraphNum);
+    void DiscardLine(const sLineLayout& line);
 
     // ----- Formatting Checkpoint Management -----
     bool UpdateCheckpointIfNeeded(PARAGRAPH_T para);

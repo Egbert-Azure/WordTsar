@@ -3953,6 +3953,25 @@ sLineLayout cLayoutBase::CreateLine(PARAGRAPH_T paragraphNum)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  line [in] a line from CreateLine() that is not saved
+///
+/// @return nothing
+///
+/// @brief
+/// Gives the line's numbers and height back, so the next line takes them.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cLayoutBase::DiscardLine(const sLineLayout& line)
+{
+    mCurrentContentLineNumber = line.contentLineNumber;
+    mCurrentRawLineNumber = line.rawLineNumber;
+    mCurrentPageLineNumber = line.pageLineNumber;
+    mCurrentCumulativeHeight = line.cumalativeheight;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  paragraphNum [in] paragraph number to wrap
 ///
 /// @return true if wrapping succeeded, false otherwise
@@ -6085,6 +6104,10 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
                         FinalizeLine(currentLine, maxLineWidth);
                         SaveLine(paragraphNum, currentLine);
                     }
+                    else
+                    {
+                        DiscardLine(currentLine);
+                    }
 
                     // Check for page break. Uses this tab segment's own font
                     // (the segment about to start the new line), not
@@ -6708,6 +6731,10 @@ void cLayoutBase::WordWrapSegmentsIntoLines(const std::vector<sSegmentLayout>& s
         {
             IncrementPageAndCreateBox();
         }
+    }
+    else
+    {
+        DiscardLine(currentLine);
     }
 }
 
