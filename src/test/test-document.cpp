@@ -11130,3 +11130,14 @@ TEST_CASE("A new document has no saved block")
     CHECK(block == false) ;
     CHECK(show == SHOW_ALL) ;
 }
+
+
+TEST_CASE("Delete refuses a negative position or length")
+{
+    cDocument doc ;
+    doc.Insert("abc\r") ;
+    CHECK(doc.Delete(0, 0) == false) ;
+    CHECK(doc.Delete(0, -1) == false) ;
+    CHECK(doc.Delete(-1, 2) == false) ;
+    CHECK(doc.GetParagraphText(0).rfind("abc", 0) == 0) ;
+}

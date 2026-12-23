@@ -941,8 +941,10 @@ void cDocument::Insert(const std::string &text)
 /////////////////////////////////////////////////////////////////////////////
 bool cDocument::Delete(POSITION_T position, POSITION_T length, eDeletedStyles styles)
 {
-    MY_ASSERT(position >= 0)
-    MY_ASSERT(length > 0)
+    if (position < 0 || length <= 0)
+    {
+        return false ;
+    }
 
     // the last grapheme is the permanent STYLE_EOF marker: never delete it
     POSITION_T eofPosition = GetTextSize() - 1 ;
