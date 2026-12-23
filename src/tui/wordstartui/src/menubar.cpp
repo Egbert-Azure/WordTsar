@@ -1113,12 +1113,6 @@ bool cMenuBar::HandleEvent(const sInputEvent& event)
             }
         }
 
-        // An open menu takes no paste
-        if (event.type == INPUT_TYPE_PASTE)
-        {
-            return true;
-        }
-
         // A plain letter activates the entry with that accelerator at the
         // current depth, an enabled entry before a disabled one. Other letters
         // are consumed so they do not leak to the editor while the menu is open.

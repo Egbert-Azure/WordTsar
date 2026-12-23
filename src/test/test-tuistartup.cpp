@@ -26,7 +26,6 @@
 #include "src/tui/dialogs/dialogs.h"
 #include "src/tui/wordstartui/src/dialog.h"
 #include "src/tui/wordstartui/src/terminaldriverposix.h"
-#include "src/tui/wordstartui/src/textfield.h"
 #include "src/core/utils/abouttext.h"
 #include "src/core/utils/config.h"
 #include "src/core/include/version.h"
@@ -1537,39 +1536,4 @@ TEST_CASE("TUI terminal - capabilities come from infocmp output without a shell"
     text << in.rdbuf();
     CHECK(text.str().find("std::system(") == std::string::npos);
     CHECK(text.str().find("popen(") == std::string::npos);
-}
-
-
-TEST_CASE("TUI terminal - a paste goes in as text and runs no command")
-{
-    const std::string paste = "\x1b[200~one\x19\ttwo\rthree\x02\x1b[201~";
-
-    cDocument expected;
-    expected.Insert(std::string("one\ttwo\nthree"));
-    const std::string text = expected.GetPlainText(0, expected.GetTextSize() - 1, "\n");
-
-    cStdinPipe input;
-    wordstartui::cTerminalDriverPosix driver;
-
-    // ^P waits for its second key when the paste arrives
-    cWSWordTsar app;
-    app.TestEnterEditor();
-    input.Write("\x10" + paste);
-    for (size_t count = 0; count < paste.size() + 1; ++count)
-    {
-        app.TestPumpEvent(driver, 10);
-    }
-    cDocument* document = app.TestGetEditor()->GetDocument();
-    CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == text);
-    CHECK(app.TestGetEditor()->GetInput()->CheckControlMode() == false);
-
-    // A text field takes the paste as one line
-    wordstartui::cTextField field({0, 0, 1, 40}, "");
-    input.Write(paste);
-    wordstartui::sInputEvent event{};
-    while (driver.ReadEvent(event, 10) == true)
-    {
-        field.HandleEvent(event);
-    }
-    CHECK(field.GetText() == "onetwothree");
 }

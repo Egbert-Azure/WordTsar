@@ -95,7 +95,8 @@ enum eInputType
     INPUT_TYPE_FUNCTION,
     INPUT_TYPE_MOUSE,
     INPUT_TYPE_RESIZE,
-    INPUT_TYPE_PASTE        // textUtf8 is the pasted text, control characters included
+    INPUT_TYPE_PASTE_BEGIN,
+    INPUT_TYPE_PASTE_END
 };
 
 enum eSpecialKey

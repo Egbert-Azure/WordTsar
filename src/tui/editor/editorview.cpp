@@ -1890,12 +1890,6 @@ bool cWSEditorView::HandleEvent(const sInputEvent& event)
         return false;
     }
 
-    if (event.type == wordstartui::INPUT_TYPE_PASTE)
-    {
-        mEditor->TerminalPaste(event.textUtf8);
-        return true;
-    }
-
     // Control characters ^A..^Z (0x0D is Enter, delivered as a special key).
     if ((event.type == wordstartui::INPUT_TYPE_CONTROL) && (event.controlCode >= 1) && (event.controlCode <= 26) && (event.controlCode != 13))
     {

@@ -42,10 +42,6 @@ namespace
 {
 volatile sig_atomic_t gResizePending = 0;
 
-// Bracketed paste markers
-const std::string PASTE_START = "\x1b[200~";
-const std::string PASTE_END = "\x1b[201~";
-
 void PosixResizeHandler(int signalNumber)
 {
     if (signalNumber == SIGWINCH)
@@ -252,7 +248,6 @@ bool cTerminalDriverPosix::Open(void)
     WriteString("\x1b[?1000h");
     WriteString("\x1b[?1002h");
     WriteString("\x1b[?1006h");
-    WriteString("\x1b[?2004h");      // bracketed paste
     WriteString("\x1b[0m");
     WriteString("\x1b[2J");
     WriteString("\x1b[H");
@@ -276,7 +271,6 @@ void cTerminalDriverPosix::Close(void)
         return;
     }
 
-    WriteString("\x1b[?2004l");
     WriteString("\x1b[?1006l");
     WriteString("\x1b[?1002l");
     WriteString("\x1b[?1000l");
@@ -432,12 +426,6 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
                 break;
             }
         }
-
-        if (std::string(bytes.begin(), bytes.end()) == PASTE_START)
-        {
-            ReadPaste(event);
-            return true;
-        }
     }
     else if ((bytes[0] & 0x80U) != 0U)
     {
@@ -470,44 +458,6 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
     }
 
     return DecodeBytes(event, bytes);
-}
-
-/////////////////////////////////////////////////////////////////////////////
-///
-/// @param  sInputEvent& event [out] paste event with the pasted text
-///
-/// @return nothing
-///
-/// @brief
-/// Read a bracketed paste up to its end marker. Without an end marker the
-/// paste ends when no byte arrives for a second.
-///
-/////////////////////////////////////////////////////////////////////////////
-void cTerminalDriverPosix::ReadPaste(sInputEvent& event)
-{
-    event.type = INPUT_TYPE_PASTE;
-
-    std::string& text = event.textUtf8;
-    while (true)
-    {
-        uint8_t byte = 0;
-        errno = 0;
-        if (ReadByte(byte, 1000) == false)
-        {
-            if (errno == EINTR)
-            {
-                continue;
-            }
-            return;
-        }
-
-        text.push_back(static_cast<char>(byte));
-        if (text.ends_with(PASTE_END) == true)
-        {
-            text.resize(text.size() - PASTE_END.size());
-            return;
-        }
-    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

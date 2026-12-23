@@ -84,7 +84,6 @@ int main(int argc, char* argv[])
         // Restore the terminal to a sane state before printing.
         std::cerr << "\033[?1049l"
                   << "\033[?1004l"
-                  << "\033[?2004l"
                   << "\033[?25h"
                   << "\033[0m"
                   << std::flush;

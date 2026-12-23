@@ -149,19 +149,6 @@ bool cTextField::HandleEvent(const sInputEvent& event)
         return true;
     }
 
-    // A paste is one line of text without control characters
-    if (event.type == INPUT_TYPE_PASTE)
-    {
-        std::string text = event.textUtf8;
-        std::erase_if(text, [](char ch)
-        {
-            const unsigned char byte = static_cast<unsigned char>(ch);
-            return (byte < 0x20U) || (byte == 0x7FU);
-        });
-        InsertText(text);
-        return true;
-    }
-
     if (event.type == INPUT_TYPE_SPECIAL)
     {
         if (event.special == SPECIAL_KEY_ARROW_LEFT)
