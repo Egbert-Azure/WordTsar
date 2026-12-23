@@ -1765,7 +1765,11 @@ void cWSWordTsar::BuildMenus(void)
 
     // ----------------------------- Utilities ----------------------------
     int util = mMenu.AddMenu("Utilities", 'U');
-    mMenu.AddSubItem(util, std::string("&Spell Check Global") + SC("^QL", ""), [this](void) { InjectChord(CTRL_Q, 'l'); });
+    mMenu.AddSubItem(util, std::string("&Spell Check Global") + SC("^QR^QL", ""), [this](void)
+    {
+        InjectChord(CTRL_Q, 'r');
+        InjectChord(CTRL_Q, 'l');
+    });
 
     int utilSpell = mMenu.AddSubMenu(util, "Spell Check Ot&her");
     mMenu.AddSubMenuItem(utilSpell, std::string("Rest of Document") + SC("^QL", ""), [this](void) { InjectChord(CTRL_Q, 'l'); });

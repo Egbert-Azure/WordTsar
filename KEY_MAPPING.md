@@ -537,7 +537,7 @@ In Modern mode Center Line and Right Align Line show Alt+O,C and Alt+O,] in both
 
 | Item | WordStar Shortcut | Modern Shortcut | Action | State |
 |------|------------------|----------------|--------|-------|
-| Spell Check Global | ^QL | -- | Spell check from the cursor to the end of the document. The item sends ^QL | Enabled |
+| Spell Check Global | ^QR^QL | -- | Spell check the whole document from its beginning. The item sends ^QR, then ^QL | Enabled |
 | **Spell Check Other submenu** | | | | |
 | -- Rest of Document | ^QL | -- | Spell check from the cursor to the end of the document. The item sends ^QL | Enabled |
 | -- Word | ^QN | -- | Check current word | Enabled |

@@ -20221,3 +20221,10 @@ TEST_CASE("The ruler marks the caret from the page offset, with a left margin")
     ruler.SetPosition(TWIPSPERINCH);
     CHECK((shown == ruler.grab().toImage()));
 }
+
+
+TEST_CASE("Spell Check Global shows the keys that start at the beginning of the document")
+{
+    CHECK(cWordStarMenuProvider().GetUtilSpellCheckGlobalLabel() == "&Spell Check Global\t^QR^QL");
+    CHECK(cWordStarMenuProvider().GetUtilSpellCheckRestLabel() == "&Rest of Document\t^QL");
+}

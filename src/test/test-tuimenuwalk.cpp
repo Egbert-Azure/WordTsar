@@ -3763,3 +3763,29 @@ TEST_CASE("TUI settings dialogs - OK keeps the command tags and screen settings 
 
     saved.Save();
 }
+
+
+TEST_CASE("TUI edit screen - Spell Check Global starts at the beginning of the document")
+{
+    cWSWordTsar app;
+    app.TestCountModals();
+    app.TestEnterEditor();
+    app.TestGetEditor()->SetDialogHost(&app);
+    app.TestGetEditor()->mSpellCheckLanguage = "en_US";
+    cDocument* doc = app.TestGetEditor()->GetDocument();
+    doc->Clear();
+    doc->Insert("recieve\rtwo\r");
+    app.TestGetEditor()->RelayoutAndRedraw();
+    doc->SetPosition(10);
+
+    const std::vector<wordstartui::sMenuItem>& items = app.TestGetMenu().GetItems();
+    auto utilities = std::find_if(items.begin(), items.end(),
+                                  [](const wordstartui::sMenuItem& item) { return item.title == "Utilities"; });
+    REQUIRE(utilities != items.end());
+    const wordstartui::sMenuEntry& global = utilities->entries[0];
+    CHECK(global.title == "Spell Check Global");
+    CHECK(global.shortcut == "^QR^QL");
+    global.callback();
+    CHECK(app.TestModalCount() == 1);
+    CHECK(doc->GetPosition() == 0);
+}

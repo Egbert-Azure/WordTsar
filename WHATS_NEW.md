@@ -90,6 +90,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: the ws ruler marked the cursor wrong on even pages with their own page offset (.poe), and the paragraph margin wrong with a left margin.
 - Fixed: the ws spell check ignored the setting for dot commands and always checked them.
 - In ws, ^QN and ^QO open the Spelling Check box with the suggestions. ^QN replaces the word; before, both only listed suggestions, and ^QN with the cursor on the first letter took the word before.
+- Spell Check Global starts at the beginning of the document (^QR^QL), as in WordStar 7. It started at the cursor.
 
 **Known**
 
