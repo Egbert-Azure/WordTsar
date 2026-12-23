@@ -7779,7 +7779,7 @@ bool cEditorCtrl::LoadFile(const std::string& filename)
     StartProgress("Loading...");
 
     // Block UI re-entrancy: FileIOProgress() pumps the event loop via processEvents().
-    QProgressDialog progress("Loading file...", "Cancel", 0, 100, this);
+    QProgressDialog progress("Loading file...", QString(), 0, 100, this);     // no Cancel button
     progress.setWindowModality(Qt::ApplicationModal);
     mProgress = &progress;
 
@@ -7958,7 +7958,7 @@ bool cEditorCtrl::InsertFileAtCursor(const std::string& filename)
     mDocument->BeginFileInsert();
 
     StartProgress("Inserting...");
-    QProgressDialog progress("Inserting file...", "Cancel", 0, 100, this);
+    QProgressDialog progress("Inserting file...", QString(), 0, 100, this);   // no Cancel button
     progress.setWindowModality(Qt::ApplicationModal);
     mProgress = &progress;
 

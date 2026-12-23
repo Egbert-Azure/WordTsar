@@ -46,6 +46,8 @@
 #include <QMetaObject>
 #include <QPaintEvent>
 #include <QLineEdit>
+#include <QPushButton>
+#include <QProgressDialog>
 #include <QMimeData>
 #include <QCryptographicHash>
 #include <QFile>
@@ -20281,4 +20283,46 @@ TEST_CASE("The caret is no taller than its line with a small line height")
     REQUIRE(line->lineheight < 200);
     CHECK(editor.GetCaretHeight() > 0);
     CHECK(editor.GetCaretHeight() <= line->lineheight);
+}
+
+
+TEST_CASE("The progress box of loading and inserting has no Cancel button")
+{
+    ensureQApplication();
+    std::filesystem::path file = std::filesystem::temp_directory_path() /
+                                 ("wstest-progress-" + std::to_string(getpid()) + ".ws");
+    {
+        cEditorCtrl writer;
+        for (int i = 0; i < 500; ++i)
+        {
+            writer.GetDocument()->Insert("A line of text for the progress box.\n");
+        }
+        REQUIRE(writer.SaveFile(file.string()));
+    }
+
+    class cProgressEditor : public cEditorCtrl
+    {
+    public:
+        void FileIOProgress(int percent) override
+        {
+            if (mProgress != nullptr)
+            {
+                mSeen++;
+                mButtons += static_cast<int>(mProgress->findChildren<QPushButton*>().size());
+            }
+            cEditorCtrl::FileIOProgress(percent);
+        }
+        int mSeen = 0;
+        int mButtons = 0;
+    };
+
+    cProgressEditor editor;
+    REQUIRE(editor.LoadFile(file.string()));
+    CHECK(editor.mSeen > 0);
+    CHECK(editor.mButtons == 0);
+    editor.mSeen = 0;
+    editor.InsertFileAtCursor(file.string());
+    CHECK(editor.mSeen > 0);
+    CHECK(editor.mButtons == 0);
+    std::filesystem::remove(file);
 }

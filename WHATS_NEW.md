@@ -100,6 +100,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a text color picked in ws was changed to the nearest color the terminal has. The document now gets the color as picked.
 - Fixed: ws cut off fractions of a point, so text at 10.5 points was measured as 10, and subscript and superscript were too small. Lines and pages with such sizes can now break differently in ws, and match WordTsar.app.
 - The cursor is no taller than its line with a small line height (.lh).
+- Removed the Cancel button from the progress box of loading and inserting a file. It did nothing.
 
 **Known**
 
