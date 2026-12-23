@@ -728,7 +728,8 @@ TEST_CASE("RTF round trip - a saved document reads back with the same paragraphs
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// Helper: saves a document with the given lines as RTF and returns the
-/// paragraphs read back, without formatting codes. Hard returns are \n.
+/// paragraphs read back, without formatting codes. Hard returns are \n,
+/// tabs \t.
 ///
 /////////////////////////////////////////////////////////////////////////////
 static std::vector<std::string> RTFRoundTrip(const std::string &text)
@@ -753,15 +754,9 @@ static std::vector<std::string> RTFRoundTrip(const std::string &text)
     cDocument *doc = target.GetDocument() ;
     for (PARAGRAPH_T para = 0 ; para < doc->GetNumberofParagraphs() ; para++)
     {
-        std::string line ;
-        for (char c : doc->GetParagraphText(para))
-        {
-            if (static_cast<unsigned char>(c) != MARKER_CHAR)
-            {
-                line += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
-            }
-        }
-        paragraphs.push_back(line) ;
+        POSITION_T start, end ;
+        doc->GetParagraphStartandEnd(para, start, end) ;
+        paragraphs.push_back(doc->GetPlainText(start, std::min(end + 1, doc->GetTextSize()), "\n")) ;
     }
     return paragraphs ;
 }
@@ -789,6 +784,16 @@ TEST_CASE("RTF round trip - a comment line stays a line of its own")
     CHECK(*(line + 1) == ".. A {b} \\c \xC3\xA4\n") ;
     CHECK(*(line + 2) == "end\n") ;
     CHECK(*(line + 3) == ".. last\n") ;
+}
+
+
+TEST_CASE("RTF round trip - a tab in a comment line stays")
+{
+    std::vector<std::string> lines = RTFRoundTrip("one\r..\ta \xC3\xA4\tb\rend\r") ;
+    auto line = std::find(lines.begin(), lines.end(), "one\n") ;
+    REQUIRE(lines.end() - line >= 3) ;
+    CHECK(*(line + 1) == "..\ta \xC3\xA4\tb\n") ;
+    CHECK(*(line + 2) == "end\n") ;
 }
 
 

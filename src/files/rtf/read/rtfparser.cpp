@@ -1997,6 +1997,10 @@ bool cRTFParser::RestoreCommentLine(cRTFGroup *group, size_t index)
                 unicode::utf8::encode_codepoint(static_cast<char32_t>(code), text) ;
             }
         }
+        else if(element->mType == eRTFTypeControlWord && static_cast<cRTFControlWord *>(element)->mWord == "tab")
+        {
+            text += '\t' ;
+        }
         else if(element->mType == eRTFTypeControlSymbol)
         {
             char symbol = static_cast<cRTFControlSymbol *>(element)->mSymbol ;

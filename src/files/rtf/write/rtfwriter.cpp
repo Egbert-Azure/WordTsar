@@ -1059,6 +1059,13 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
             pos += 2 ;
             mCurrentPosition++ ;
         }
+        else if (byte == '\t')
+        {
+            ControlWord("tab") ;
+            ControlSpace() ;
+            pos++ ;
+            mCurrentPosition++ ;
+        }
         else if (byte == '\\')
         {
             // Escape backslash -- RTF special character
@@ -2511,9 +2518,24 @@ void cRTFWriter::CreateDot(std::string &text)
 
         ControlWord("pard") ;
         ControlWord("plain") ;
-        rest = text.substr(text.size() - rest.size()) ;     // not the lower case copy
-        rest.erase(std::remove(rest.begin(), rest.end(), static_cast<char>(MARKER_CHAR)), rest.end()) ;
         POSITION_T savedPos = mCurrentPosition ;
+        POSITION_T lineStart, lineEnd ;
+        mDocument->GetParagraphStartandEnd(mDocument->GetParagraphFromPosition(savedPos), lineStart, lineEnd) ;
+        POSITION_T prefix = static_cast<POSITION_T>(text.size() - rest.size()) ;    // ".." or ".ig"
+        rest.clear() ;
+        for (POSITION_T pos = lineStart + prefix ; pos <= lineEnd && pos < mDocument->GetTextSize() ; pos++)
+        {
+            // of the codes only tabs are kept
+            std::string ch = mDocument->GetCharNoAdvance(pos) ;
+            if (ch.size() != 1 || static_cast<unsigned char>(ch[0]) != static_cast<unsigned char>(MARKER_CHAR))
+            {
+                rest += ch ;
+            }
+            else if (mDocument->GetControlChar(pos) == STYLE_TAB)
+            {
+                rest += '\t' ;
+            }
+        }
         CreateText(rest, false) ;
         mCurrentPosition = savedPos ;
         EndGroup() ;
