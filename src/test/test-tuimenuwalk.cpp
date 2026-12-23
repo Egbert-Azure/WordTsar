@@ -1114,6 +1114,34 @@ TEST_CASE("TUI edit screen - Insert menu Mark for Index inserts an index mark")
 }
 
 
+TEST_CASE("TUI edit screen - Insert menu Page Break puts .pa on a line of its own above the cursor's line")
+{
+    cWSWordTsar app;
+    app.TestBuildMenus();
+    const std::vector<wordstartui::sMenuItem>& items = app.TestGetMenu().GetItems();
+    auto insert = std::find_if(items.begin(), items.end(),
+                               [](const wordstartui::sMenuItem& item) { return item.title == "Insert"; });
+    REQUIRE(insert != items.end());
+    REQUIRE(insert->entries.empty() == false);
+    REQUIRE(insert->entries[0].title == "Page Break");
+
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    cDocument* doc = editor->GetDocument();
+    for (bool insertMode : {true, false})
+    {
+        CAPTURE(insertMode);
+        doc->Clear();
+        doc->Insert("zero\rone two");
+        doc->SetPosition(8);
+        editor->LayoutDocument(true);
+        editor->mInsertMode = insertMode;
+
+        insert->entries[0].callback();
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "zero\n.pa\none two");
+    }
+}
+
+
 namespace
 {
 

@@ -1631,7 +1631,11 @@ void cWSWordTsar::BuildMenus(void)
 
     // ------------------------------ Insert ------------------------------
     int insert = mMenu.AddMenu("Insert", 'I');
-    mMenu.AddSubItem(insert, std::string("&Page Break") + SC(".pa", ""), [this](void) { Active()->InsertText(".pa\r"); });
+    mMenu.AddSubItem(insert, std::string("&Page Break") + SC(".pa", ""), [this](void) {
+        Active()->MoveCursorStartLine();
+        Active()->GetDocument()->MaybeInsertHardReturn();
+        Active()->GetDocument()->Insert(".pa\n");
+    });
     mMenu.AddSeparator(insert);
     mMenu.AddSubItem(insert, std::string("&Today's Date") + SC("^M@", ""), [this](void) { InjectChord(CTRL_M, '@'); });
 

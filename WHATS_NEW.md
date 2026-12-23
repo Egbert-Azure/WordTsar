@@ -50,6 +50,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: the page number variable &#& in the text printed the number of the last page on every page, in WordTsar.app and ws. Each page now prints its own number.
 - Fixed: with .oj on, lines ended about 0.1 inch short of the right margin, each by a different amount. They now end at the margin, on screen and in print. Line and page breaks stay the same.
 - Fixed: one Undo also removed the text typed before a cursor jump. Jumps such as ^QS, ^QD, ^QE, ^QX, ^QB and ^QK, Find, go to page or character, and a mouse click now start a new undo step.
+- Fixed: in ws, Insert > Page Break in the middle of a line gave no page break: .pa was joined to the text before it, and in overwrite mode it replaced text. It now goes on a line of its own above the cursor's line, as in WordTsar.app.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
