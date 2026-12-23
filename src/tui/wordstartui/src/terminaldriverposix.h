@@ -60,6 +60,9 @@ private:
     void InitializeEvent(sInputEvent& event) const;
     bool ReadByte(uint8_t& byte, int timeoutMs);
     bool ReadSequenceByte(uint8_t& byte, int timeoutMs);
+    void ReadEscape(std::vector<uint8_t>& bytes);
+    void ReadCharacter(std::vector<uint8_t>& bytes, uint8_t lead);
+    void PushBack(const std::vector<uint8_t>& bytes);
     void MeasureTerminal(void);
     bool ReadReplies(std::vector<std::string>& replies);
     bool ReadPaste(sInputEvent& event, int timeoutMs);

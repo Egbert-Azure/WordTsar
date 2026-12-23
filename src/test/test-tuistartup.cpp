@@ -2024,3 +2024,79 @@ TEST_CASE("TUI terminal - joined emoji are measured at the start and typed keys 
         CHECK((closed.find("\x1b[?2027l") != std::string::npos) == item.clusters);
     }
 }
+
+
+TEST_CASE("TUI terminal driver - Escape before a sequence and old mouse reports type no stray text")
+{
+    // Each event as text: ESC, UP, PASTE:text, alt+x or the typed text
+    auto names = [](const std::vector<wordstartui::sInputEvent>& events)
+    {
+        std::string text;
+        for (const wordstartui::sInputEvent& event : events)
+        {
+            const bool up = (event.special == wordstartui::SPECIAL_KEY_ARROW_UP);
+            const std::string special = IsEscapeEvent(event) ? "ESC" : ((up == true) ? "UP" : "other");
+            const std::string typed = ((event.alt == true) ? "alt+" : "") + event.textUtf8;
+            text += (event.type == wordstartui::INPUT_TYPE_PASTE) ? ("PASTE:" + event.textUtf8)
+                    : ((event.type == wordstartui::INPUT_TYPE_TEXT) ? typed : special);
+            text += " ";
+        }
+        return text;
+    };
+
+    struct sCase
+    {
+        const char* bytes;
+        const char* events;
+    };
+    const sCase cases[] = {
+        {"\x1b\x1b[A", "ESC UP "},
+        {"\x1b\x1b[200~\x19x\x1b[201~", "ESC PASTE:\x19x "},
+        {"\x1b[\x1b[200~\x19x\x1b[201~", "PASTE:\x19x "},
+        {"\x1b\xc3\xa9\x1b[A", "UP "},
+        {"\x1b" "1x", "alt+1 x "},
+        {"\x1b[M !\"x", "x "},
+        {"\x1b[M\x1b[A", "UP "},
+        {"\xff", "\xef\xbf\xbd "},
+        {"\xe4\xb8" "x", "\xef\xbf\xbd x "},
+        {"\xed\xa0\x80", "\xef\xbf\xbd "},
+        {"\xe4\xb8\x96", "\xe4\xb8\x96 "},
+    };
+    for (const sCase& item : cases)
+    {
+        const std::string expected = item.events;
+        CAPTURE(expected);
+        CHECK(names(DriverEvents(item.bytes)) == expected);
+    }
+
+    // A signal between the bytes of a sequence
+    struct sigaction action {};
+    struct sigaction previous {};
+    action.sa_handler = IgnoreAlarm;
+    sigaction(SIGALRM, &action, &previous);
+    std::vector<wordstartui::sInputEvent> events;
+    {
+        cStdinPipe input;
+        input.Write("\x1b[");
+        std::thread rest([&input]()
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            input.Write("A");
+        });
+        itimerval once{};
+        once.it_value.tv_usec = 10000;
+        setitimer(ITIMER_REAL, &once, nullptr);
+        wordstartui::cTerminalDriverPosix driver;
+        for (int count = 0; count < 4; ++count)
+        {
+            wordstartui::sInputEvent event{};
+            if (driver.ReadEvent(event, 20) == true)
+            {
+                events.push_back(event);
+            }
+        }
+        rest.join();
+    }
+    sigaction(SIGALRM, &previous, nullptr);
+    CHECK(names(events) == "UP ");
+}

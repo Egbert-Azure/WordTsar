@@ -67,6 +67,9 @@ const std::vector<std::string> WIDTH_SAMPLES =
 const std::string PASTE_START = "\x1b[200~";
 const std::string PASTE_END = "\x1b[201~";
 
+// The longest wait for the next byte of a key's sequence or character
+const int SEQUENCE_WAIT_MS = 50;
+
 // Silence that ends one event of a paste
 const int PASTE_STALL_MS = 1000;
 
@@ -579,49 +582,23 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
 
     if (bytes[0] == 0x1BU)
     {
-        uint8_t byte = 0;
+        // The wait is long enough for the "OP" of Fn+F1, which can arrive
+        // late, and too short to notice after a lone Escape.
+        ReadEscape(bytes);
 
-        // 15ms was too tight for a real Fn+F1 press on some macOS keyboard/
-        // terminal combinations: the ESC arrives, but the OS's Fn-key
-        // handling can delay the following "OP" bytes past this window,
-        // so ReadByte() below times out after just the ESC. That gets
-        // decoded as a lone Escape keypress (DecodeEscape, bytes.size()==1
-        // case), and the "O"/"P" that arrive afterward land as two
-        // unrelated literal-text keystrokes on the *next* ReadEvent() call
-        // instead of the intended single F1 press -- user-reported: F1
-        // appeared to do nothing on the first press, and needed a second
-        // press to actually register. 50ms is still well under normal
-        // human perception for a genuine standalone Escape press (the
-        // only other case this timeout gates), and gives real multi-byte
-        // sequences enough room to fully arrive.
-        while (ReadByte(byte, 50) == true)
+        // An old-style mouse report has three more bytes, none a control
+        if ((bytes.size() == 3U) && (bytes[1] == '[') && (bytes[2] == 'M'))
         {
-            bytes.push_back(byte);
-
-            if (((byte >= 0x40U) && (byte <= 0x7EU)) && (bytes.size() > 1U))
+            uint8_t byte = 0;
+            for (int count = 0; (count < 3) && (ReadSequenceByte(byte, SEQUENCE_WAIT_MS) == true); ++count)
             {
-                bool csiIntro = (bytes[1] == '[');
-                bool ss3Intro = (bytes[1] == 'O');
-
-                if ((csiIntro == false) && (ss3Intro == false))
+                if (byte < 0x20U)
                 {
-                    // ESC + single printable byte (Alt+key): stop here.
-                    break;
-                }
-
-                // CSI (ESC [ ... final) and SS3 (ESC O final, e.g. F1-F4): the
-                // second byte is the intro, so keep reading until a final byte
-                // beyond it.
-                if (bytes.size() > 2U)
-                {
+                    PushBack({byte});
                     break;
                 }
             }
-
-            if (bytes.size() > 64U)
-            {
-                break;
-            }
+            return false;
         }
 
         const std::string sequence(bytes.begin(), bytes.end());
@@ -634,37 +611,121 @@ bool cTerminalDriverPosix::ReadEvent(sInputEvent& event, int timeoutMs)
             mPasteStartSeen = sequence;
         }
     }
-    else if ((bytes[0] & 0x80U) != 0U)
+    else
     {
-        int expected = 1;
-
-        if ((bytes[0] & 0xE0U) == 0xC0U)
-        {
-            expected = 2;
-        }
-        else if ((bytes[0] & 0xF0U) == 0xE0U)
-        {
-            expected = 3;
-        }
-        else if ((bytes[0] & 0xF8U) == 0xF0U)
-        {
-            expected = 4;
-        }
-
-        while (static_cast<int>(bytes.size()) < expected)
-        {
-            uint8_t byte = 0;
-
-            if (ReadByte(byte, 15) == false)
-            {
-                break;
-            }
-
-            bytes.push_back(byte);
-        }
+        ReadCharacter(bytes, bytes[0]);
     }
 
     return DecodeBytes(event, bytes);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  bytes [in,out] an ESC; the bytes that belong to it are added
+///
+/// @return nothing
+///
+/// @brief
+/// Read the rest of an escape sequence: CSI (ESC [ ... final), SS3 (ESC O
+/// final) or ESC with one character (Alt+key). An ESC always starts a new
+/// sequence, so what follows it is read next. ESC ESC alone is one Escape.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::ReadEscape(std::vector<uint8_t>& bytes)
+{
+    uint8_t second = 0;
+    if (ReadSequenceByte(second, SEQUENCE_WAIT_MS) == false)
+    {
+        return;
+    }
+
+    uint8_t byte = 0;
+    if (second == 0x1BU)
+    {
+        if (ReadSequenceByte(byte, SEQUENCE_WAIT_MS) == true)
+        {
+            PushBack({second, byte});
+        }
+        return;
+    }
+
+    bytes.push_back(second);
+    if ((second != '[') && (second != 'O'))
+    {
+        ReadCharacter(bytes, second);
+        return;
+    }
+
+    while ((bytes.size() <= 64U) && (ReadSequenceByte(byte, SEQUENCE_WAIT_MS) == true))
+    {
+        if (byte == 0x1BU)
+        {
+            PushBack({byte});
+            return;
+        }
+
+        bytes.push_back(byte);
+        if ((byte >= 0x40U) && (byte <= 0x7EU))
+        {
+            return;
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  bytes [in,out] bytes read; the rest of the character is added
+/// @param  lead [in] the first byte of the character
+///
+/// @return nothing
+///
+/// @brief
+/// Read the bytes that complete a UTF-8 character. A byte that does not
+/// belong to it is read next.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::ReadCharacter(std::vector<uint8_t>& bytes, uint8_t lead)
+{
+    int missing = 0;
+
+    if ((lead & 0xE0U) == 0xC0U)
+    {
+        missing = 1;
+    }
+    else if ((lead & 0xF0U) == 0xE0U)
+    {
+        missing = 2;
+    }
+    else if ((lead & 0xF8U) == 0xF0U)
+    {
+        missing = 3;
+    }
+
+    uint8_t byte = 0;
+    for (; (missing > 0) && (ReadSequenceByte(byte, SEQUENCE_WAIT_MS) == true); --missing)
+    {
+        if ((byte & 0xC0U) != 0x80U)
+        {
+            PushBack({byte});
+            return;
+        }
+        bytes.push_back(byte);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  bytes [in] bytes to read again
+///
+/// @return nothing
+///
+/// @brief
+/// Make bytes the next ones ReadByte() returns.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cTerminalDriverPosix::PushBack(const std::vector<uint8_t>& bytes)
+{
+    mPendingBytes.insert(mPendingBytes.begin(), bytes.begin(), bytes.end());
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -691,7 +752,7 @@ bool cTerminalDriverPosix::CompletePasteStart(uint8_t first)
     std::string marker = mPasteStartSeen;
     std::vector<uint8_t> rest;
     uint8_t byte = 0;
-    while ((marker != PASTE_START) && (PASTE_START.starts_with(marker) == true) && (ReadByte(byte, 50) == true))
+    while ((marker != PASTE_START) && (PASTE_START.starts_with(marker) == true) && (ReadSequenceByte(byte, SEQUENCE_WAIT_MS) == true))
     {
         marker.push_back(static_cast<char>(byte));
         rest.push_back(byte);
@@ -703,7 +764,7 @@ bool cTerminalDriverPosix::CompletePasteStart(uint8_t first)
         return true;
     }
 
-    mPendingBytes.insert(mPendingBytes.begin(), rest.begin(), rest.end());
+    PushBack(rest);
     if (PASTE_START.starts_with(mPasteStartSeen) == false)
     {
         mPasteStartSeen.clear();
@@ -1277,14 +1338,6 @@ bool cTerminalDriverPosix::DecodeEscape(sInputEvent& event, const std::vector<ui
         return true;
     }
 
-    // ESC ESC is one Escape.
-    if (bytes[1] == 0x1BU)
-    {
-        event.type = INPUT_TYPE_SPECIAL;
-        event.special = SPECIAL_KEY_ESCAPE;
-        return true;
-    }
-
     // Any other sequence, such as ESC DEL or ESC followed by a UTF-8
     // character: no event.
     return false;
@@ -1586,7 +1639,8 @@ bool cTerminalDriverPosix::DecodeSgrMouse(sInputEvent& event, const std::string&
 /// @return true when a text event was created
 ///
 /// @brief
-/// Decode UTF-8 text input into a printable grapheme event.
+/// Decode UTF-8 text input into a printable grapheme event. Invalid UTF-8
+/// becomes U+FFFD.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cTerminalDriverPosix::DecodeUtf8Text(sInputEvent& event, const std::vector<uint8_t>& bytes)
@@ -1604,6 +1658,13 @@ bool cTerminalDriverPosix::DecodeUtf8Text(sInputEvent& event, const std::vector<
     if (cUtf8Helper::DecodeNext(text, index, codepoint) == false)
     {
         return false;
+    }
+
+    // Bytes that are not the UTF-8 form of a character
+    if ((cUtf8Helper::Encode(codepoint) != text) || ((codepoint >= 0xD800U) && (codepoint <= 0xDFFFU)))
+    {
+        codepoint = 0xFFFDU;
+        text = cUtf8Helper::Encode(codepoint);
     }
 
     event.type = INPUT_TYPE_TEXT;
