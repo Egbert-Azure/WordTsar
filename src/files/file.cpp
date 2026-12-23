@@ -179,9 +179,8 @@ void cFile::AddLoss(std::vector<std::string> &losses, const std::string &what, s
 /// @param  count [out] the markers and characters of the document
 ///
 /// @brief
-/// Counts the markers of the main text by kind, the notes by kind, and the
-/// characters above U+FFFF. A style or index code counts when it turns its
-/// style on.
+/// Counts the markers of the main text by kind and the notes by kind. A
+/// style or index code counts when it turns its style on.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cFile::CountContent(sContentCount &count)
@@ -260,17 +259,6 @@ void cFile::CountContent(sContentCount &count)
 
                 default :
                     break ;
-            }
-        }
-        else
-        {
-            for (unsigned char byte : ch)
-            {
-                if (byte >= 0xF0)
-                {
-                    count.wideCharacters++ ;
-                    break ;
-                }
             }
         }
     }

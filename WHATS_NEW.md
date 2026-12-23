@@ -24,6 +24,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: saving as RTF lost the text of .he and .fo lines and of the fifth header and footer line, and a header or footer got an empty line when the file was opened again.
 - Fixed: a comment line (.. or .ig) saved as RTF came back as .<<< COMMENT >>> joined to the next line. It comes back as a .. line with its text and tabs. A brace or an umlaut in a comment no longer damages the RTF file.
 - Fixed: a document that does not end in a line break got a space at its end when it was saved as RTF.
+- Fixed: an emoji saved as RTF came back as another character. After a character made of several parts, such as a family emoji, a tab or a bold or italic code later in the paragraph could be lost.
 - Fixed: a Word or RTF file with many thousands of nested elements or groups crashed WordTsar. RTF groups nested deeper than 1,000 are left out, and the message after opening names them.
 - Fixed: in WordTsar.app, the & in a file or folder name was missing in the Recent Files menu.
 - Fixed: inserting a file that cannot be read (^KR or Insert > File) said nothing. Both apps now show a message.

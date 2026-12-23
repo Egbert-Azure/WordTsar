@@ -1012,6 +1012,10 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
     // Win-1252 codepage for ANSI fallback characters (created once, not per-char)
     cCodePageWin1252 cp1252 ;
 
+    // a document position is a grapheme, which can hold several code points
+    std::vector<POSITION_T> graphemeStarts ;
+    cDocument::GraphemeCount(text, graphemeStarts) ;
+
      // go through a character at a time (byte-level iteration with UTF-8 decoding)
     size_t pos = 0 ;
     size_t textStart = 0 ;              // first byte after leading raw bytes and kept sequences
@@ -1108,6 +1112,15 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
                 uint32_t code = 0 ;
                 size_t byteCount = DecodeUtf8CodePoint(text.data() + pos, text.size() - pos, code) ;
 
+                // A code point above U+FFFF is a UTF-16 surrogate pair
+                if (code > 0xFFFF)
+                {
+                    long high = 0xD800 + static_cast<long>((code - 0x10000) >> 10) ;
+                    ControlWord("u", high - 65536) ;
+                    ControlText("?") ;
+                    code = 0xDC00 + ((code - 0x10000) & 0x3FF) ;
+                }
+
                 // Emit \uN with signed 16-bit encoding per RTF spec
                 // Values > 32767 are encoded as value - 65536
                 long signedValue = static_cast<long>(code) ;
@@ -1132,8 +1145,11 @@ void cRTFWriter::CreateText(std::string &text, bool endParagraph)
                     ControlText("?") ;
                 }
 
+                if (std::binary_search(graphemeStarts.begin(), graphemeStarts.end(), static_cast<POSITION_T>(pos)))
+                {
+                    mCurrentPosition++ ;
+                }
                 pos += byteCount ;
-                mCurrentPosition++ ;
             }
         }
     }

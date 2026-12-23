@@ -797,6 +797,28 @@ TEST_CASE("RTF round trip - a tab in a comment line stays")
 }
 
 
+TEST_CASE("RTF round trip - emoji stay in the text and in a comment")
+{
+    // one code point, and a family of three joined by U+200D in front of a tab
+    const std::string emoji = "\xF0\x9F\x98\x80 x" ;
+    const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\tx" ;
+    std::vector<std::string> lines = RTFRoundTrip("one\r" + emoji + "\r" + family + "\r.. " + emoji + "\rend\r") ;
+    auto line = std::find(lines.begin(), lines.end(), "one\n") ;
+    REQUIRE(lines.end() - line >= 5) ;
+    CHECK(*(line + 1) == emoji + "\n") ;
+    CHECK(*(line + 2) == family + "\n") ;
+    CHECK(*(line + 3) == ".. " + emoji + "\n") ;
+    CHECK(*(line + 4) == "end\n") ;
+
+    cEditorCtrl editor ;
+    editor.GetDocument()->Insert(emoji) ;
+    cRTFFile writer(&editor) ;
+    std::vector<std::string> losses ;
+    writer.CheckSave(losses) ;
+    CHECK(losses.empty()) ;
+}
+
+
 TEST_CASE("RTF round trip - the last paragraph gets no space")
 {
     std::vector<std::string> lines = RTFRoundTrip("one\rlast") ;

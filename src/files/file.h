@@ -89,7 +89,6 @@ protected:
         size_t styleLibrary = 0 ;       // 1 with a style library
         size_t variables = 0 ;          // all variables
         size_t otherVariables = 0 ;     // variables other than date, time, page number and file name
-        size_t wideCharacters = 0 ;     // characters above U+FFFF
     } ;
     void CountContent(sContentCount &count) ;
 

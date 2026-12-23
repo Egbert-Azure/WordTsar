@@ -1983,6 +1983,7 @@ bool cRTFParser::RestoreCommentLine(cRTFGroup *group, size_t index)
     }
 
     std::string text = ".." ;
+    int high = 0 ;              // first half of a surrogate pair
     for(cRTFElement *element : static_cast<cRTFGroup *>(group->mChildren[index + COMMENT_ELEMENTS - 1])->mChildren)
     {
         if(element->mType == eRTFTypeText)
@@ -1992,9 +1993,23 @@ bool cRTFParser::RestoreCommentLine(cRTFGroup *group, size_t index)
         else if(element->mType == eRTFTypeControlWord && static_cast<cRTFControlWord *>(element)->mWord == "u")
         {
             int code = static_cast<cRTFControlWord *>(element)->mParameter ;
-            if(code < 0xD800 || code > 0xDFFF)
+            if(code >= 0xD800 && code <= 0xDBFF)
+            {
+                high = code ;
+            }
+            else if(code >= 0xDC00 && code <= 0xDFFF)
+            {
+                // the second half of a surrogate pair
+                if(high != 0)
+                {
+                    unicode::utf8::encode_codepoint(static_cast<char32_t>(0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00)), text) ;
+                }
+                high = 0 ;
+            }
+            else
             {
                 unicode::utf8::encode_codepoint(static_cast<char32_t>(code), text) ;
+                high = 0 ;
             }
         }
         else if(element->mType == eRTFTypeControlWord && static_cast<cRTFControlWord *>(element)->mWord == "tab")
