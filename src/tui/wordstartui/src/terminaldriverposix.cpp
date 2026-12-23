@@ -1041,7 +1041,7 @@ bool cTerminalDriverPosix::DecodeEscape(sInputEvent& event, const std::vector<ui
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  sInputEvent& event [out] decoded event
-/// @param  const std::string& sequence [in] CSI sequence
+/// @param  const std::string& csi [in] CSI sequence
 ///
 /// @return true when the CSI sequence was decoded, false for a sequence
 ///         that is not known
@@ -1050,11 +1050,29 @@ bool cTerminalDriverPosix::DecodeEscape(sInputEvent& event, const std::vector<ui
 /// Decode common xterm/Linux-console CSI key sequences.
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cTerminalDriverPosix::DecodeCsi(sInputEvent& event, const std::string& sequence)
+bool cTerminalDriverPosix::DecodeCsi(sInputEvent& event, const std::string& csi)
 {
-    if (sequence.rfind("\x1b[<", 0) == 0)
+    if (csi.rfind("\x1b[<", 0) == 0)
     {
-        return DecodeSgrMouse(event, sequence);
+        return DecodeSgrMouse(event, csi);
+    }
+
+    // "ESC [ 1 ; m A" and "ESC [ 5 ; m ~" carry the modifiers as m - 1:
+    // 1 Shift, 2 Alt, 4 Ctrl. The key is the sequence without them.
+    std::string sequence = csi;
+    const size_t semicolon = csi.find(';');
+    if (semicolon != std::string::npos)
+    {
+        const int modifiers = std::atoi(csi.c_str() + semicolon + 1U) - 1;
+        std::string number = csi.substr(2U, semicolon - 2U);
+        if ((number == "1") && (csi.back() != '~'))
+        {
+            number.clear();
+        }
+        sequence = "\x1b[" + number + csi.back();
+        event.shift = ((modifiers & 1) != 0);
+        event.alt = ((modifiers & 2) != 0);
+        event.ctrl = ((modifiers & 4) != 0);
     }
 
     event.type = INPUT_TYPE_SPECIAL;
@@ -1082,6 +1100,11 @@ bool cTerminalDriverPosix::DecodeCsi(sInputEvent& event, const std::string& sequ
     else if ((sequence == "\x1b[F") || (sequence == "\x1b[4~") || (sequence == "\x1b[8~"))
     {
         event.special = SPECIAL_KEY_END;
+    }
+    else if (sequence == "\x1b[Z")
+    {
+        event.special = SPECIAL_KEY_TAB;
+        event.shift = true;
     }
     else if (sequence == "\x1b[2~")
     {
@@ -1148,6 +1171,16 @@ bool cTerminalDriverPosix::DecodeCsi(sInputEvent& event, const std::string& sequ
     {
         event.type = INPUT_TYPE_FUNCTION;
         event.functionKey = 10;
+    }
+    else if (sequence == "\x1b[23~")
+    {
+        event.type = INPUT_TYPE_FUNCTION;
+        event.functionKey = 11;
+    }
+    else if (sequence == "\x1b[24~")
+    {
+        event.type = INPUT_TYPE_FUNCTION;
+        event.functionKey = 12;
     }
     else
     {

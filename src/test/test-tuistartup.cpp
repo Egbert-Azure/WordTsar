@@ -985,7 +985,7 @@ TEST_CASE("TUI terminal driver - a lost terminal raises SIGHUP")
 
 TEST_CASE("TUI terminal driver - an unknown CSI sequence is not an Escape key")
 {
-    for (const char* sequence : {"\x1b[99~", "\x1b[1;2A", "\x1b[1;5C", "\x1b[Z"})
+    for (const char* sequence : {"\x1b[99~", "\x1b[1;2y", "\x1b[1;5y", "\x1b[y"})
     {
         INFO("sequence: ESC", std::string(sequence + 1));
         for (const wordstartui::sInputEvent& event : DriverEvents(sequence))
@@ -1024,7 +1024,7 @@ TEST_CASE("TUI startup screen - an unknown CSI sequence does not exit ws")
 
     SUBCASE("during the startup screen")
     {
-        for (const wordstartui::sInputEvent& event : DriverEvents("\x1b[99~" "\x1b[1;2A"))
+        for (const wordstartui::sInputEvent& event : DriverEvents("\x1b[99~" "\x1b[1;2y"))
         {
             app.TestHandleEvent(event);
         }
@@ -1037,7 +1037,7 @@ TEST_CASE("TUI startup screen - an unknown CSI sequence does not exit ws")
         app.TestSetStartupDuration(std::chrono::milliseconds(0));
         app.TestTickStartup();
         REQUIRE(app.TestInOpening() == true);
-        for (const wordstartui::sInputEvent& event : DriverEvents("\x1b[99~" "\x1b[1;2A"))
+        for (const wordstartui::sInputEvent& event : DriverEvents("\x1b[99~" "\x1b[1;2y"))
         {
             app.TestHandleEvent(event);
         }
@@ -1217,7 +1217,7 @@ TEST_CASE("TUI startup screen - an ignored sequence in the dropped burst does no
         const char* sequence;
     };
     const sCase cases[] = {
-        {"ESC [1;2A", "\x1b[1;2A"},
+        {"ESC [1;2y", "\x1b[1;2y"},
         {"ESC [99~", "\x1b[99~"},
         {"malformed SGR mouse", "\x1b[<0;5M"},
         {"truncated ESC [", "\x1b["},
@@ -1281,6 +1281,47 @@ TEST_CASE("TUI terminal driver - SS3 arrows, Home and End decode as the keys")
         REQUIRE(events.size() == 1);
         CHECK(events[0].type == wordstartui::INPUT_TYPE_SPECIAL);
         CHECK(events[0].special == item.key);
+    }
+}
+
+
+TEST_CASE("TUI terminal driver - keys with Shift Ctrl or Option and Shift+Tab F11 and F12 decode")
+{
+    struct sCase
+    {
+        const char* sequence;
+        wordstartui::eSpecialKey key;
+        int functionKey;
+        bool shift;
+        bool alt;
+        bool ctrl;
+    };
+    const sCase cases[] = {
+        {"\x1b[1;2A", wordstartui::SPECIAL_KEY_ARROW_UP, 0, true, false, false},
+        {"\x1b[1;3B", wordstartui::SPECIAL_KEY_ARROW_DOWN, 0, false, true, false},
+        {"\x1b[1;5C", wordstartui::SPECIAL_KEY_ARROW_RIGHT, 0, false, false, true},
+        {"\x1b[1;6D", wordstartui::SPECIAL_KEY_ARROW_LEFT, 0, true, false, true},
+        {"\x1b[1;5H", wordstartui::SPECIAL_KEY_HOME, 0, false, false, true},
+        {"\x1b[1;5F", wordstartui::SPECIAL_KEY_END, 0, false, false, true},
+        {"\x1b[5;5~", wordstartui::SPECIAL_KEY_PAGE_UP, 0, false, false, true},
+        {"\x1b[6;5~", wordstartui::SPECIAL_KEY_PAGE_DOWN, 0, false, false, true},
+        {"\x1b[Z", wordstartui::SPECIAL_KEY_TAB, 0, true, false, false},
+        {"\x1b[23~", wordstartui::SPECIAL_KEY_NONE, 11, false, false, false},
+        {"\x1b[24~", wordstartui::SPECIAL_KEY_NONE, 12, false, false, false},
+    };
+
+    for (const sCase& item : cases)
+    {
+        std::string sequence = std::string("ESC ") + (item.sequence + 1);
+        CAPTURE(sequence);
+        std::vector<wordstartui::sInputEvent> events = DriverEvents(item.sequence);
+        REQUIRE(events.size() == 1);
+        CHECK(events[0].type == ((item.functionKey > 0) ? wordstartui::INPUT_TYPE_FUNCTION : wordstartui::INPUT_TYPE_SPECIAL));
+        CHECK(events[0].special == item.key);
+        CHECK(events[0].functionKey == item.functionKey);
+        CHECK(events[0].shift == item.shift);
+        CHECK(events[0].alt == item.alt);
+        CHECK(events[0].ctrl == item.ctrl);
     }
 }
 

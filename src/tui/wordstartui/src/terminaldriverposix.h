@@ -62,7 +62,7 @@ private:
     bool CompletePasteStart(uint8_t first);
     bool DecodeBytes(sInputEvent& event, const std::vector<uint8_t>& bytes);
     bool DecodeEscape(sInputEvent& event, const std::vector<uint8_t>& bytes);
-    bool DecodeCsi(sInputEvent& event, const std::string& sequence);
+    bool DecodeCsi(sInputEvent& event, const std::string& csi);
     bool DecodeSgrMouse(sInputEvent& event, const std::string& sequence) const;
     bool DecodeUtf8Text(sInputEvent& event, const std::vector<uint8_t>& bytes);
     std::string BuildAnsiStyle(const sStyle& style, const sStyle& previous, bool force) const;

@@ -54,6 +54,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in ws, the highlight of a found word stayed until the next search. A key, a mouse click or a paste now clears it.
 - Fixed: in ws, ^W, ^Z and Ctrl+Page Up and Page Down did not scroll the screen by a line, and ^QE after a scroll with the wheel went to the wrong line.
 - Fixed: in ws, the wheel and the scroll bar did not reach the end of a document with .ls 2 or a page break on the last screen, and a view scrolled sideways did not go all the way back.
+- Fixed: ws ignored the arrows, Home, End, Page Up, Page Down and Delete with Shift, Ctrl or Option, and Shift+Tab, F11 and F12. Ctrl+Left and Ctrl+Right now move by a word, Ctrl+Home and Ctrl+End go to the start and end of the document, and Shift+Tab goes back one field in a dialog. The terminal has to pass these keys on.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
