@@ -2203,3 +2203,15 @@ TEST_CASE("RTF reader - a byte FF does not end the file")
     CHECK(text.rfind("abc ", 0) == 0) ;
     CHECK(text.find(" def\nlast") != std::string::npos) ;
 }
+
+
+TEST_CASE("RTF reader - \\line breaks a header line and is not lost after \\par")
+{
+    EnsureQApplication() ;
+
+    CHECK(RTFLines("{\\rtf1\\ansi One\\par\\line Two\\line Three}") == "One\n\nTwo\nThree") ;
+
+    std::vector<std::string> paras = ParseRTF("{\\rtf1\\ansi{\\header Left\\line Right}Body}") ;
+    CHECK(FindParagraph(paras, ".h1") == ".h1 Left") ;
+    CHECK(FindParagraph(paras, ".h2") == ".h2 Right") ;
+}

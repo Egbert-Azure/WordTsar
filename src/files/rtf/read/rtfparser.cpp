@@ -1206,7 +1206,12 @@ void cRTFParser::FormatControlWord(cRTFControlWord *word)
             // \mLandscape is section-level -- handled by pre-scan
             else if(control == "line")
             {
-                // Soft line break -- emit hard return (WordStar equivalent)
+                // Soft line break -- emit hard return (WordStar equivalent),
+                // after the one a \par left pending
+                if(mRequireHardReturn)
+                {
+                    EmitParagraph() ;
+                }
                 EmitParagraph() ;
             }
             break ;
@@ -2086,7 +2091,7 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
             {
                 cRTFControlWord *word = static_cast<cRTFControlWord *>(child) ;
 
-                if(word->mWord == "par")
+                if(word->mWord == "par" || word->mWord == "line")
                 {
                     // End current header line, start next
                     mDocument->Insert(HARD_RETURN) ;
