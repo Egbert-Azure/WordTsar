@@ -1615,7 +1615,7 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
                     {
                         sInternalFonts font ;
 
-                        sWSFont wsfont ;
+                        sWSFont wsfont{} ;
                         if(mDocument->GetFont(loop, font) == true)
                         {
                             intro.size = sizeof(sWSFont) + sizeof(sSeqClose) + 1 ;

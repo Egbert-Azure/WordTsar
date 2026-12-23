@@ -16,6 +16,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a WordStar file or note ending in & or & and one more character lost them when it was opened.
 - Fixed: a stray ESC in front of a formatting record in a WordStar file garbled or lost the text after it.
 - Fixed: text was lost when a WordStar file had a header, color, font or tab record of an unusual size.
+- Fixed: saving a WordStar file wrote random values into the width and previous font of a font that did not come from a WordStar file.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

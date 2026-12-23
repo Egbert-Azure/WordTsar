@@ -4355,3 +4355,31 @@ TEST_CASE("cWordstarFile::LoadFile - text after a header, color, font or tab rec
         CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "First line\nSecond line\n");
     }
 }
+
+
+TEST_CASE("cWordstarFile - a font that is not from a WordStar file is saved with no width and no previous font")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Clear();
+    sInternalFonts font;
+    font.name = "Courier New";
+    font.fontname = "Courier New";
+    font.size = 12;
+    font.haveWSFont = false;
+    doc->InsertFont(font);
+    doc->Insert("Text\r");
+
+    cWordstarFile writer(&editor);
+    uint32_t stylecounter = 0;
+    std::string bytes = writer.EncodeRange(0, 1, stylecounter);
+    REQUIRE(bytes.size() == sizeof(sSeqIntro) + sizeof(sWSFont) + sizeof(sSeqClose));
+    sWSFont saved;
+    memcpy(&saved, &bytes[sizeof(sSeqIntro)], sizeof(saved));
+    CHECK(saved.height == 240);
+    CHECK(saved.width == 0);
+    CHECK(saved.prevwidth == 0);
+    CHECK(saved.prevheight == 0);
+    CHECK(saved.prevstyle == 0);
+}
