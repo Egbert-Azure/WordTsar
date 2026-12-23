@@ -1606,8 +1606,9 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
                             out.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
                             out.append(reinterpret_cast<const char *>(&wscolor), sizeof(sWSColor)) ;
                             out.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
+
+                            stylecounter += sizeof(sWSColor) + sizeof(sSeqIntro) + sizeof(sSeqClose) ;
                         }
-                        stylecounter += sizeof(sWSColor) + sizeof(sSeqIntro) + sizeof(sSeqClose) ;
                     }
                     break ;
 
