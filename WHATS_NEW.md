@@ -20,6 +20,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a dot command with thousands of nested brackets crashed WordTsar.app and ws. A value longer than 256 characters or nested deeper than 64 is now an error.
 - Fixed: a malformed dot command value such as .mt 1..5 or .po ((1 set a wrong value or 0. It is now an error and changes nothing.
 - Fixed: a Word file with a very large list start number hung WordTsar. Start numbers above 32767 are read as 32767, and list letters past 780 as digits.
+- Fixed: a note that a Word file refers to more than once was copied for every reference. It is now read once, at the first reference.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

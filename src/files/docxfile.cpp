@@ -1140,7 +1140,8 @@ std::string cDOCXFile::StripNoteLead(std::string text, bool consume)
 /// the note's paragraphs with their character formatting, starting in the
 /// notes font set in Preferences. White space and the custom mark before
 /// the note's first text, separator notes and notes that are not found are
-/// left out.
+/// left out. A note is taken out of the parsed part once it is inserted, so
+/// a further reference to it inserts nothing.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
@@ -1242,6 +1243,7 @@ void cDOCXFile::ImportNote(pugi::xml_node reference, const std::string &mark)
     {
         mDocument->InsertFootnote(note) ;
     }
+    root.remove_child(noteNode) ;
 }
 
 

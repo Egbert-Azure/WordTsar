@@ -639,3 +639,28 @@ TEST_CASE("DOCX reader - a huge list start number stays short")
     CHECK(text.find("30000.  One") != std::string::npos) ;
     CHECK(text.find("32767.  Two") != std::string::npos) ;
 }
+
+
+TEST_CASE("DOCX reader - a note referenced more than once is imported once")
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_docxtest_noterefs.docx" ;
+    std::string reference = "<w:r><w:footnoteReference w:id=\"1\"/></w:r>" ;
+    BuildTestDocx(path.string(),
+                  "<w:p><w:r><w:t>One</w:t></w:r>" + reference + "<w:r><w:t>two</w:t></w:r>" + reference +
+                  "<w:r><w:t>three</w:t></w:r>" + reference + "</w:p>",
+                  "",
+                  "<w:footnote w:id=\"1\"><w:p><w:r><w:t>Note text</w:t></w:r></w:p></w:footnote>") ;
+
+    cEditorCtrl editor ;
+    cDocument *doc = editor.GetDocument() ;
+    doc->Clear() ;
+    cDOCXFile reader(&editor) ;
+    CHECK(reader.LoadFile(path.string())) ;
+    std::filesystem::remove(path) ;
+
+    std::vector<std::pair<POSITION_T, eNoteKind>> notes ;
+    doc->GetNotePositions(notes) ;
+    CHECK(notes.size() == 1) ;
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n").find("two") != std::string::npos) ;
+}
