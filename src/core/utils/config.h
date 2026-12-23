@@ -169,6 +169,8 @@ public:
     static short BlendChannel(short a, short b, float t);
     static int SoftDotsToIndex(int softSpaceDots);
     static int IndexToSoftDots(int index);
+    static std::string CodePageNumber(int codePage);           // eCodePage to "437", "737", "850" or "1252"
+    static int CodePageFromNumber(const std::string& text);    // the eCodePage of such a number; -1: no code page
     static std::optional<std::string> FontDescriptor(const std::string& name, double size);
 
     // --- Static palette getters ---

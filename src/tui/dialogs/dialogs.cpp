@@ -2731,7 +2731,7 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
 
         // Row 10: Code Page (inline label + field)
         generalLabels.push_back({contentTop + 10, contentLeft, "Code Page:", false});
-        auto codePage = std::make_unique<cTextField>(MakeFieldRect(10, 10), std::to_string(config.mCodePage));
+        auto codePage = std::make_unique<cTextField>(MakeFieldRect(10, 10), cConfig::CodePageNumber(config.mCodePage));
         codePagePtr = codePage.get();
         generalFocus.push_back(codePagePtr);
         generalWidgets.push_back(std::move(codePage));
@@ -4416,18 +4416,33 @@ bool SystemPreferences(iWSDialogHost* host, cConfig& config)
         return true;
     };
 
-    host->HostRunModalRaw(draw, handle);
+    int codePageIndex = -1;
 
-    if (result == false)
+    while (codePageIndex < 0)
     {
-        return false;
+        result = false;
+        closeRequested = false;
+        host->HostRunModalRaw(draw, handle);
+
+        if (result == false)
+        {
+            return false;
+        }
+
+        codePageIndex = cConfig::CodePageFromNumber(codePagePtr->GetText());
+
+        if (codePageIndex < 0)
+        {
+            MessageBox(host, "System Preferences",
+                       "Code Page: \"" + codePagePtr->GetText() + "\" cannot be used.\nType 437, 737, 850 or 1252.");
+        }
     }
 
     // ---- Write every widget value back into the config ----
     // Color pairs point directly into config, so they are already committed.
     config.mInputMode = Clamp(inputModePtr->GetSelectedIndex(), 0, 1);
     config.mShowControls = TriToBool(showControlsPtr);
-    config.mCodePage = ParseInt(codePagePtr->GetText());
+    config.mCodePage = codePageIndex;
 
     int measureIndex = measurementPtr->GetSelectedIndex();
 

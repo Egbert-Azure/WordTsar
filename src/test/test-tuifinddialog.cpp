@@ -1314,6 +1314,88 @@ TEST_CASE("TUI System Preferences - a page field that is empty or no number keep
 }
 
 
+TEST_CASE("TUI System Preferences - Code Page takes the number of a code page and refuses any other value")
+{
+    // counts the message boxes that name the code pages
+    class cMessageHost : public cKeyHost
+    {
+    public:
+        int mMessages = 0;
+
+        void HostRunModal(wordstartui::cDialog& dialog) override
+        {
+            cRenderHost view;
+            view.HostRunModal(dialog);
+            mMessages += view.Shows("437, 737, 850 or 1252") ? 1 : 0;
+            dialog.SetResult(wordstartui::DIALOG_RESULT_NONE);
+            cKeyHost::HostRunModal(dialog);
+        }
+    };
+
+    // types value into Code Page, the eighth field of the General tab
+    auto enter = [](cKeyHost& host, const std::string& value)
+    {
+        host.Special(wordstartui::SPECIAL_KEY_END);
+        for (int i = 0; i < 10; ++i)
+        {
+            host.Special(wordstartui::SPECIAL_KEY_BACKSPACE);
+        }
+        host.Type(value);
+        host.F10();
+    };
+    auto start = [](cKeyHost& host)
+    {
+        for (int i = 0; i < 7; ++i)
+        {
+            host.Tab();
+        }
+    };
+
+    const std::vector<std::pair<std::string, int>> pages = {
+        { "437", CP437 }, { "737", CP737 }, { "850", CP850 }, { "1252", CP1252 } };
+    for (const auto& [number, page] : pages)
+    {
+        CAPTURE(number);
+        cKeyHost host;
+        start(host);
+        enter(host, number);
+        cConfig config;
+        config.mCodePage = (page == CP437) ? CP850 : CP437;
+        CHECK(wsdialogs::SystemPreferences(&host, config) == true);
+        CHECK(config.mCodePage == page);
+
+        // an unchanged field keeps the stored code page
+        cKeyHost unchanged;
+        unchanged.F10();
+        CHECK(wsdialogs::SystemPreferences(&unchanged, config) == true);
+        CHECK(config.mCodePage == page);
+    }
+
+    for (const std::string& wrong : { "999", "2", "" })
+    {
+        CAPTURE(wrong);
+        cMessageHost refused;
+        start(refused);
+        enter(refused, wrong);
+        cConfig config;
+        config.mCodePage = CP850;
+        CHECK(wsdialogs::SystemPreferences(&refused, config) == false);
+        CHECK(refused.mMessages == 1);
+        CHECK(config.mCodePage == CP850);
+
+        // after the message the dialog is still open for a new value
+        cMessageHost again;
+        start(again);
+        enter(again, wrong);
+        again.Special(wordstartui::SPECIAL_KEY_ENTER);
+        enter(again, "1252");
+        CHECK(wsdialogs::SystemPreferences(&again, config) == true);
+        CHECK(again.mMessages == 1);
+        CHECK(config.mCodePage == CP1252);
+    }
+}
+
+
 TEST_CASE("TUI System Preferences - Save Theme trims the name and refuses a built-in one")
 {
     auto save = [](const std::string& name)

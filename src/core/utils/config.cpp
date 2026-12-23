@@ -77,6 +77,7 @@
 #include <cctype>
 #include <cmath>
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <sstream>
 #include <limits>
@@ -945,6 +946,47 @@ static int ReadInt(const CSimpleIniA& ini, const char* section, const char* key,
     long value = ini.GetLongValue(section, key, defaultVal);
     return static_cast<int>(std::clamp(value, static_cast<long>(std::numeric_limits<int>::min()),
                                        static_cast<long>(std::numeric_limits<int>::max())));
+}
+
+
+// the numbers of the code pages, in the order of eCodePage
+static const std::array<const char*, 4> CODE_PAGE_NUMBERS = { "437", "737", "850", "1252" };
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  codePage [in] an eCodePage value, as stored in the settings file
+///
+/// @return its number; "437" for an unknown value
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cConfig::CodePageNumber(int codePage)
+{
+    if (codePage < CP437 || codePage > CP1252)
+    {
+        codePage = CP437;
+    }
+    return CODE_PAGE_NUMBERS[static_cast<size_t>(codePage)];
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text [in] a code page number, spaces around it allowed
+///
+/// @return the eCodePage value, -1 if text is no number of a code page
+///
+/////////////////////////////////////////////////////////////////////////////
+int cConfig::CodePageFromNumber(const std::string& text)
+{
+    const size_t first = text.find_first_not_of(' ');
+    if (first == std::string::npos)
+    {
+        return -1;
+    }
+    const std::string number = text.substr(first, text.find_last_not_of(' ') - first + 1);
+    const auto found = std::find(CODE_PAGE_NUMBERS.begin(), CODE_PAGE_NUMBERS.end(), number);
+    return (found == CODE_PAGE_NUMBERS.end()) ? -1 : static_cast<int>(found - CODE_PAGE_NUMBERS.begin());
 }
 
 

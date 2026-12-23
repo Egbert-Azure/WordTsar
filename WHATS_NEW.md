@@ -33,6 +33,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: a damaged color, font or tab record in a WordStar file was left out without a word. The status line now says so when the file opens. The next save writes the file without the record.
 - Fixed: Undo after inserting a file (^KR or Insert > File) removed other text, and Redo did not bring the file back. One Undo now removes exactly the inserted text, with its paragraph styles, and Redo restores it. In both apps.
 - The crash report of both apps says where to report the crash: https://github.com/Egbert-Azure/WordTsar/issues.
+- Fixed: Code Page in the System Preferences of ws took only the internal numbers 0 to 3, and 850 silently gave code page 437. It now shows and takes 437, 737, 850 and 1252, and a message refuses any other value. Saved settings stay as they are.
 
 ### Merged from upstream WordTsar 0.5.1926
 
@@ -75,7 +76,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: File > Open in WordTsar.app and Ctrl+O in Modern mode, in both apps, did not go to the saved cursor position of the file.
 - A save now also writes the folder to disk, so the saved file survives a power loss right after it.
 - Fixed: in WordStar and RTF files, the font Bookman was saved as a font without a style, fonts such as Arial MT as math fonts, and fonts with din in the name, such as Dingbats, as sans serif.
-- Fixed: a setting out of its range in the settings file, such as a font size of 0, a window of width 0 or an unknown code page, was used as it was. It is now corrected when the file is read, and in ws also when System Preferences is closed with OK.
+- Fixed: a setting out of its range in the settings file, such as a font size of 0, a window of width 0 or an unknown code page, was used as it was. It is now corrected when the file is read. In ws, all but the code page are also corrected when System Preferences is closed with OK.
 - Fixed: the auto-save interval in System Preferences had no effect in WordTsar.app, which always made its backup every 60 seconds. In both apps, 0 now turns off only the backup to NAME-bak.ws: the recovery file is still written every minute.
 - Fixed: Print Preview in the File and View menus of WordTsar.app saved a changed document first. It now leaves the file alone, as ^OP does.
 - Fixed: Page Down in WordTsar.app could move the old cursor line just above the window when the last line in the window was cut off. The old line now stays at the top, except where the step crosses a page break.
