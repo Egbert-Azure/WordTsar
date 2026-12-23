@@ -26,6 +26,7 @@
 #include <sstream>
 #include <map>
 #include <array>
+#include <vector>
 
 #include "src/core/document/document.h"
 #include "src/core/layout/layoutbase.h"
@@ -51,6 +52,7 @@ struct sRTFHeaderFooter
     std::string text ;
     sRTFParaFormat paraformat ;
     POSITION_T docStartPos ;    ///< document position where text content starts (for control code lookup)
+    bool set = false ;          ///< the line has had text; empty again it is still written
 } ;
 
 
@@ -84,6 +86,8 @@ private :
     void CreateFont1(void) ;                // name changed to CreateFont1 from CreateFont, because VS2019 screws up and spews tons of errors about CreatFontW
     void CreateColor(void) ;
     void CreateHeadersFooters(int index, enum eHeaderFooter which, std::string &rest, int prefixLen) ;
+    std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &HeaderFooterLines(enum eHeaderFooter which) ;
+    void WriteHeadersFooters(void) ;
 
     void ControlWord(const std::string &control) ;
     void ControlWord(const std::string &control, const long parameter) ;
@@ -132,6 +136,8 @@ private :
     std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> mFootersEven ;
     std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> mHeadersOdd ;
     std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> mFootersOdd ;
+    std::vector<eHeaderFooter> mPendingHeaders ;    // changed and not yet written, in the order of their first line
+    bool mHeaderStored ;                            // the current dot command changed a header or footer line
 
     POSITION_T mNoteNumberPos ;     // position of the note number in the note being written, -1 if none
 

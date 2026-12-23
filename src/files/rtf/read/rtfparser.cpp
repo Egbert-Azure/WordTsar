@@ -211,6 +211,7 @@ void cRTFParser::Init(cDocument *doc, cRTFFile *rtffile)
 
     mInHeaderFooter = false ;
     mHeaderLineNum = 0 ;
+    mHeaderLineMissing = false ;
     mHeaderPrefix.clear() ;
     mHeaderNeedAlignTab = false ;
 
@@ -2139,19 +2140,42 @@ void cRTFParser::GetHeaderFooter(cRTFGroup *group, const std::string &type)
     mRTFPrevCharState.mFont = -1 ;
 
     // Insert first header line dot command
-    EmitHeaderPrefix() ;
+    mHeaderLineMissing = IsMissingHeaderLine(group, 1) ;
+    if(!mHeaderLineMissing)
+    {
+        EmitHeaderPrefix() ;
+    }
 
     // Process header content inline with full formatting
     ProcessHeaderChildren(group) ;
 
     // Terminate last line
-    mDocument->Insert(HARD_RETURN) ;
+    if(!mHeaderLineMissing)
+    {
+        mDocument->Insert(HARD_RETURN) ;
+    }
+    mHeaderLineMissing = false ;
     mFirstColumn = true ;
 
     // Restore prev char state so body text emission works correctly
     mRTFPrevCharState = savedPrevChar ;
 
     mInHeaderFooter = false ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  group [in] - RTF header or footer group
+/// @param  index [in] - child where a header or footer line starts
+///
+/// @return true when cRTFWriter marked the line as never set (\*\wsnoline)
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cRTFParser::IsMissingHeaderLine(cRTFGroup *group, size_t index)
+{
+    return index < group->mChildren.size() && group->mChildren[index]->mType == eRTFTypeGroup &&
+           static_cast<cRTFGroup *>(group->mChildren[index])->GetType() == "wsnoline" ;
 }
 
 
@@ -2297,15 +2321,23 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
                 if(word->mWord == "par" || word->mWord == "line")
                 {
                     // End current header line, start next
-                    mDocument->Insert(HARD_RETURN) ;
+                    if(!mHeaderLineMissing)
+                    {
+                        mDocument->Insert(HARD_RETURN) ;
+                    }
+                    mHeaderLineMissing = false ;
                     mFirstColumn = true ;
                     mHeaderLineNum++ ;
                     if(mHeaderLineNum > 5)
                     {
                         return ;
                     }
-                    CheckFirstChar() ;
-                    EmitHeaderPrefix() ;
+                    mHeaderLineMissing = IsMissingHeaderLine(group, loop + 1) ;
+                    if(!mHeaderLineMissing)
+                    {
+                        CheckFirstChar() ;
+                        EmitHeaderPrefix() ;
+                    }
                     mHeaderNeedAlignTab = true ;
 
                     // Reset prev char state to force re-emission of formatting on new line

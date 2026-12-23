@@ -765,10 +765,11 @@ static std::vector<std::string> RTFRoundTrip(const std::string &text)
 TEST_CASE("RTF round trip - .he and .fo keep their text")
 {
     std::vector<std::string> headers ;
-    for (const std::string &line : RTFRoundTrip(".he Head\r.fo Foot\rBody\r"))
+    for (std::string line : RTFRoundTrip(".he Head\r.fo Foot\rBody\r"))
     {
         if (line.rfind(".h", 0) == 0 || line.rfind(".f", 0) == 0)
         {
+            line.erase(std::remove(line.begin(), line.end(), '\t'), line.end()) ;     // the alignment tab
             headers.push_back(line) ;
         }
     }
@@ -816,6 +817,22 @@ TEST_CASE("RTF round trip - emoji stay in the text and in a comment")
     std::vector<std::string> losses ;
     writer.CheckSave(losses) ;
     CHECK(losses.empty()) ;
+}
+
+
+TEST_CASE("RTF round trip - header and footer lines keep their numbers and are not repeated")
+{
+    std::string headers ;
+    for (std::string line : RTFRoundTrip(".h1 A\r.h2 B\r.h5 E\r.f3 F\rBody\r.h1 C\rMore\r.h5 \rEnd\r"))
+    {
+        if (line.rfind(".h", 0) == 0 || line.rfind(".f", 0) == 0)
+        {
+            line.erase(std::remove(line.begin(), line.end(), '\t'), line.end()) ;     // the alignment tab
+            headers += line ;
+        }
+    }
+    // a later change writes every line in force again, and an emptied line stays empty
+    CHECK(headers == ".h1 A\n.h2 B\n.h5 E\n.f3 F\n.h1 C\n.h2 B\n.h5 E\n.h1 C\n.h2 B\n.h5 \n") ;
 }
 
 

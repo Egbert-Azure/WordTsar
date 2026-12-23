@@ -311,17 +311,42 @@ static bool StartsWith(const std::string &text, const std::string &prefix, std::
 ///
 /// @param  lines - [in] the lines of a header or footer
 ///
-/// @return index of the last line with text, -1 for none
+/// @return index of the last line set so far, -1 for none
 ///
 /////////////////////////////////////////////////////////////////////////////
 static int LastLine(const std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &lines)
 {
     int last = MAX_HEADER_FOOTER - 1 ;
-    while (last >= 0 && lines[last].text.empty())
+    while (last >= 0 && lines[last].set == false)
     {
         last-- ;
     }
     return last ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  text - [in] a dot command line
+///
+/// @return true for a header or footer line: .h1 to .h5, .he, .f1 to .f5 or
+///         .fo, each also with e (even pages) or o (odd pages)
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool IsHeaderFooterLine(const std::string &text)
+{
+    std::string command = toLowerStr(text.substr(0, text.find(' '))) ;
+    if (command.size() == text.size() || (command.size() != 3 && command.size() != 4))
+    {
+        return false ;
+    }
+    if (command.size() == 4 && command[3] != 'e' && command[3] != 'o')
+    {
+        return false ;
+    }
+    bool number = (command[2] >= '1' && command[2] <= '0' + MAX_HEADER_FOOTER) ;
+    return (command[1] == 'h' && (number || command[2] == 'e')) ||
+           (command[1] == 'f' && (number || command[2] == 'o')) ;
 }
 
 
@@ -359,6 +384,7 @@ cRTFWriter::cRTFWriter(cEditorBase *editor)
 
     mDoIndex = false ;
     mDonefacingp = false ;
+    mHeaderStored = false ;
 }
 
 
@@ -534,6 +560,7 @@ void cRTFWriter::CreateBlock(POSITION_T start, POSITION_T end)
     mFile << head ;
     mGroupCount = groups ;
     mNewLine = true ;
+    mPendingHeaders.clear() ;
 
     BlockFormat() ;
 
@@ -564,9 +591,11 @@ void cRTFWriter::CreateBlock(POSITION_T start, POSITION_T end)
             {
                 text.pop_back() ;
             }
+            WriteHeadersFooters() ;
             CreateText(text, paragraphEnd) ;
         }
     }
+    WriteHeadersFooters() ;
 }
 
 
@@ -984,6 +1013,7 @@ void cRTFWriter::CreateRTF(void)
         // make sure we are not a comment paragraph
         if (text[0] != '.')
         {
+            WriteHeadersFooters() ;
             CreateText(text) ;
         }
         else
@@ -991,6 +1021,7 @@ void cRTFWriter::CreateRTF(void)
             CreateDot(text) ;
         }
     }
+    WriteHeadersFooters() ;
 }
 
 
@@ -1667,8 +1698,7 @@ void cRTFWriter::CreateColor(void)
 /// @return nothing
 ///
 /// @brief
-/// Processes a header or footer definition dot command and emits the
-/// appropriate RTF header/footer group.
+/// Stores a header or footer line. WriteHeadersFooters() writes it.
 /////////////////////////////////////////////////////////////////////////////
 void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::string &rest, int prefixLen)
 {
@@ -1708,185 +1738,129 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
         }
     }
 
-    sRTFParaFormat para = paragraph ;
+    sRTFHeaderFooter &line = HeaderFooterLines(which)[index] ;
+    if (line.text != rest)
+    {
+        line.text = rest ;
+        line.paraformat = paragraph ;
+        line.docStartPos = contentDocPos ;
+        line.set = true ;
+        mHeaderStored = true ;
+        if (std::find(mPendingHeaders.begin(), mPendingHeaders.end(), which) == mPendingHeaders.end())
+        {
+            mPendingHeaders.push_back(which) ;
+        }
+    }
+}
 
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  which - [in] header/footer type
+///
+/// @return the lines of that header or footer
+///
+/////////////////////////////////////////////////////////////////////////////
+std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &cRTFWriter::HeaderFooterLines(enum eHeaderFooter which)
+{
     switch (which)
     {
-        case HEADER_BOTH :
-            if (mHeaders[index].text != rest)
-            {
-                mHeaders[index].text = rest ;
-                mHeaders[index].paraformat = paragraph ;
-                mHeaders[index].docStartPos = contentDocPos ;
-
-                StartGroup() ;
-                ControlWord("header") ;
-
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mHeaders[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mHeaders[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mHeaders[loop].docStartPos ;
-                        CreateText(mHeaders[loop].text, loop < LastLine(mHeaders)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
-
-                EndGroup() ;
-            }
-            break ;
-
         case HEADER_EVEN :
-            if (mHeadersEven[index].text != rest)
-            {
-                mHeadersEven[index].text = rest ;
-                mHeadersEven[index].paraformat = paragraph ;
-                mHeadersEven[index].docStartPos = contentDocPos ;
-
-                StartGroup() ;
-                ControlWord("headerl") ;    // headerl = left = even pages
-
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mHeadersEven[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mHeadersEven[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mHeadersEven[loop].docStartPos ;
-                        CreateText(mHeadersEven[loop].text, loop < LastLine(mHeadersEven)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
-
-                EndGroup() ;
-            }
-            break ;
+            return mHeadersEven ;
 
         case HEADER_ODD :
-            if (mHeadersOdd[index].text != rest)
-            {
-                mHeadersOdd[index].text = rest ;
-                mHeadersOdd[index].paraformat = paragraph ;
-                mHeadersOdd[index].docStartPos = contentDocPos ;
-
-                StartGroup() ;
-                ControlWord("headerr") ;    // headerr = right = odd pages
-
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mHeadersOdd[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mHeadersOdd[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mHeadersOdd[loop].docStartPos ;
-                        CreateText(mHeadersOdd[loop].text, loop < LastLine(mHeadersOdd)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
-
-                EndGroup() ;
-            }
-            break ;
+            return mHeadersOdd ;
 
         case FOOTER_BOTH :
-            if (mFooters[index].text != rest)
-            {
-                mFooters[index].text = rest ;
-                mFooters[index].paraformat = paragraph ;
-                mFooters[index].docStartPos = contentDocPos ;
-
-                StartGroup() ;
-                ControlWord("footer") ;
-
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mFooters[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mFooters[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mFooters[loop].docStartPos ;
-                        CreateText(mFooters[loop].text, loop < LastLine(mFooters)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
-
-                EndGroup() ;
-            }
-            break ;
+            return mFooters ;
 
         case FOOTER_EVEN :
-            if (mFootersEven[index].text != rest)
-            {
-                mFootersEven[index].text = rest ;
-                mFootersEven[index].paraformat = paragraph ;
-                mFootersEven[index].docStartPos = contentDocPos ;
-
-                StartGroup() ;
-                ControlWord("footerl") ;
-
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mFootersEven[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mFootersEven[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mFootersEven[loop].docStartPos ;
-                        CreateText(mFootersEven[loop].text, loop < LastLine(mFootersEven)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
-
-                EndGroup() ;
-            }
-            break ;
+            return mFootersEven ;
 
         case FOOTER_ODD :
-            if (mFootersOdd[index].text != rest)
-            {
-                mFootersOdd[index].text = rest ;
-                mFootersOdd[index].paraformat = paragraph ;
-                mFootersOdd[index].docStartPos = contentDocPos ;
+            return mFootersOdd ;
 
-                StartGroup() ;
+        case HEADER_BOTH :
+        default :
+            return mHeaders ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Writes one RTF group for each header and footer changed since the last
+/// call, with all its lines. A line that was never set, in front of one that
+/// was, is an empty paragraph marked with \*\wsnoline: cRTFParser makes no
+/// dot command of it.
+/////////////////////////////////////////////////////////////////////////////
+void cRTFWriter::WriteHeadersFooters(void)
+{
+    sRTFParaFormat para = paragraph ;
+    POSITION_T savedPos = mCurrentPosition ;
+
+    for (eHeaderFooter which : mPendingHeaders)
+    {
+        std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &lines = HeaderFooterLines(which) ;
+
+        StartGroup() ;
+        switch (which)
+        {
+            case HEADER_EVEN :
+                ControlWord("headerl") ;    // headerl = left = even pages
+                break ;
+
+            case HEADER_ODD :
+                ControlWord("headerr") ;    // headerr = right = odd pages
+                break ;
+
+            case FOOTER_BOTH :
+                ControlWord("footer") ;
+                break ;
+
+            case FOOTER_EVEN :
+                ControlWord("footerl") ;
+                break ;
+
+            case FOOTER_ODD :
                 ControlWord("footerr") ;
+                break ;
 
-                for (int loop = 0 ; loop < MAX_HEADER_FOOTER; loop++)
-                {
-                    if (mFootersOdd[loop].text.length() != 0)
-                    {
-                        ControlWord("pard") ;
-                        ControlWord("plain") ;
-                        paragraph = mFootersOdd[loop].paraformat ;
-                        ParagraphFormat() ;
-                        POSITION_T savedPos = mCurrentPosition ;
-                        mCurrentPosition = mFootersOdd[loop].docStartPos ;
-                        CreateText(mFootersOdd[loop].text, loop < LastLine(mFootersOdd)) ;
-                        mCurrentPosition = savedPos ;
-                    }
-                }
+            case HEADER_BOTH :
+            default :
+                ControlWord("header") ;
+                break ;
+        }
 
+        int last = LastLine(lines) ;
+        for (int loop = 0 ; loop <= last ; loop++)
+        {
+            if (lines[loop].set == false)
+            {
+                StartGroup() ;
+                ControlWord("*") ;
+                ControlWord("wsnoline") ;
                 EndGroup() ;
+                ControlWord("pard") ;
+                ControlWord("plain") ;
+                ControlWord("par") ;
+                continue ;
             }
-            break ;
+            ControlWord("pard") ;
+            ControlWord("plain") ;
+            paragraph = lines[loop].paraformat ;
+            ParagraphFormat() ;
+            mCurrentPosition = lines[loop].docStartPos ;
+            CreateText(lines[loop].text, loop < last) ;
+        }
+        EndGroup() ;
     }
 
+    mPendingHeaders.clear() ;
+    mCurrentPosition = savedPos ;
     paragraph = para ;
 }
 
@@ -1910,6 +1884,12 @@ void cRTFWriter::CreateDot(std::string &text)
     bool incdec ;
 
     char check = lowtext[1] ;
+
+    if (IsHeaderFooterLine(text) == false)
+    {
+        WriteHeadersFooters() ;
+    }
+    mHeaderStored = false ;
 
     // Track file position to detect unhandled dot commands
     std::streampos posBeforeSwitch = mFile.tellp() ;
@@ -2484,7 +2464,7 @@ void cRTFWriter::CreateDot(std::string &text)
 
     // Preserve unhandled dot commands as RTF comments for roundtrip fidelity
     std::streampos posAfterSwitch = mFile.tellp() ;
-    if (posAfterSwitch == posBeforeSwitch &&
+    if (posAfterSwitch == posBeforeSwitch && mHeaderStored == false &&
        !StartsWith(lowtext, "..") && !StartsWith(lowtext, ".ig"))
     {
         // No handler wrote any output -- emit as ignorable RTF destination

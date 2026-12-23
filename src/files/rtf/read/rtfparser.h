@@ -182,6 +182,7 @@ private:
 
     // Header/footer processing
     void GetHeaderFooter(cRTFGroup *group, const std::string &type) ;
+    static bool IsMissingHeaderLine(cRTFGroup *group, size_t index) ;
     bool RestoreCommentLine(cRTFGroup *group, size_t index) ;
     void ProcessHeaderChildren(cRTFGroup *group) ;
     void EmitHeaderPrefix(void) ;
@@ -344,6 +345,7 @@ private:
     bool mInHeaderFooter ;          ///< true while processing header/footer destination
     int mHeaderLineNum ;            ///< current header line number (1-5)
     std::string mHeaderPrefix ;     ///< dot command prefix (.h, .he, .ho, .f, .fe, .fo)
+    bool mHeaderLineMissing ;       ///< true while the current line is one cRTFWriter marked as never set
     bool mHeaderNeedAlignTab ;      ///< true until alignment tab emitted for current line
 
     // Unicode/codepage handling
