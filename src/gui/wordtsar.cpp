@@ -2501,10 +2501,6 @@ void cWordTsar::Print(void)
 
 void cWordTsar::PrintPreview(void)
 {
-    if ((mEditor->GetDocument() != nullptr) && (mEditor->GetDocument()->IsModified() == true))
-    {
-        mEditor->Save() ;
-    }
     mEditor->PrintPreview() ;
 }
 
