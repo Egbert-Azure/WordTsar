@@ -549,6 +549,8 @@ void cDocument::Clear(void)
     mTextFile = false ;
     mLineEnding = "\n" ;
     mTextTail.clear() ;
+    mStyleTags.clear() ;
+    mStyleLibrary.clear() ;
 
     mCPParagraph = 1024 ;           // random number just so it's no 0 to start (see GetParagraphCodepoints())
 
@@ -663,6 +665,10 @@ void cDocument::Insert(CHAR_T ch)
     MY_ASSERT(pos >= 0)
     MY_ASSERT(currentparagraphnumber >= 0)
 
+    // text goes after a paragraph style at the start of a paragraph or the end of
+    // the document, and in front of one inside a line
+    bool stylesStay = mStyleTags.empty() || mIsLoading || pos == paraiter->index || pos == GetTextSize() - 1 ;
+
     parapos = mCurrentPosition - paraiter->index;
     std::vector<POSITION_T> offsets;
     size_t len = GetParagraphGraphemeOffsets(currentparagraphnumber, offsets);
@@ -740,6 +746,7 @@ void cDocument::Insert(CHAR_T ch)
         {
             IncrementAttributes(pos) ;
         }
+        ShiftStyleTags(pos, stylesStay) ;
     }
 
     // deal with a hard return to create paragraphs
@@ -2120,6 +2127,104 @@ void cDocument::SetTextTail(const std::string &tail)
 std::string cDocument::GetTextTail(void)
 {
     return mTextTail ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  body [IN] - body of a WordStar paragraph style sequence
+///
+/// @return nothing
+///
+/// @brief
+/// Keeps the sequence in front of the character at the current position,
+/// after any other kept there. It is not part of the text: it takes no
+/// position, is not shown and has no effect on the layout.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::InsertStyleTag(const std::string &body)
+{
+    auto after = std::upper_bound(mStyleTags.begin(), mStyleTags.end(), mCurrentPosition,
+                                  [](POSITION_T position, const StyleTagPair &tag) { return position < tag.first ; }) ;
+    mStyleTags.insert(after, StyleTagPair(mCurrentPosition, body)) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  position [IN] - document position
+///
+/// @return the bodies of the paragraph style sequences in front of the
+///         character at position, in file order
+///
+/////////////////////////////////////////////////////////////////////////////
+std::vector<std::string> cDocument::GetStyleTags(POSITION_T position) const
+{
+    std::vector<std::string> bodies ;
+    auto tag = std::lower_bound(mStyleTags.begin(), mStyleTags.end(), position,
+                                [](const StyleTagPair &first, POSITION_T second) { return first.first < second ; }) ;
+    for ( ; tag != mStyleTags.end() && tag->first == position; ++tag)
+    {
+        bodies.push_back(tag->second) ;
+    }
+    return bodies ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return the number of paragraph style sequences kept in the document
+///
+/////////////////////////////////////////////////////////////////////////////
+size_t cDocument::GetStyleTagCount(void) const
+{
+    return mStyleTags.size() ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  library [IN] - style library of a WordStar file
+///
+/// @return nothing
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::SetStyleLibrary(const std::string &library)
+{
+    mStyleLibrary = library ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return the style library a WordStar save writes at the end of the file
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cDocument::GetStyleLibrary(void) const
+{
+    return mStyleLibrary ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  position [IN] - where one character was inserted
+/// @param  stay     [IN] - true if the styles at position stay in front of
+///                         the character, false if they move behind it
+///
+/// @return nothing
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::ShiftStyleTags(POSITION_T position, bool stay)
+{
+    for (auto tag = mStyleTags.rbegin(); tag != mStyleTags.rend(); ++tag)
+    {
+        if (tag->first < position || (stay && tag->first == position))
+        {
+            break ;
+        }
+        tag->first++ ;
+    }
 }
 
 
@@ -7511,6 +7616,9 @@ sDocumentMemoryUsage cDocument::GetMemoryUsage(void) const
         usage.attributeUsedBytes += para.rawbyte.size() * sizeof(RawBytePair) ;
         usage.attributeUsedBytes += rawsequenceUsed ;
     }
+
+    usage.attributeBytes += mStyleTags.capacity() * sizeof(StyleTagPair) + mStyleLibrary.capacity() ;
+    usage.attributeUsedBytes += mStyleTags.size() * sizeof(StyleTagPair) + mStyleLibrary.size() ;
 
     // Undo stack
     for (const auto& group : mUndoStack)

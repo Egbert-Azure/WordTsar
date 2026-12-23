@@ -57,7 +57,9 @@
  * - Also handles backup (.ws-bak) and temp (.ws-$$$) files
  *
  * @section limitations Current Limitations
- * - Some sequence types (graphics, paragraph styles) are not implemented
+ * - Some sequence types (graphics) are not implemented
+ * - Paragraph styles and the style library are kept as read and written back,
+ *   without effect on the text or the layout
  *
  * @author Gerald Brandt
  * @copyright GNU Affero General Public License v3.0
@@ -832,6 +834,16 @@ bool cWordstarFile::LoadFile(std::string filename)
     mInIndex = false ;
     mDamage.clear() ;
     size_t readresult = 0 ;
+
+    // style numbers refer to the library of their file: a document that has
+    // another library takes neither
+    std::string library = StyleLibrary(filename) ;
+    std::string current = mDocument->GetStyleLibrary() ;
+    mKeepStyles = current.empty() || current == library ;
+    if(mKeepStyles == true)
+    {
+        mDocument->SetStyleLibrary(library) ;
+    }
     
     mFile = fopen(filename.c_str(), "rb") ; 
     if(mFile)
@@ -1308,7 +1320,8 @@ bool cWordstarFile::SaveRange(std::string filename, POSITION_T start, POSITION_T
 /// @brief
 /// Positions start..end as a WordStar 7 file: the header, the sequences
 /// EncodeRange() gives, then 0x1A up to the next multiple of 128 bytes.
-/// The header's style offset is the size of the file.
+/// Then follows the document's style library; the header's style offset is
+/// where it starts, or the size of the file without one.
 ///
 /////////////////////////////////////////////////////////////////////////////
 bool cWordstarFile::BuildRange(POSITION_T start, POSITION_T end, std::string &bytes)
@@ -1333,6 +1346,7 @@ bool cWordstarFile::BuildRange(POSITION_T start, POSITION_T end, std::string &by
     }
     body.append(static_cast<size_t>(eofsize), static_cast<char>(STYLE_EOF)) ;
     stylecounter += static_cast<uint32_t>(eofsize) ;
+    body += mDocument->GetStyleLibrary() ;
 
     intro.start = 0x1d ;
     intro.size = 125 ;
@@ -1371,7 +1385,7 @@ bool cWordstarFile::BuildRange(POSITION_T start, POSITION_T end, std::string &by
 /// digit the code page cannot hold is written as its digit, a run of them
 /// between one ^T pair unless superscript is already on there. Any other
 /// character, a superscript digit the code page holds included, closes
-/// that pair before it is written.
+/// that pair before it is written, as does a paragraph style.
 ///
 /////////////////////////////////////////////////////////////////////////////
 std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_t &stylecounter)
@@ -1403,6 +1417,25 @@ std::string cWordstarFile::EncodeRange(POSITION_T start, POSITION_T end, uint32_
         {
             AppendNoteSequence(mNoteChangeNote, mNoteChangeEndnote, out, stylecounter) ;
             noteInserted = true ;
+        }
+
+        // the paragraph styles in front of the character
+        for(const std::string &style : mDocument->GetStyleTags(loop))
+        {
+            if(superscriptAdded)
+            {
+                out += static_cast<char>(STYLE_SUPERSCRIPT) ;
+                stylecounter++ ;
+                superscriptAdded = false ;
+            }
+            intro.size = static_cast<uint16_t>(style.size() + 4) ;
+            intro.type = SEQ_PARAGRAPHSTYLE ;
+            close.size = intro.size ;
+
+            out.append(reinterpret_cast<const char *>(&intro), sizeof(sSeqIntro)) ;
+            out += style ;
+            out.append(reinterpret_cast<const char *>(&close), sizeof(sSeqClose)) ;
+            stylecounter += static_cast<uint32_t>(style.size() + sizeof(sSeqIntro) + sizeof(sSeqClose)) ;
         }
 
         // write out the standard character
@@ -1903,6 +1936,77 @@ static bool HasHeaderData(const std::string &data)
 }
 
 
+// offset of the style offset field in a file with a header
+static const size_t kStylesAt = sizeof(sSeqIntro) + offsetof(sWSHeader, styles) ;
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  data [in] - bytes of a WordStar file
+///
+/// @return offset of the first 0x1A outside a 0x1D sequence and an ESC x FS
+///         extended character, or the size of data
+///
+/////////////////////////////////////////////////////////////////////////////
+static size_t TextEnd(const std::string &data)
+{
+    const size_t headerSize = sizeof(sSeqIntro) + sizeof(sWSHeader) + sizeof(sSeqClose) ;
+    bool header = HasHeaderData(data) ;
+
+    // the text starts after the header, so a 0x1A in the header is not the text end
+    size_t textEnd = header ? headerSize : 0 ;
+    while (textEnd < data.size())
+    {
+        unsigned char c = static_cast<unsigned char>(data[textEnd]) ;
+        if (c == 0x1B && textEnd + 2 < data.size() && data[textEnd + 2] == 0x1C)
+        {
+            textEnd += 3 ;
+            continue ;
+        }
+        if (c == 0x1D && textEnd + 2 < data.size())
+        {
+            size_t len = static_cast<unsigned char>(data[textEnd + 1]) |
+                         (static_cast<size_t>(static_cast<unsigned char>(data[textEnd + 2])) << 8) ;
+            if (len >= 4 && textEnd + len + 2 < data.size() &&
+                data[textEnd + len] == data[textEnd + 1] && data[textEnd + len + 1] == data[textEnd + 2] &&
+                static_cast<unsigned char>(data[textEnd + len + 2]) == 0x1D)
+            {
+                textEnd += len + 3 ;
+                continue ;
+            }
+        }
+        if (c == static_cast<unsigned char>(STYLE_EOF))
+        {
+            break ;
+        }
+        textEnd++ ;
+    }
+    return std::min(textEnd, data.size()) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  data    [in] - bytes of a WordStar file
+/// @param  textEnd [in] - TextEnd() of data
+///
+/// @return offset of the style library: the header's style offset when it is
+///         at or after the text end and inside the file, else the size of data
+///
+/////////////////////////////////////////////////////////////////////////////
+static size_t StyleLibraryStart(const std::string &data, size_t textEnd)
+{
+    if (HasHeaderData(data) == false)
+    {
+        return data.size() ;
+    }
+
+    uint32_t styles = 0 ;
+    memcpy(&styles, &data[kStylesAt], sizeof(styles)) ;
+    return (styles >= textEnd && styles < data.size()) ? styles : data.size() ;
+}
+
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  filename [in] - file to inspect
@@ -1917,6 +2021,21 @@ bool cWordstarFile::HasHeader(const std::string &filename)
     in.read(&data[0], static_cast<std::streamsize>(data.size())) ;
     data.resize(static_cast<size_t>(in.gcount())) ;
     return HasHeaderData(data) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] - WordStar file to read
+///
+/// @return the style library of the file, empty when it has none
+///
+/////////////////////////////////////////////////////////////////////////////
+std::string cWordstarFile::StyleLibrary(const std::string &filename)
+{
+    std::ifstream in(filename, std::ios::binary) ;
+    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) ;
+    return data.substr(StyleLibraryStart(data, TextEnd(data))) ;
 }
 
 
@@ -1956,48 +2075,8 @@ bool cWordstarFile::InsertAtTextEnd(const std::string &filename, const std::stri
 
     const size_t headerSize = sizeof(sSeqIntro) + sizeof(sWSHeader) + sizeof(sSeqClose) ;
     bool header = HasHeaderData(data) ;
-
-    // the text starts after the header, so a 0x1A in the header is not the text end
-    size_t textEnd = header ? headerSize : 0 ;
-    while (textEnd < data.size())
-    {
-        unsigned char c = static_cast<unsigned char>(data[textEnd]) ;
-        if (c == 0x1B && textEnd + 2 < data.size() && data[textEnd + 2] == 0x1C)
-        {
-            textEnd += 3 ;
-            continue ;
-        }
-        if (c == 0x1D && textEnd + 2 < data.size())
-        {
-            size_t len = static_cast<unsigned char>(data[textEnd + 1]) |
-                         (static_cast<size_t>(static_cast<unsigned char>(data[textEnd + 2])) << 8) ;
-            if (len >= 4 && textEnd + len + 2 < data.size() &&
-                data[textEnd + len] == data[textEnd + 1] && data[textEnd + len + 1] == data[textEnd + 2] &&
-                static_cast<unsigned char>(data[textEnd + len + 2]) == 0x1D)
-            {
-                textEnd += len + 3 ;
-                continue ;
-            }
-        }
-        if (c == static_cast<unsigned char>(STYLE_EOF))
-        {
-            break ;
-        }
-        textEnd++ ;
-    }
-    textEnd = std::min(textEnd, data.size()) ;
-
-    const size_t stylesAt = sizeof(sSeqIntro) + offsetof(sWSHeader, styles) ;
-    size_t library = data.size() ;
-    if (header)
-    {
-        uint32_t styles = 0 ;
-        memcpy(&styles, &data[stylesAt], sizeof(styles)) ;
-        if (styles >= textEnd && styles < data.size())
-        {
-            library = styles ;
-        }
-    }
+    size_t textEnd = TextEnd(data) ;
+    size_t library = StyleLibraryStart(data, textEnd) ;
 
     // the block goes at the end of the text, before the 0x1A padding and the style library
     size_t textStart = header ? headerSize : 0 ;
@@ -2010,7 +2089,7 @@ bool cWordstarFile::InsertAtTextEnd(const std::string &filename, const std::stri
     if (library < data.size())
     {
         uint32_t styles = static_cast<uint32_t>(out.size()) ;
-        memcpy(&out[stylesAt], &styles, sizeof(styles)) ;
+        memcpy(&out[kStylesAt], &styles, sizeof(styles)) ;
         out.append(data, library, std::string::npos) ;
     }
 
@@ -2408,9 +2487,10 @@ void cWordstarFile::HandleChar(unsigned char c, size_t loop)
  * - SEQ_TAB: Tab settings
  * - SEQ_FOOTNOTE/SEQ_ENDNOTE/SEQ_ANNOTATION/SEQ_COMMENT: note content
  * - SEQ_PARAGRAPHNUMBER/SEQ_INDEXENTRY: kept as read (cDocument::InsertRawSequence)
+ * - SEQ_PARAGRAPHSTYLE: kept as read, outside the text (cDocument::InsertStyleTag)
  * 
  * Unimplemented sequence types (SEQ_ENDOFPAGE, SEQ_PAGEOFFSET, SEQ_PRINTERCONTROL,
- * SEQ_GRAPHICS, SEQ_PARAGRAPHSTYLE, SEQ_ALTFONT) are skipped entirely.
+ * SEQ_GRAPHICS, SEQ_ALTFONT) are skipped entirely.
  * 
  * @note The method always skips 3 trailing bytes at the end of each sequence
  * 
@@ -2535,12 +2615,26 @@ void cWordstarFile::HandleSequence(void)
             }
             break ;
 
+        case eSequence::SEQ_PARAGRAPHSTYLE :
+            {
+                std::string style ;
+                if(ReadBytes(bodySize, style) == false)
+                {
+                    return ;
+                }
+
+                if(mKeepStyles == true)
+                {
+                    mDocument->InsertStyleTag(style) ;
+                }
+            }
+            break ;
+
         // not implemented
         case eSequence::SEQ_ENDOFPAGE :
         case eSequence::SEQ_PAGEOFFSET :
         case eSequence::SEQ_PRINTERCONTROL :
         case eSequence::SEQ_GRAPHICS :
-        case eSequence::SEQ_PARAGRAPHSTYLE :
         case eSequence::SEQ_ALTFONT :
         default :
             {

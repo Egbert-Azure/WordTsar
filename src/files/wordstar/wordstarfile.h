@@ -123,6 +123,7 @@ public:
 
     static bool IsWordStarData(const std::string &filename) ;
     static bool HasHeader(const std::string &filename) ;
+    static std::string StyleLibrary(const std::string &filename) ;   // the style library at the end of a WordStar 5+ file
     static bool InsertAtTextEnd(const std::string &filename, const std::string &bytes) ;
     static std::string LineEndBeforeAppend(const std::string &text, const std::string &lineEnd) ;
     static bool ReplaceFileContent(const std::string &filename, const std::string &data) ;
@@ -181,6 +182,7 @@ private:
 
     uint32_t mStyleOffset ;                           ///< pointer to start of tyles (end of document)
 
+    bool mKeepStyles = true ;           ///< false while a file is read whose style library is not the document's
     bool mInNote = false ;              ///< true while a note body is read: note sequences in it become raw sequences
     eNoteChange mNoteChange = NOTE_CHANGE_NONE ;   ///< SetNoteChange(): what EncodeRange() does at mNoteChangePosition
     POSITION_T mNoteChangePosition = 0 ;            ///< position of the note marker, or where a new note goes

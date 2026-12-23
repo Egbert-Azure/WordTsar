@@ -105,6 +105,9 @@ struct sRawSequence
 using RawSequencePair = std::pair<POSITION_T, sRawSequence> ;
 bool RawSequenceCompare(const RawSequencePair &first, const RawSequencePair &second) ;
 
+/// Body of a WordStar paragraph style sequence and the position it stands before
+using StyleTagPair = std::pair<POSITION_T, std::string> ;
+
 struct sParagraphData ;
 bool ParagraphCompare(const sParagraphData &first, const sParagraphData &second) ;
 
@@ -355,6 +358,13 @@ public:
     void SetTextTail(const std::string &tail) ;
     std::string GetTextTail(void) ;
 
+    // --- WordStar Paragraph Styles ---
+    void InsertStyleTag(const std::string &body) ;          // keep a paragraph style sequence at the current position, outside the text
+    std::vector<std::string> GetStyleTags(POSITION_T position) const ;  // bodies of the style sequences before position
+    size_t GetStyleTagCount(void) const ;
+    void SetStyleLibrary(const std::string &library) ;
+    std::string GetStyleLibrary(void) const ;
+
     // --- Position ---
     POSITION_T GetTextSize(void) ;
     std::string GetText(void) ;
@@ -515,6 +525,9 @@ private:
     void DecrementAttributes(POSITION_T, POSITION_T length = 1, bool changeparaindex = true) ;
     void TransferAttributesToNewParagraph(PARAGRAPH_T fromPara, sParagraphData &newData, POSITION_T splitRelPos) ;
 
+    // --- Paragraph Style Accounting ---
+    void ShiftStyleTags(POSITION_T position, bool stay) ;
+
     // --- Offset Management ---
     void IncrementOffsets(POSITION_T position, CHAR_T ch) ;
     void SaveOffsets(PARAGRAPH_T paragraph, std::vector<POSITION_T>& offsets);
@@ -584,6 +597,8 @@ private:
     bool mTextFile ;                                    ///< true if the document was loaded or last saved as plain text
     std::string mLineEnding = "\n" ;                  ///< line ending written by a plain-text save
     std::string mTextTail ;                             ///< bytes from the first 0x1A of a text file, written after the text by a plain-text save
+    std::vector<StyleTagPair> mStyleTags ;              ///< WordStar paragraph style sequences, sorted by document position
+    std::string mStyleLibrary ;                         ///< bytes from the style offset to the end of a WordStar file
 
     // --- Paragraph Lookup Cache ---
     POSITION_T mLastParagraphFromPosition ;

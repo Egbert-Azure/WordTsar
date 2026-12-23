@@ -890,6 +890,126 @@ TEST_CASE("cWordstarFile - a paragraph number and an index item in one paragraph
 }
 
 
+namespace
+{
+
+// The paragraph style sequences (type 0x11) in the text of a WordStar 5+ file, in order
+std::vector<std::string> StyleSequences(const std::string& bytes)
+{
+    std::vector<std::string> found;
+    size_t pos = 128;
+    while (pos < bytes.size() && bytes[pos] != '\x1A')
+    {
+        if (bytes[pos] == '\x1B' && pos + 2 < bytes.size() && bytes[pos + 2] == '\x1C')
+        {
+            pos += 3;
+            continue;
+        }
+        if (bytes[pos] == '\x1D' && pos + 3 < bytes.size())
+        {
+            size_t length = static_cast<unsigned char>(bytes[pos + 1]) |
+                            (static_cast<size_t>(static_cast<unsigned char>(bytes[pos + 2])) << 8);
+            if (bytes[pos + 3] == SEQ_PARAGRAPHSTYLE)
+            {
+                found.push_back(bytes.substr(pos, length + 3));
+            }
+            pos += length + 3;
+            continue;
+        }
+        pos++;
+    }
+    return found;
+}
+
+// The bytes from the header's style offset to the end of a WordStar 5+ file, empty for any other file
+std::string StyleLibraryOf(const std::string& bytes)
+{
+    if (bytes.size() < 128 || bytes[0] != '\x1D' || bytes[3] != 0)
+    {
+        return std::string();
+    }
+    uint32_t styles = 0;
+    memcpy(&styles, &bytes[4 + offsetof(sWSHeader, styles)], sizeof(styles));
+    return styles >= 128 && styles < bytes.size() ? bytes.substr(styles) : std::string();
+}
+
+std::string StyleTag(char number)
+{
+    return SequenceBytes(SEQ_PARAGRAPHSTYLE, std::string(1, number) + std::string(7, '\0'));
+}
+
+const std::string kStyleLibrary = std::string("\x1A\x55\x01\x00\x01", 5) + std::string(123, 'S');
+
+}
+
+
+TEST_CASE("cWordstarFile - paragraph styles and the style library save back byte for byte")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    editor.GetDocument()->Clear();
+
+    std::string input = WordStar7File(StyleTag(1) + "One " + StyleTag(2) + StyleTag(3) + "two" + StyleTag(1) + "\x0D\x0A" +
+                                      StyleTag(2) + ".lm 5\x0D\x0A" + "Three\x0D\x0A" + StyleTag(1)) + kStyleLibrary;
+    CHECK(RoundTrip(editor, input) == input);
+
+    // the document text holds no trace of them
+    cDocument* doc = editor.GetDocument();
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "One two\n.lm 5\nThree\n");
+    CHECK(doc->GetTextSize() == 21);
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// For every WordStar file under WORDTSAR_ARCHIVE_DIR (recursive) with a
+/// style library: loads it, saves it and compares the paragraph style
+/// sequences and the library with the original. Without
+/// WORDTSAR_ARCHIVE_DIR the test does nothing.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("cWordstarFile - archive files keep their paragraph styles and style library")
+{
+    const char* archiveEnv = std::getenv("WORDTSAR_ARCHIVE_DIR");
+    if (archiveEnv == nullptr || archiveEnv[0] == '\0')
+    {
+        MESSAGE("WORDTSAR_ARCHIVE_DIR is not set, archive style test skipped");
+        return;
+    }
+
+    ensureQApplication();
+    std::filesystem::path tempDir = UniqueTempDir("wordtsar_archive_styles");
+    std::filesystem::path saved = tempDir / "saved.ws";
+    size_t files = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(archiveEnv))
+    {
+        std::string original = entry.is_regular_file() ? ReadFileBytes(entry.path()) : std::string();
+        std::string library = StyleLibraryOf(original);
+        if (library.empty())
+        {
+            continue;
+        }
+        files++;
+        INFO(entry.path().string());
+        std::vector<std::string> styles = StyleSequences(original);
+
+        cEditorCtrl editor;
+        REQUIRE(editor.LoadFile(entry.path().string()));
+        cWordstarFile saver(&editor);
+        saver.SetSilent(true);
+
+        REQUIRE(saver.SaveFile(saved.string(), editor.GetDocument()->GetTextSize()));
+        std::string bytes = ReadFileBytes(saved);
+        CHECK((StyleSequences(bytes) == styles));
+        CHECK((StyleLibraryOf(bytes) == library));
+    }
+    std::filesystem::remove_all(tempDir);
+    MESSAGE(files << " archive files with a style library");
+    CHECK(files > 0);
+}
+
+
 TEST_CASE("cWordstarFile - an index item inside a .tc line stays in the dot command and saves back byte for byte")
 {
     ensureQApplication();
