@@ -2988,6 +2988,52 @@ COORD_T cDocument::ConvertToTwips(double value, char type, double cwidth)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  text [in] - the expression
+///
+/// @return bool - true if the expression is longer than 256 bytes, or nests
+///                brackets or repeats signs deeper than 64
+///
+/////////////////////////////////////////////////////////////////////////////
+static bool ExpressionTooComplex(const std::string &text)
+{
+    if (text.length() > 256)
+    {
+        return true ;
+    }
+
+    int depth = 0 ;
+    int signs = 0 ;
+    for (char ch : text)
+    {
+        if (ch == '(')
+        {
+            depth++ ;
+        }
+        else if (ch == ')')
+        {
+            depth-- ;
+        }
+
+        if (ch == '+' || ch == '-')
+        {
+            signs++ ;
+        }
+        else if (ch != ' ' && ch != '\t')
+        {
+            signs = 0 ;
+        }
+
+        if (depth > 64 || signs > 64)
+        {
+            return true ;
+        }
+    }
+    return false ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param   txt          [in] - the string we are converting to a double
 /// @param   incdec       [out] - true if this is an increment or decrement, else false
 ///
@@ -3008,7 +3054,7 @@ double cDocument::GetValue(std::string txt, bool &incdec)
     size_t start = txt.find_first_not_of(" ") ;     // strip leading spaces
     txt = (end == std::string::npos) ? "" : txt.substr(start, end + 1);
 
-    if(txt.empty())
+    if(txt.empty() || ExpressionTooComplex(txt))
     {
         return value ;
     }
@@ -3248,6 +3294,10 @@ bool cDocument::EvaluateMeasurement(const std::string &text, double defaultTwips
     }
     size_t end = text.find_last_not_of(WHITESPACE) ;
     std::string trimmed = text.substr(start, end - start + 1) ;
+    if (ExpressionTooComplex(trimmed))
+    {
+        return false ;
+    }
 
     if (trimmed[0] == '+' || trimmed[0] == '-')
     {

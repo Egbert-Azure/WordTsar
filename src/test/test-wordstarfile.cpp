@@ -4383,3 +4383,20 @@ TEST_CASE("cWordstarFile - a font that is not from a WordStar file is saved with
     CHECK(saved.prevheight == 0);
     CHECK(saved.prevstyle == 0);
 }
+
+
+TEST_CASE("Dot command values - an expression nested too deep or too long is an error")
+{
+    ensureQApplication();
+    cDocument doc ;
+    bool incdec = false ;
+    double twips = 0.0 ;
+
+    std::string nested = std::string(100, '(') + "1" + std::string(100, ')') ;
+    CHECK_FALSE(doc.EvaluateMeasurement(nested, 1.0, twips, incdec)) ;
+    CHECK(doc.GetValue(nested, incdec) == -32768.0) ;
+    CHECK_FALSE(doc.EvaluateMeasurement(std::string(100, '-') + "1", 1.0, twips, incdec)) ;
+    CHECK_FALSE(doc.EvaluateMeasurement("1" + std::string(300, ' ') + "+ 1", 1.0, twips, incdec)) ;
+    CHECK(doc.EvaluateMeasurement("((1 + 2) * 3)", 1.0, twips, incdec)) ;
+    CHECK(twips == 9.0) ;
+}
