@@ -722,3 +722,59 @@ TEST_CASE("RTF round trip - a saved document reads back with the same paragraphs
 
     CHECK(lines(target.GetDocument()) == expected) ;
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// Helper: saves a document with the given lines as RTF and returns the
+/// paragraphs read back, without formatting codes. Hard returns are \n.
+///
+/////////////////////////////////////////////////////////////////////////////
+static std::vector<std::string> RTFRoundTrip(const std::string &text)
+{
+    ensureQApplication() ;
+    auto path = std::filesystem::temp_directory_path() / "wordtsar_rtf_roundtrip.rtf" ;
+
+    cEditorCtrl editor ;
+    editor.GetDocument()->Clear() ;
+    editor.GetDocument()->Insert(text) ;
+    editor.GetLayout()->LayoutDocument(editor.GetDocument()) ;
+    cRTFFile writer(&editor) ;
+    REQUIRE(writer.SaveFile(path.string(), editor.GetDocument()->GetTextSize())) ;
+
+    cEditorCtrl target ;
+    target.GetDocument()->Clear() ;
+    cRTFFile reader(&target) ;
+    REQUIRE(reader.LoadFile(path.string())) ;
+    std::filesystem::remove(path) ;
+
+    std::vector<std::string> paragraphs ;
+    cDocument *doc = target.GetDocument() ;
+    for (PARAGRAPH_T para = 0 ; para < doc->GetNumberofParagraphs() ; para++)
+    {
+        std::string line ;
+        for (char c : doc->GetParagraphText(para))
+        {
+            if (static_cast<unsigned char>(c) != MARKER_CHAR)
+            {
+                line += (c == static_cast<char>(HARD_RETURN)) ? '\n' : c ;
+            }
+        }
+        paragraphs.push_back(line) ;
+    }
+    return paragraphs ;
+}
+
+
+TEST_CASE("RTF round trip - .he and .fo keep their text")
+{
+    std::vector<std::string> headers ;
+    for (const std::string &line : RTFRoundTrip(".he Head\r.fo Foot\rBody\r"))
+    {
+        if (line.rfind(".h", 0) == 0 || line.rfind(".f", 0) == 0)
+        {
+            headers.push_back(line) ;
+        }
+    }
+    CHECK(headers == std::vector<std::string>{ ".h1 Head\n", ".f1 Foot\n" }) ;
+}

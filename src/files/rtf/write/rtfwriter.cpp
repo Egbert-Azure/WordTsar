@@ -309,6 +309,24 @@ static bool StartsWith(const std::string &text, const std::string &prefix, std::
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  lines - [in] the lines of a header or footer
+///
+/// @return index of the last line with text, -1 for none
+///
+/////////////////////////////////////////////////////////////////////////////
+static int LastLine(const std::array<sRTFHeaderFooter, MAX_HEADER_FOOTER> &lines)
+{
+    int last = MAX_HEADER_FOOTER - 1 ;
+    while (last >= 0 && lines[last].text.empty())
+    {
+        last-- ;
+    }
+    return last ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  editor - [in] pointer to the editor control
 ///
 /// @return nothing
@@ -1690,7 +1708,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mHeaders[loop].docStartPos ;
-                        CreateText(mHeaders[loop].text) ;
+                        CreateText(mHeaders[loop].text, loop < LastLine(mHeaders)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1719,7 +1737,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mHeadersEven[loop].docStartPos ;
-                        CreateText(mHeadersEven[loop].text) ;
+                        CreateText(mHeadersEven[loop].text, loop < LastLine(mHeadersEven)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1748,7 +1766,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mHeadersOdd[loop].docStartPos ;
-                        CreateText(mHeadersOdd[loop].text) ;
+                        CreateText(mHeadersOdd[loop].text, loop < LastLine(mHeadersOdd)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1777,7 +1795,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mFooters[loop].docStartPos ;
-                        CreateText(mFooters[loop].text) ;
+                        CreateText(mFooters[loop].text, loop < LastLine(mFooters)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1806,7 +1824,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mFootersEven[loop].docStartPos ;
-                        CreateText(mFootersEven[loop].text) ;
+                        CreateText(mFootersEven[loop].text, loop < LastLine(mFootersEven)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1835,7 +1853,7 @@ void cRTFWriter::CreateHeadersFooters(int index, enum eHeaderFooter which, std::
                         ParagraphFormat() ;
                         POSITION_T savedPos = mCurrentPosition ;
                         mCurrentPosition = mFootersOdd[loop].docStartPos ;
-                        CreateText(mFootersOdd[loop].text) ;
+                        CreateText(mFootersOdd[loop].text, loop < LastLine(mFootersOdd)) ;
                         mCurrentPosition = savedPos ;
                     }
                 }
@@ -1916,9 +1934,9 @@ void cRTFWriter::CreateDot(std::string &text)
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
                 CreateHeadersFooters(index, FOOTER_BOTH, rest, static_cast<int>(text.find(' ')) + 1) ;
             }
@@ -1929,9 +1947,9 @@ void cRTFWriter::CreateDot(std::string &text)
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
 
                 if (mDonefacingp == false)
@@ -1948,9 +1966,9 @@ void cRTFWriter::CreateDot(std::string &text)
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
                 if (mDonefacingp == false)
                 {
@@ -1972,16 +1990,16 @@ void cRTFWriter::CreateDot(std::string &text)
 
         case 'h' :
             // header
-            if (StartsWith(lowtext, ".h1e ", &rest) || StartsWith(lowtext, ".hoe ", &rest) ||
+            if (StartsWith(lowtext, ".h1e ", &rest) || StartsWith(lowtext, ".hee ", &rest) ||
                StartsWith(lowtext, ".h2e ", &rest) || StartsWith(lowtext, ".h3e ", &rest) ||
                StartsWith(lowtext, ".h4e ", &rest) || StartsWith(lowtext, ".h5e ", &rest))
             {
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
                 if (mDonefacingp == false)
                 {
@@ -1990,16 +2008,16 @@ void cRTFWriter::CreateDot(std::string &text)
                 }
                 CreateHeadersFooters(index, HEADER_EVEN, rest, static_cast<int>(text.find(' ')) + 1) ;
             }
-            else if (StartsWith(lowtext, ".h1o ", &rest) || StartsWith(lowtext, ".hoo ", &rest) ||
+            else if (StartsWith(lowtext, ".h1o ", &rest) || StartsWith(lowtext, ".heo ", &rest) ||
                StartsWith(lowtext, ".h2o ", &rest) || StartsWith(lowtext, ".h3o ", &rest) ||
                StartsWith(lowtext, ".h4o ", &rest) || StartsWith(lowtext, ".h5o ", &rest))
             {
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
                 if (mDonefacingp == false)
                 {
@@ -2008,16 +2026,16 @@ void cRTFWriter::CreateDot(std::string &text)
                 }
                 CreateHeadersFooters(index, HEADER_ODD, rest, static_cast<int>(text.find(' ')) + 1) ;
             }
-            else if (StartsWith(lowtext, ".h1 ", &rest) || StartsWith(lowtext, ".ho ", &rest) ||
+            else if (StartsWith(lowtext, ".h1 ", &rest) || StartsWith(lowtext, ".he ", &rest) ||
                StartsWith(lowtext, ".h2 ", &rest) || StartsWith(lowtext, ".h3 ", &rest) ||
                StartsWith(lowtext, ".h4 ", &rest) || StartsWith(lowtext, ".h5 ", &rest))
             {
                 rest = AfterFirst(text, ' ') ;
                 int index ;
                 index = lowtext[2] - '0' ;
-                if (index >= MAX_HEADER_FOOTER)
+                if (index > MAX_HEADER_FOOTER)
                 {
-                    index = 0 ;
+                    index = 1 ;         // .he and .fo are line 1
                 }
                 CreateHeadersFooters(index, HEADER_BOTH, rest, static_cast<int>(text.find(' ')) + 1) ;
             }

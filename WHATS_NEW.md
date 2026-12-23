@@ -21,6 +21,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: non-breaking hyphens in an RTF file were dropped.
 - Fixed: a zero byte in an RTF file ended it, and the rest of the text was not loaded.
 - Fixed: pasting several lines in overwrite mode deleted one character of the current line for every pasted character. Only the first pasted line replaces text now; the other lines are inserted.
+- Fixed: saving as RTF lost the text of .he and .fo lines and of the fifth header and footer line, and a header or footer got an empty line when the file was opened again.
 
 ### Merged from upstream WordTsar 0.5.1926
 
