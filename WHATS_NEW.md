@@ -13,7 +13,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in an RTF file, a paragraph that starts with an umlaut, a quote, a tab, a field or another escaped character was joined to the paragraph before it.
 - Fixed: in an RTF file, the character after a Unicode character was lost when the file gives no replacement character for it (\uc0), and further replacement characters showed as text.
 - Fixed: a byte FF in an RTF file ended it, and the rest of the text was not loaded.
-- Fixed: a document saved as RTF had a blank line after every paragraph when it was opened again. Files saved before still open with those blank lines.
+- Fixed: a document saved as RTF had a blank line after every paragraph when it was opened again.
 - Fixed: a line break in an RTF header or footer was dropped, so its words ran together, and one at the start of a paragraph was lost.
 - Fixed: in a centered or right-aligned RTF header or footer that starts with an umlaut, a quote or a page number, that character stood before the center or right tab.
 - Fixed: an RTF file cut off in the middle of the text lost its last letter, and one cut off in a control word got an extra letter.
@@ -59,7 +59,17 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: in ws, the highlight of a found word stayed until the next search. A key, a mouse click or a paste now clears it.
 - Fixed: in ws, ^W, ^Z and Ctrl+Page Up and Page Down did not scroll the screen by a line, and ^QE after a scroll with the wheel went to the wrong line.
 - Fixed: in ws, the wheel and the scroll bar did not reach the end of a document with .ls 2 or a page break on the last screen, and a view scrolled sideways did not go all the way back.
-- Fixed: ws ignored the arrows, Home, End, Page Up, Page Down and Delete with Shift, Ctrl or Option, and Shift+Tab, F11 and F12. Ctrl+Left and Ctrl+Right now move by a word, Ctrl+Home and Ctrl+End go to the start and end of the document, and Shift+Tab goes back one field in a dialog. The terminal has to pass these keys on.
+- Fixed: ws ignored the arrows, Home, End, Page Up, Page Down and Delete with Shift, Ctrl or Option, and Shift+Tab. Ctrl+Left and Ctrl+Right now move by a word, Ctrl+Home and Ctrl+End go to the start and end of the document, and Shift+Tab goes back one field in a dialog. The terminal has to pass these keys on.
+
+**Known**
+
+- In ws, a paste that contains the terminal's own end-of-paste code ends there. What follows is read as keys and can run commands.
+- In ws, a paste in overwrite mode that stalls for more than a second can overwrite too much text.
+- In ws, a paste that stalls inside a character such as an umlaut loses that character.
+- An RTF file saved by an earlier version still opens with a blank line after every paragraph.
+- A paragraph in a Word file that starts with "." can become a dot command, also right after a page break.
+- A Wingdings symbol from a Word file can be lost when the document is saved as WordStar.
+- In a long document the page layout can stop early after edits.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 
