@@ -1536,7 +1536,7 @@ std::string cConfig::CommentedTemplate(void)
     file << "; mMeasurement: ruler/status display units (0i = inches, 0cm = centimeters)\n";
     file << "; mDefaultFormat: file format for saving (ws, rtf)\n";
     file << "; footnoteFont/endnoteFont: font of footnotes/endnotes, empty = default font\n";
-    file << "; mAutoSaveInterval: seconds between auto-saves (0 = disabled)\n";
+    file << "; mAutoSaveInterval: seconds between backups to NAME-bak.ws (0 = none)\n";
     file << "; mCaretBlinkRate: cursor blink speed in milliseconds\n";
     file << "[editor]\n";
     file << "\n";

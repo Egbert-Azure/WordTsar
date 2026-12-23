@@ -1381,7 +1381,7 @@ void cWordTsar::ReadConfig(void)
     }
     mEditor->mSpellCheckDotCommands = config.mSpellCheckDotCommands ;
     mEditor->mCaretBlinkRate = config.mCaretBlinkRate ;
-    mEditor->mAutoSaveIntervalSec = config.mAutoSaveInterval ;
+    mEditor->SetAutoSaveInterval(config.mAutoSaveInterval) ;
     mEditor->mDefaultFormat = config.mDefaultFormat ;
 
     // Default directory

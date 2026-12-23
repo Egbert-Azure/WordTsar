@@ -76,7 +76,7 @@ And, **WordTsar** has simplicity. A quality people miss in our pressured time!
 
   F1 still works as a bonus for Help if you free it yourself in *System Settings > Keyboard > Keyboard Shortcuts* (Preferences moved fully to ⌘, since F1 now has a real WordStar job). See `KEY_MAPPING.md` for details, or [`docs/QUICKREF.WS`](docs/QUICKREF.WS) for a one-page cheat sheet — it's a WordStar 7 formatted document, so open it in WordTsar (or `ws`) to see it laid out properly; other viewers will just show the raw dot commands.
 - While you write, a backup in WordStar format is updated every minute after a change.
-- Every autosave also writes a recovery file to `~/Library/Application Support/WordTsar`. If the app is killed, runs out of memory or loses its terminal, it saves there too. At the next start both apps offer the files left behind: Recover, Discard or Later.
+- Every minute, whatever the auto-save interval, a changed document is written to a recovery file in `~/Library/Application Support/WordTsar`. If the app is killed, runs out of memory or loses its terminal, it saves there too. At the next start both apps offer the files left behind: Recover, Discard or Later.
 - Saving as text, RTF or Word asks first when the format leaves something out, and lists what it leaves out.
 - The initial page/paper size is 8.5" x 11"
 - WordTsar uses UTF-8 for all in-memory storage of the document and supports Unicode version 16.

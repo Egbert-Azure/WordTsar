@@ -14133,7 +14133,7 @@ TEST_CASE("GUI editor - autosave writes an owner-only recovery file for an untit
         editor.GetDocument()->Insert("unsaved text\r");
         REQUIRE(editor.mFileSet == false);
 
-        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        QMetaObject::invokeMethod(&editor, "OnRecoveryTimer", Qt::DirectConnection);
 
         std::filesystem::path recovery = editor.GetRecoveryPath();
         REQUIRE(recovery.empty() == false);
@@ -14174,7 +14174,7 @@ TEST_CASE("Autosave writes the text typed into an open footnote to the recovery 
         POSITION_T caret = pane->GetDocument()->GetPosition();
         std::string paneText = pane->GetDocument()->GetText();
 
-        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        QMetaObject::invokeMethod(&editor, "OnRecoveryTimer", Qt::DirectConnection);
 
         CHECK(editor.IsNoteOpen());
         CHECK(editor.GetNoteEditor() == pane);
@@ -14231,11 +14231,11 @@ TEST_CASE("Autosave writes no recovery file for an unmodified document with an u
         REQUIRE(editor.OpenNoteAtCursor());
         REQUIRE(editor.IsNoteOpen());
 
-        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        QMetaObject::invokeMethod(&editor, "OnRecoveryTimer", Qt::DirectConnection);
         CHECK(editor.GetRecoveryPath().empty());
 
         editor.CloseNote(true, true);
-        QMetaObject::invokeMethod(&editor, "OnAutoSaveTimer", Qt::DirectConnection);
+        QMetaObject::invokeMethod(&editor, "OnRecoveryTimer", Qt::DirectConnection);
         CHECK(editor.GetRecoveryPath().empty());
     }
 
@@ -19682,6 +19682,74 @@ TEST_CASE("GUI editor - OK in System Preferences keeps an open document in its o
     saved.Save();
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
+}
+
+
+TEST_CASE("The auto-save interval of Preferences is for the backup and the recovery file keeps its own")
+{
+    ensureQApplication();
+    auto dir = MakeGUIBackupTestDir("interval");
+    setenv("WORDTSAR_RECOVERY_DIR", dir.c_str(), 1);
+    WriteFileBytes(dir / "doc.ws", "text\r\n");
+
+    cConfig saved;
+    saved.Load();
+
+    for (int interval : {0, 300})
+    {
+        CAPTURE(interval);
+        cConfig config = saved;
+        config.mAutoSaveInterval = interval;
+        config.Save();
+
+        cEditorCtrl editor;
+        REQUIRE(editor.LoadFile((dir / "doc.ws").string()));
+
+        const char* testing = std::getenv("QT_TESTING");
+        const std::string oldTesting = testing != nullptr ? testing : "";
+        unsetenv("QT_TESTING");
+        QTimer::singleShot(0, [&]()
+        {
+            QDialog* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (dialog != nullptr)
+            {
+                dialog->accept();
+            }
+        });
+        editor.SystemPreferences();
+        setenv("QT_TESTING", oldTesting.c_str(), 1);
+
+        editor.GetDocument()->Insert("new ");
+        REQUIRE(editor.mBackupFileName.empty() == false);
+        std::error_code ec;
+        std::filesystem::remove(editor.mBackupFileName, ec);
+
+        // Every repeating timer that runs, the shortest first
+        std::map<int, QTimer*> timers;
+        for (QTimer* timer : editor.findChildren<QTimer*>(Qt::FindDirectChildrenOnly))
+        {
+            if (timer->isActive() && !timer->isSingleShot())
+            {
+                timers[timer->interval()] = timer;
+            }
+        }
+        REQUIRE(timers.size() == (interval == 0 ? 1 : 2));
+        CHECK(timers.begin()->first == 60000);
+        QMetaObject::invokeMethod(timers.begin()->second, "timeout", Qt::DirectConnection);
+        CHECK(editor.GetRecoveryPath().empty() == false);
+        CHECK(std::filesystem::exists(editor.mBackupFileName) == false);
+
+        if (interval != 0)
+        {
+            CHECK(timers.rbegin()->first == interval * 1000);
+            QMetaObject::invokeMethod(timers.rbegin()->second, "timeout", Qt::DirectConnection);
+            CHECK(std::filesystem::exists(editor.mBackupFileName));
+        }
+    }
+
+    saved.Save();
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+    CleanupGUIBackupTestDir(dir);
 }
 
 

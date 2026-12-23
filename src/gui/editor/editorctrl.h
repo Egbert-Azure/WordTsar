@@ -245,6 +245,7 @@ public:
     void Preferences(void) override;
     void ToggleFullscreen(void) override;
     void SystemPreferences(void);
+    void SetAutoSaveInterval(int seconds);
     void SetFrame(cWordTsar* frame);
     void SetRuler(cRulerCtrl* ruler);
 
@@ -368,6 +369,7 @@ private slots:
     void OnScrollbarChanged(int value);
     void OnCaretTimer(void);
     void OnAutoSaveTimer(void);
+    void OnRecoveryTimer(void);
     void OnIdle(void);
 
     // =================================================================
@@ -408,6 +410,7 @@ private:
     QScrollBar* mScrollbar = nullptr;               // Scrollbar widget (not owned)
     QTimer* mCaretTimer = nullptr;                  // Blink timer (caret blinking)
     QTimer* mAutoSaveTimer = nullptr;               // Auto-save backup timer
+    QTimer* mRecoveryTimer = nullptr;               // Recovery file timer
     // Note: Idle layout uses QTimer::singleShot() on-demand, no persistent timer needed
     QRectF mCaretPosQt;                   // Qt rectangle for rendering (synced from base class coords)
     QRectF mLastPaintedCaretPosQt;         // Caret rect as of the last FULL repaint (not a blink-only tick)

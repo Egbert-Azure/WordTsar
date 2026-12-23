@@ -450,7 +450,12 @@ void cEditorCtrl::Init(void)
     mAutoSaveTimer = new QTimer(this);
     mAutoSaveTimer->setSingleShot(false);  // Repeating timer
     connect(mAutoSaveTimer, &QTimer::timeout, this, &cEditorCtrl::OnAutoSaveTimer);
-    mAutoSaveTimer->start(mAutoSaveIntervalSec * 1000);
+    SetAutoSaveInterval(mAutoSaveIntervalSec);
+
+    // Create recovery file timer
+    mRecoveryTimer = new QTimer(this);
+    connect(mRecoveryTimer, &QTimer::timeout, this, &cEditorCtrl::OnRecoveryTimer);
+    mRecoveryTimer->start(RECOVERY_INTERVAL_SEC * 1000);
 
     // Trigger initial idle layout after 1ms
     // Uses QTimer::singleShot() for on-demand scheduling pattern (not persistent timer)
@@ -3561,9 +3566,51 @@ bool cEditorCtrl::WriteBackup(void)
 /// @return nothing
 ///
 /// @brief
-/// Timer callback to auto-save backup file.
-/// Called every AUTO_SAVE_INTERVAL_MS (60 seconds) to save backup.
-/// Writes the recovery file first (AutoSaveRecovery()).
+/// Recovery timer callback: writes the recovery file (AutoSaveRecovery()).
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::OnRecoveryTimer(void)
+{
+    if (IsBusy())
+    {
+        return;
+    }
+    AutoSaveRecovery();
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  seconds [in] time between two backups, 0 for none
+///
+/// @return nothing
+///
+/// @brief
+/// Sets the interval of the NAME-bak.ws backup and restarts its timer. A
+/// note pane makes no backups.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cEditorCtrl::SetAutoSaveInterval(int seconds)
+{
+    mAutoSaveIntervalSec = seconds;
+    if (seconds > 0 && mNoteOwner == nullptr)
+    {
+        mAutoSaveTimer->start(seconds * 1000);
+    }
+    else
+    {
+        mAutoSaveTimer->stop();
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return nothing
+///
+/// @brief
+/// Timer callback to auto-save the backup file, every mAutoSaveIntervalSec
+/// seconds.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cEditorCtrl::OnAutoSaveTimer(void)
@@ -3573,8 +3620,6 @@ void cEditorCtrl::OnAutoSaveTimer(void)
     {
         return;
     }
-
-    AutoSaveRecovery();
 
     // Only save if we have a filename and backup filename and a change to back up
     if (mFileName.empty() || mBackupFileName.empty() || (BackupNeeded() == false))
@@ -4850,6 +4895,7 @@ cEditorBase* cEditorCtrl::ShowNotePane(cDocument* note, const std::string& title
         pane = new cEditorCtrl(note, nullptr);
     }
     pane->mAutoSaveTimer->stop();
+    pane->mRecoveryTimer->stop();
     pane->SetInputMode(mInputMode);
     pane->mInsertMode = mInsertMode;
     pane->mHelpLevel = mHelpLevel;
@@ -9043,6 +9089,7 @@ void cEditorCtrl::GenerateFromFile(bool index)
     {
         cEditorCtrl generator;
         generator.mAutoSaveTimer->stop();
+        generator.mRecoveryTimer->stop();
         generator.SetCheckNewerBackup(false);
         generator.SetFont(GetFont());
         generator.SetCodePage(GetCodePage());
@@ -10147,7 +10194,7 @@ void cEditorCtrl::SystemPreferences(void)
         }
         mSpellCheckDotCommands = config.mSpellCheckDotCommands;
         mCaretBlinkRate = config.mCaretBlinkRate;
-        mAutoSaveIntervalSec = config.mAutoSaveInterval;
+        SetAutoSaveInterval(config.mAutoSaveInterval);
         mDefaultFormat = config.mDefaultFormat;
         mShortName = config.mShortName;
         mLongName = config.mLongName;

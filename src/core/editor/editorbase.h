@@ -737,7 +737,8 @@ public:
 
     // Configurable Settings
     int mCaretBlinkRate;                // Cursor blink speed in milliseconds
-    int mAutoSaveIntervalSec;           // Seconds between auto-saves (0 = disabled)
+    static constexpr int RECOVERY_INTERVAL_SEC = 60;  // Seconds between checks for a recovery file to write
+    int mAutoSaveIntervalSec;           // Seconds between backups to NAME-bak.ws (0 = none)
     std::string mDefaultFormat;         // Default file format ("ws" or "rtf")
     std::string mSpellCheckLanguage;    // Spell check dictionary language
     bool mSpellCheckDotCommands;        // Spell check text content of dot command lines

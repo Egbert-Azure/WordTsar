@@ -192,7 +192,7 @@ TEST_CASE("cWSEditorCtrl - autosave writes the recovery file of an untitled docu
         editor.GetDocument()->Insert("unsaved text");
         REQUIRE(editor.mFileSet == false);
 
-        editor.AutoSaveBackup();
+        editor.AutoSaveRecovery();
 
         std::filesystem::path recovery = editor.GetRecoveryPath();
         REQUIRE(recovery.empty() == false);

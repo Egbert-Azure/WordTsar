@@ -73,6 +73,7 @@ Release history for WordTsar, in reverse chronological order.
 - A save now also writes the folder to disk, so the saved file survives a power loss right after it.
 - Fixed: in WordStar and RTF files, the font Bookman was saved as a font without a style, fonts such as Arial MT as math fonts, and fonts with din in the name, such as Dingbats, as sans serif.
 - Fixed: a setting out of its range in the settings file, such as a font size of 0, a window of width 0 or an unknown code page, was used as it was. It is now corrected when the file is read, and in ws also when System Preferences is closed with OK.
+- Fixed: the auto-save interval in System Preferences had no effect in WordTsar.app, which always made its backup every 60 seconds. In both apps, 0 now turns off only the backup to NAME-bak.ws: the recovery file is still written every minute.
 
 **Known**
 

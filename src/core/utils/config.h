@@ -207,7 +207,7 @@ public:
     std::string mEndnoteFont;        // empty = default font
     double mEndnoteFontSize;
     std::string mDefaultFormat;
-    int mAutoSaveInterval;           // seconds (0 = disabled)
+    int mAutoSaveInterval;           // seconds between backups (0 = none)
     int mCaretBlinkRate;             // milliseconds
     std::string mSpellCheckLanguage;
     bool mSpellCheckDotCommands;     // spell check text content of dot command lines

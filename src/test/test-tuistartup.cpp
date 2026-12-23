@@ -567,6 +567,43 @@ TEST_CASE("TUI startup - a recovery file left behind opens instead of the comman
 }
 
 
+TEST_CASE("TUI auto-save - the interval is for the backup and the recovery file keeps its own")
+{
+    cStartupTempDir dir;
+    std::string recoveryDir = std::filesystem::path(dir.WriteText("x", "")).parent_path() / "recovery";
+    setenv("WORDTSAR_RECOVERY_DIR", recoveryDir.c_str(), 1);
+
+    for (int interval : {0, 300})
+    {
+        CAPTURE(interval);
+        std::string letter = dir.WriteText("letter.ws", "dear reader\r\n");
+        cConfig config;
+        config.mAutoSaveInterval = interval;
+        cWSWordTsar app;
+        app.TestApplyConfig(config);
+        app.TestEnterEditor();
+        cWSEditorCtrl* editor = app.TestGetEditor();
+        REQUIRE(editor->LoadFile(letter) == true);
+        editor->InsertText("new ");
+        REQUIRE(editor->mBackupFileName.empty() == false);
+        std::error_code ec;
+        std::filesystem::remove(editor->mBackupFileName, ec);
+
+        auto start = std::chrono::steady_clock::now();
+        app.TestTickAutoSave(start + std::chrono::seconds(61));
+        CHECK(editor->GetRecoveryPath().empty() == false);
+        CHECK(std::filesystem::exists(editor->mBackupFileName) == false);
+
+        app.TestTickAutoSave(start + std::chrono::seconds(301));
+        CHECK(std::filesystem::exists(editor->mBackupFileName) == (interval != 0));
+
+        std::filesystem::remove(editor->mBackupFileName, ec);
+        editor->RemoveRecoveryFile();
+    }
+    unsetenv("WORDTSAR_RECOVERY_DIR");
+}
+
+
 TEST_CASE("TUI About box - shared text with the tagline first and the open-source components")
 {
     cWSWordTsar app;

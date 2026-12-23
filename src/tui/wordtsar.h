@@ -152,6 +152,7 @@ public:
         Draw(screen, GetTheme());
     }
     void TestTickStartup(void) { TickStartupScreen(); }
+    void TestTickAutoSave(std::chrono::steady_clock::time_point now) { TickAutoSave(now); }
     void TestOfferStartupRecovery(void) { OfferStartupRecovery(); }
     // A read of the terminal that found no input.
     void TestIdle(void) { OnIdle(); }
@@ -201,6 +202,7 @@ private:
     void SetMode(eAppMode mode);
     void StartSession(int argc, char* argv[]);
     void TickStartupScreen(void);
+    void TickAutoSave(std::chrono::steady_clock::time_point now);
     void EndStartupScreen(void);
     void OfferStartupRecovery(void);       // the recovery dialog, then the command-line file
     void LayoutChrome(void);
@@ -378,6 +380,9 @@ private:
     // Timestamp of the last auto-save; the frame loop saves the -bak backup
     // once the configured interval elapses.
     std::chrono::steady_clock::time_point mLastAutoSave;
+
+    // Timestamp of the last recovery file check
+    std::chrono::steady_clock::time_point mLastRecovery;
 
     // True once the terminal attribute capabilities have been read from the
     // driver and applied to the editor.

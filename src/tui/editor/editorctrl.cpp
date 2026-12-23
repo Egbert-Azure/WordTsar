@@ -1749,17 +1749,14 @@ void cWSEditorCtrl::EmergencySaveFile(char *text)
 /// @return nothing
 ///
 /// @brief
-/// Periodic auto-save. Writes the recovery file (AutoSaveRecovery()), then
-/// the document to its -bak backup file in WordStar format when it changed
-/// since the last save, load or backup. Called from the host's
-/// frame loop on the configured interval. Skips documents with no backup
-/// name or no change since then.
+/// Periodic auto-save. Writes the document to its -bak backup file in
+/// WordStar format when it changed since the last save, load or backup.
+/// Called from the host's frame loop on the configured interval. Skips
+/// documents with no backup name or no change since then.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cWSEditorCtrl::AutoSaveBackup(void)
 {
-    AutoSaveRecovery();
-
     if (mBackupFileName.empty() == true)
     {
         return;

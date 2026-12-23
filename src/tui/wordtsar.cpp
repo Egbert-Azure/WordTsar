@@ -225,6 +225,7 @@ cWSWordTsar::cWSWordTsar(void)
     mLastHelpMode = HELP_NONE;
     mHelpModeChangedAt = std::chrono::steady_clock::now();
     mLastAutoSave = std::chrono::steady_clock::now();
+    mLastRecovery = mLastAutoSave;
     mCapsApplied = false;
     mEmergencySaving = false;
     mBusyFrame = 0;
@@ -4537,6 +4538,40 @@ void cWSWordTsar::OnIdle(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  now [in] the current time
+///
+/// @return nothing
+///
+/// @brief
+/// Periodic auto-save, driven off the frame loop: the recovery file every
+/// RECOVERY_INTERVAL_SEC seconds, the -bak backup at the interval of the
+/// settings, where 0 means no backup.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cWSWordTsar::TickAutoSave(std::chrono::steady_clock::time_point now)
+{
+    if (mMode != APP_EDITOR)
+    {
+        return;
+    }
+    if ((now - mLastRecovery) >= std::chrono::seconds(cEditorBase::RECOVERY_INTERVAL_SEC))
+    {
+        mEditor->AutoSaveRecovery();
+        mLastRecovery = now;
+    }
+    if (mEditor->mAutoSaveIntervalSec > 0)
+    {
+        if ((now - mLastAutoSave) >= std::chrono::seconds(mEditor->mAutoSaveIntervalSec))
+        {
+            mEditor->AutoSaveBackup();
+            mLastAutoSave = now;
+        }
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  cTerminalDriver& driver [in,out] terminal driver
 ///
 /// @return nothing
@@ -4576,17 +4611,7 @@ void cWSWordTsar::OnAfterDraw(cTerminalDriver& driver)
     // Messages from before the terminal opened, such as a command-line load's
     mEditor->ShowPendingMessages();
 
-    // Periodic auto-save of the -bak backup, driven off the frame loop instead
-    // of a background thread. An interval of 0 disables it.
-    if ((mMode == APP_EDITOR) && (mEditor->mAutoSaveIntervalSec > 0))
-    {
-        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if ((now - mLastAutoSave) >= std::chrono::seconds(mEditor->mAutoSaveIntervalSec))
-        {
-            mEditor->AutoSaveBackup();
-            mLastAutoSave = now;
-        }
-    }
+    TickAutoSave(std::chrono::steady_clock::now());
 
     cWSEditorView* view = (mMode == APP_EDITOR) ? ActiveView() : mView;
     if ((mMode == APP_EDITOR) && (view->CaretVisible() == true))
