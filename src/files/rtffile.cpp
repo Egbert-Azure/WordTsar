@@ -58,6 +58,7 @@
 #include <stdexcept>
 #include <fstream>
 #include <iostream>
+#include <new>
 #include <string>
 
 #include "rtffile.h"
@@ -132,7 +133,7 @@ bool cRTFFile::CheckType(std::string filename)
 ///
 /// @param  std::string input [in] RTF content as a string
 ///
-/// @return true on success
+/// @return true on success, false when memory runs out
 ///
 /// @brief
 /// Parse RTF content from a string into the document.
@@ -140,7 +141,14 @@ bool cRTFFile::CheckType(std::string filename)
 /////////////////////////////////////////////////////////////////////////////
 bool cRTFFile::LoadRTFString(std::string input)
 {
-    cRTFParser parser(input, mEditor->GetDocument(), this) ;
+    try
+    {
+        cRTFParser parser(input, mEditor->GetDocument(), this) ;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return false ;
+    }
 
     return true ;
 }
@@ -149,7 +157,8 @@ bool cRTFFile::LoadRTFString(std::string input)
 ///
 /// @param  std::string filename [in] path to the RTF file to load
 ///
-/// @return true if the file was loaded successfully, false otherwise
+/// @return true if the file was loaded successfully, false otherwise, also
+///         when memory runs out
 ///
 /// @brief
 /// Load and parse an RTF file from disk into the document.
@@ -185,11 +194,17 @@ bool cRTFFile::LoadFile(std::string filename)
         }
         rewind(fp) ;
 
-        cRTFParser parser(fp, mEditor->GetDocument(), this) ;
+        try
+        {
+            cRTFParser parser(fp, mEditor->GetDocument(), this) ;
+            retval = true ;
+        }
+        catch (const std::bad_alloc &)
+        {
+            retval = false ;
+        }
 
         fclose(fp) ;
-
-        retval = true ;
     }
 
     return retval ;

@@ -19569,3 +19569,42 @@ TEST_CASE("GUI editor - OK in System Preferences keeps an open document in its o
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
 }
+
+
+namespace
+{
+
+// Editor whose progress report runs out of memory while a file is read
+class cNoMemoryEditor : public cEditorCtrl
+{
+public:
+    void FileIOProgress(int /*percent*/) override
+    {
+        throw std::bad_alloc();
+    }
+};
+
+}
+
+
+TEST_CASE("cEditorCtrl::LoadFile - running out of memory while reading a file is a failed load")
+{
+    ensureQApplication();
+    std::filesystem::path dir = NewTempDir();
+    WriteFileBytes(dir / "sample.ws", "hello\r\n");
+    WriteFileBytes(dir / "sample.rtf", "{\\rtf1\\ansi hello\\par}");
+
+    for (const char* name : {"sample.ws", "sample.rtf"})
+    {
+        CAPTURE(name);
+        cNoMemoryEditor editor;
+        bool loaded = true;
+        CHECK_NOTHROW(loaded = editor.LoadFile((dir / name).string()));
+        CHECK(loaded == false);
+        CHECK(editor.mFileSet == false);
+        CHECK(editor.mProgress == nullptr);
+    }
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}

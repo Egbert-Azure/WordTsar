@@ -81,6 +81,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <new>
 #include <vector>
 
 #include "wordstarfile.h"
@@ -810,7 +811,8 @@ static bool IsWordStarContent(const std::string& filename)
  * 
  * @param filename The path to the WordStar file to be loaded
  * 
- * @return true if the file was successfully loaded and parsed, false otherwise
+ * @return true if the file was successfully loaded and parsed, false
+ *         otherwise, also when memory runs out
  * 
  * @details The loading process includes:
  * - Opening the file in binary mode
@@ -829,6 +831,35 @@ static bool IsWordStarContent(const std::string& filename)
  * @see cWordstarFile::UpdateProgress() for progress updates.   
  */
 bool cWordstarFile::LoadFile(std::string filename)
+{
+    mFile = nullptr ;
+    try
+    {
+        return ReadFile(filename) ;
+    }
+    catch(const std::bad_alloc &)
+    {
+        if(mFile != nullptr)
+        {
+            fclose(mFile) ;
+            mFile = nullptr ;
+        }
+        return false ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] path to the WordStar file to be loaded
+///
+/// @return true if the file was read
+///
+/// @brief
+/// The reading part of LoadFile().
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWordstarFile::ReadFile(const std::string &filename)
 {
     bool retval = false ;
     mInIndex = false ;

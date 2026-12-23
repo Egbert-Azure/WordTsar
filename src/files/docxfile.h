@@ -200,6 +200,7 @@ public:
     void NoteDocumentLosses(void) ;
 
 private :
+    bool ReadFile(const std::string &filename) ;
     void ParseStyles(pugi::xml_node styles) ;
     void GetCharacterStyle(pugi::xml_node &style, sCharacterProperties &cstyle) ;
     void ParseNumbering(pugi::xml_node numbering) ;

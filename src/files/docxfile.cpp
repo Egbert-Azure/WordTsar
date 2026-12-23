@@ -90,6 +90,7 @@
 #include <string>
 #include <deque>
 #include <iomanip>
+#include <new>
 #include <cstring>
 #include <algorithm>
 #include <cmath>
@@ -291,16 +292,36 @@ static std::vector<pugi::xml_node> ChildBlocks(pugi::xml_node parent, std::initi
 ///
 /// @param  filename [in] path to the DOCX file to load
 ///
+/// @return true on success, false on failure, also when memory runs out
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cDOCXFile::LoadFile(std::string filename)
+{
+    try
+    {
+        return ReadFile(filename) ;
+    }
+    catch(const std::bad_alloc &)
+    {
+        return false ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  filename [in] path to the DOCX file to load
+///
 /// @return true on success, false on failure
 ///
 /// @brief
-/// Load a DOCX file. Opens the ZIP archive, extracts word/styles.xml
+/// The reading part of LoadFile(). Opens the ZIP archive, extracts word/styles.xml
 /// and word/document.xml, parses styles, processes section properties,
 /// then walks the XML tree inserting paragraphs and tables into the
 /// document.
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cDOCXFile::LoadFile(std::string filename)
+bool cDOCXFile::ReadFile(const std::string &filename)
 {
     bool retval = false ;
 

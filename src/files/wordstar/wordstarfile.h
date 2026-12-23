@@ -141,6 +141,7 @@ public:
     void HandleChar(unsigned char c, size_t loop) ;
 
 private :
+    bool ReadFile(const std::string &filename) ;
     size_t CountUnmappable(const std::string &str) ;
     eCodePage CodePage(void) ;
     bool AskCodePage(size_t unmappableCount) ;
@@ -170,7 +171,7 @@ private :
 protected:
 
 private:
-    FILE *mFile ;
+    FILE *mFile = nullptr ;
     bool mInIndex ;                     ///< true if we are in an index word, else false.
     std::string mIndexWord ;               ///< the word we need to index
 
