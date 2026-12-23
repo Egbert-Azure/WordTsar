@@ -4308,3 +4308,26 @@ TEST_CASE("cWordstarFile::LoadFile - a variable open at the end of the file keep
     REQUIRE(cWordstarFile::DecodeNote(note, content));
     CHECK(content.GetPlainText(0, content.GetTextSize(), "\n") == "Smith &");
 }
+
+
+TEST_CASE("cWordstarFile::LoadFile - a stray ESC in front of a sequence leaves the sequence whole")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+
+    // an unknown sequence, once with a length whose low byte is 0x1C
+    for (size_t bodySize : {size_t(5), size_t(0x1C - 4)})
+    {
+        CAPTURE(bodySize);
+        doc->Clear();
+        RoundTrip(editor, WordStar7File("Hello\x1B" + SequenceBytes(SEQ_GRAPHICS, std::string(bodySize, 'g')) + "World\r\n"));
+        CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "HelloWorld\n");
+    }
+
+    // ESC 1D FS is the character
+    std::string input = WordStar7File("A\x1B\x1D\x1C" "B\r\n");
+    doc->Clear();
+    CHECK(RoundTrip(editor, input) == input);
+    CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "A\xE2\x86\x94" "B\n");
+}

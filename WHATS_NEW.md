@@ -14,6 +14,7 @@ Release history for WordTsar, in reverse chronological order.
 
 - Fixed: OK in System Preferences moved an open document into the default folder in WordTsar.app, so the next save went there and could overwrite a file of the same name. The document now keeps its own folder; only an untitled document moves. In ws, OK in Preferences or System Preferences no longer stores the document's folder as the default folder.
 - Fixed: a WordStar file or note ending in & or & and one more character lost them when it was opened.
+- Fixed: a stray ESC in front of a formatting record in a WordStar file garbled or lost the text after it.
 
 ## 0.21.1 (2026-12-16) Umlauts and input methods
 

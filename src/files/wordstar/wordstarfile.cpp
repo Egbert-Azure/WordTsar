@@ -2256,7 +2256,11 @@ void cWordstarFile::HandleChar(unsigned char c, size_t loop)
 
     if(mExtendedChar == true)            // we've seen a STYLE_EXTSTART
     {
-        if((loop - position >= 2) && (c != STYLE_EXTEND))       // if we should have seen a STYLE_EXTEND by now
+        if((loop == position + 1) && (c == STYLE_SEQUENCE) && (SequenceAfterEscape() == true))
+        {
+            mExtendedChar = false ;                 // a stray STYLE_EXTSTART in front of a sequence
+        }
+        else if((loop - position >= 2) && (c != STYLE_EXTEND))       // if we should have seen a STYLE_EXTEND by now
         {
             mExtendedChar = false ;
             if(last == STYLE_EXTEND)                    // ESC FS without a closing FS
@@ -2512,6 +2516,38 @@ void cWordstarFile::FlushVariable(void)
         mDocument->Insert(static_cast<CHAR_T>(mVariableChar)) ;
         mVariableChar = 0 ;
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @return true if the 0x1D just read after a STYLE_EXTSTART starts a sequence
+///
+/// @brief
+/// ESC 1D FS is the character 0x1D, unless the bytes from the 0x1D on are a
+/// sequence with a matching closing length and 0x1D. A 0x1D with any other
+/// byte behind it starts a sequence. The file position is kept.
+///
+/////////////////////////////////////////////////////////////////////////////
+bool cWordstarFile::SequenceAfterEscape(void)
+{
+    long position = ftell(mFile) ;
+    unsigned char size[2] = { 0, 0 } ;
+    size_t got = fread(size, 1, 2, mFile) ;
+
+    bool sequence = true ;
+    if((got > 0) && (size[0] == STYLE_EXTEND))
+    {
+        long length = size[0] | (size[1] << 8) ;
+        unsigned char closing[3] = { 0, 0, 0 } ;
+        sequence = (got == 2) &&
+                   (fseek(mFile, position - 1 + length, SEEK_SET) == 0) &&
+                   (fread(closing, 1, 3, mFile) == 3) &&
+                   (closing[0] == size[0]) && (closing[1] == size[1]) && (closing[2] == STYLE_SEQUENCE) ;
+    }
+
+    fseek(mFile, position, SEEK_SET) ;
+    return sequence ;
 }
 
 
