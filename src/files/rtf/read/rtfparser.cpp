@@ -74,6 +74,7 @@
 
 #include "rtfparser.h"
 
+#include <algorithm>
 #include <cstdint>
 
 #include "src/core/include/utils.h"
@@ -228,6 +229,7 @@ void cRTFParser::Parse(void)
     mRTFIndex = 0 ;
     mGroup = nullptr ;
     mRoot = nullptr ;
+    mFallbackCount.assign(1, 1) ;
 
     int lastPercent = -1;
     while(mRTFIndex < mRTF.length())
@@ -306,12 +308,14 @@ void cRTFParser::ParseStartGroup(void)
         mGroup->mChildren.push_back(newgroup) ;
         mGroup = newgroup ;
     }
+    mFallbackCount.push_back(mFallbackCount.back()) ;
 }
 
 
 void cRTFParser::ParseEndGroup(void)
 {
     mGroup = mGroup->mParent ;
+    mFallbackCount.pop_back() ;
 }
 
 
@@ -373,20 +377,16 @@ void cRTFParser::ParseControlWord(void)
     }
 
 
-    // if this is a 'u', then parameter will be folowed by a character
+    // if the current char is a space, then its a delimiter. It's consumed
+    // if its not a space, then its part of the next item in the text, so put character back
+    if(mChar != ' ')
+    {
+        mRTFIndex-- ;
+    }
+
     if(word == "u")
     {
-        // ignore space delimiter
-        if(mChar == ' ')
-        {
-            GetChar() ;
-        }
-
-        // if the replacement charcater is in hex \'hh then skip it
-        if(mChar == '\\' && mRTF[mRTFIndex] == '\'')
-        {
-            mRTFIndex += 3 ;
-        }
+        SkipFallback() ;
 
         // Convert to UTF unsigned decimal
         if(negative)
@@ -394,14 +394,9 @@ void cRTFParser::ParseControlWord(void)
             parameter += 65536 ;
         }
     }
-    // if the current char is a space, then its a delimiter. It's consumed
-    // if its not a space, then its part of the next item in the text, so put character back
-    else
+    else if(word == "uc")
     {
-        if(mChar != ' ')
-        {
-            mRTFIndex-- ;
-        }
+        mFallbackCount.back() = parameter ;
     }
 
     cRTFControlWord *RTFWord = new cRTFControlWord ;
@@ -410,6 +405,43 @@ void cRTFParser::ParseControlWord(void)
     mGroup->mChildren.push_back(RTFWord) ;
 }
 
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// Skips the fallback characters after \uN, as many as the \uc in force
+/// says. An escaped character counts as one. A brace or a control word ends
+/// the fallback; line ends in the file do not count.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFParser::SkipFallback(void)
+{
+    int count = mFallbackCount.back() ;
+    while(count > 0 && mRTFIndex < mRTF.length())
+    {
+        char ch = mRTF[mRTFIndex] ;
+        size_t size = 1 ;
+        if(ch == '{' || ch == '}')
+        {
+            break ;
+        }
+        if(ch == '\\')
+        {
+            char symbol = (mRTFIndex + 1 < mRTF.length()) ? mRTF[mRTFIndex + 1] : 0 ;
+            if(symbol == 0 || std::string("'\\{}~-_").find(symbol) == std::string::npos)
+            {
+                break ;
+            }
+            size = (symbol == '\'') ? 4 : 2 ;
+        }
+        mRTFIndex = std::min(mRTFIndex + size, mRTF.length()) ;
+        if(ch != '\n' && ch != '\r')
+        {
+            count-- ;
+        }
+    }
+}
 
 
 void cRTFParser::ParseControlSymbol(void)

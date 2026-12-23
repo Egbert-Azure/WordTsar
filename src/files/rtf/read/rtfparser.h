@@ -153,6 +153,7 @@ private:
     void ParseEndGroup(void) ;
     void ParseControl(void) ;
     void ParseControlWord(void) ;
+    void SkipFallback(void) ;
     void ParseControlSymbol(void) ;
     void ParseText(void) ;
 
@@ -277,6 +278,8 @@ private:
 //    int mMarginRight ;
 //    int mMarginTop ;
 //    int mMarginBottom ;
+
+    std::vector<int> mFallbackCount ;   ///< \uc of each open group, 1 outside
 
     // RTF tree structure
     cRTFGroup *mGroup ;          // current working group

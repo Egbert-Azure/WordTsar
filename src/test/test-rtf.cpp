@@ -2171,3 +2171,15 @@ TEST_CASE("RTF reader - a paragraph that starts with an escaped character stays 
     // a dot command after a paragraph of \\u characters gets its own line
     CHECK(RTFLines("{\\rtf1\\ansi\\li720 \\u26085?\\u26412?\\par\\pard\\fi360 Two}") == "\xE6\x97\xA5\xE6\x9C\xAC\nTwo") ;
 }
+
+
+TEST_CASE("RTF reader - \\uc sets how many fallback characters follow \\uN")
+{
+    EnsureQApplication() ;
+
+    // the count belongs to its group; without \\uc it is one
+    CHECK(RTFLines("{\\rtf1\\ansi {\\uc0 Stra\\u223 e, \\u8364\\'41}{\\uc2 \\u20013\\'d6\\'d0x \\u20013??y} a\\u228?b c\\u228 \\'e4d}") ==
+          "Stra\xC3\x9F" "e, \xE2\x82\xAC" "A\xE4\xB8\xAD" "x \xE4\xB8\xAD" "y a\xC3\xA4" "b c\xC3\xA4" "d") ;
+    // a brace or a control word is no fallback character
+    CHECK(RTFLines("{\\rtf1\\ansi a{\\u228}b\\u228\\par c}") == "a\xC3\xA4" "b\xC3\xA4\nc") ;
+}
