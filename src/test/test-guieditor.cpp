@@ -22,6 +22,7 @@
 #include "doctest.h"
 
 #include "src/gui/editor/editorctrl.h"
+#include "src/gui/ruler/rulerctrl.h"
 #include "src/gui/wordtsar.h"
 #include "src/gui/utils/fontutils.h"
 #include "src/gui/dialogs/colordialog.h"
@@ -20196,4 +20197,27 @@ TEST_CASE("Maintain Case in Find and Replace gives the new text the case of the 
     sFindRequest request;
     ApplyFindOptionLetters("UM", request);
     CHECK(FindOptionLetters(request).find('M') != std::string::npos);
+}
+
+
+TEST_CASE("The ruler marks the caret from the page offset, with a left margin")
+{
+    ensureQApplication();
+    QWidget parent;
+    cRulerCtrl ruler(&parent);
+    ruler.resize(900, 43);
+
+    cEditorCtrl editor;
+    editor.SetRuler(&ruler);
+    cDocument* doc = editor.GetDocument();
+    doc->Insert(".lm 1\"\nText\n");
+    editor.LayoutDocument(true);
+    doc->SetPosition(7);
+    REQUIRE(editor.GetLayout()->GetLeftMargin() == TWIPSPERINCH);
+
+    // the caret at the start of the line is at the left margin
+    editor.UpdateRuler();
+    QImage shown = ruler.grab().toImage();
+    ruler.SetPosition(TWIPSPERINCH);
+    CHECK((shown == ruler.grab().toImage()));
 }

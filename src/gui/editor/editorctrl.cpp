@@ -2165,8 +2165,8 @@ void cEditorCtrl::UpdateRuler(void)
     bool hideCaret = mLayout->ParagraphIsCommand(caretPara) || mLayout->ParagraphIsComment(caretPara);
     mRuler->ShowCaret(!hideCaret);
 
-    // Get ABSOLUTE X coordinate using BLACK BOX API
-    COORD_T absoluteX = mLayout->FindCoordInLine(currentPos, caretLineNum);
+    // Page X of the caret as printed, without tags
+    COORD_T absoluteX = mLayout->FindLayoutCoordInLine(currentPos, caretLineNum);
 
     // Convert tab stops from vector<sTabStop> to vector<COORD_T>
     const std::vector<sTabStop>& tabs = mLayout->GetTabs();
@@ -2208,10 +2208,8 @@ void cEditorCtrl::UpdateRuler(void)
     // Set page margins
     mRuler->SetPageMargins(pageOffset, pageOffset + mRightMargin);
 
-    // Calculate RELATIVE position for ruler (same as old editorctrl.cpp:5022,5028)
-    // absoluteX is page coordinate, subtract page offset and left margin to get text area position
-    COORD_T relativeX = absoluteX - pageOffset - mLayout->GetLeftMargin();
-    mRuler->SetPosition(relativeX);
+    // The ruler places the caret, like the margins, from the page offset
+    mRuler->SetPosition(std::max<COORD_T>(absoluteX - pageOffset, 0));
 
     // Pass editor scale to ruler for page mode alignment
     // In page mode, the ruler needs to match the editor's scaling and page offset

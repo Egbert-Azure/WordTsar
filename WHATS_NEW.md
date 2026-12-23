@@ -86,6 +86,7 @@ Release history for WordTsar, in reverse chronological order.
 - Maintain Case in Find and Replace works, in WordTsar.app and ws: a word in capitals is replaced in capitals, one with a first capital with a first capital. WordTsar.app showed the option and ignored it, ws did not have it.
 - F10 and ^K press OK in the ws dialogs, as in WordStar 7.
 - Fixed: ^M\ left out the slash between the folder and the file name.
+- Fixed: with a left margin (.lm) the ruler in WordTsar.app marked the cursor one left margin too far left, and command tags moved the mark. It now shows the printed position.
 
 **Known**
 
