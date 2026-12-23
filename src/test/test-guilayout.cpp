@@ -2007,3 +2007,38 @@ TEST_CASE("Layout: a .pn edited into text or deleted leaves no page number")
         CHECK(layout.FormatPageNumber(2, PAGE_NUM_ARABIC) == "20");
     }
 }
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// .pa marks its own paragraph, and the mark goes when it is edited into
+/// another command.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: .pa marks its own paragraph")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    doc.Insert(".pa\rText\rMore\r");
+    layout.LayoutDocument(&doc);
+    layout.LayoutParagraph(0);
+    CHECK(layout.GetParagraphLayout(0)->pageBreak == true);
+    CHECK(layout.GetParagraphLayout(2)->pageBreak == false);
+
+    doc.Delete(1, 2);
+    doc.SetPosition(1);
+    doc.Insert("pl 66");
+    layout.LayoutParagraph(0);
+    CHECK(layout.GetParagraphLayout(0)->pageBreak == false);
+
+    doc.Delete(0, doc.GetTextSize());
+    doc.Insert(".pa\rText\r");
+    layout.LayoutDocument(&doc);
+    doc.Delete(0, 1);
+    layout.LayoutParagraph(0);
+    CHECK(layout.GetParagraphLayout(0)->pageBreak == false);
+}

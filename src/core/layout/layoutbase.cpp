@@ -1180,6 +1180,7 @@ bool cLayoutBase::LayoutDotCommandParagraph(PARAGRAPH_T para, const std::string&
 
     // A header / footer command stores its definition on this paragraph while parsing
     mParagraphLayout[para].hasHeaderFooter = false;
+    mParagraphLayout[para].pageBreak = false;
     mLayoutState->SetPageNumOverrideParagraph(para);
     eDotCommandStatus parseResult = ParseDotCommand(text);
     mLayoutState->SetPageNumOverrideParagraph(-1);
@@ -1308,8 +1309,9 @@ bool cLayoutBase::LayoutTextParagraph(PARAGRAPH_T para, const sParagraphLayout& 
     // WordWrapParagraph() adds to existing lines, so we must clear first
     mParagraphLayout[para].lines.clear();
 
-    // A text paragraph defines no header / footer
+    // A text paragraph defines no header / footer and is no page break
     mParagraphLayout[para].hasHeaderFooter = false;
+    mParagraphLayout[para].pageBreak = false;
 
     // CRITICAL: Set paragraph number for equality checks
     // This must be set BEFORE WordWrap, because WordWrap modifies the paragraph structure
@@ -1863,9 +1865,9 @@ eDotCommandStatus cLayoutBase::ParsePageBreak(const std::string& command)
     // Mark this paragraph as having a page break after it
     // This is metadata that documents which paragraph triggered the page break,
     // useful for debugging and future features
-    if (!mParagraphLayout.empty())
+    if (mCurrentParagraph >= 0 && mCurrentParagraph < static_cast<PARAGRAPH_T>(mParagraphLayout.size()))
     {
-        mParagraphLayout.back().pageBreak = true;
+        mParagraphLayout[mCurrentParagraph].pageBreak = true;
     }
 
     return DOT_GOOD;
