@@ -37,7 +37,10 @@
 #include "src/tui/wordstartui/src/dialog.h"
 #include "src/tui/wordstartui/src/theme.h"
 #include "src/tui/wordstartui/src/tuidefs.h"
+#include "src/tui/debugreport/debugreport.h"
 
+#include <sstream>
+#include <iostream>
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
@@ -3207,4 +3210,28 @@ TEST_CASE("cWSEditorCtrl - ^QN replaces the misspelled word at the cursor with t
     // one Undo puts the word back
     editor.Undo();
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "cat recieve sat");
+}
+
+
+TEST_CASE("ws - the crash report names the issue page of this project")
+{
+    namespace fs = std::filesystem;
+    const fs::path before = fs::current_path();
+    const fs::path dir = fs::temp_directory_path() / ("wstuitest-crash-" + std::to_string(getpid()));
+    fs::create_directories(dir);
+    fs::current_path(dir);
+
+    std::ostringstream captured;
+    std::streambuf* old = std::cerr.rdbuf(captured.rdbuf());
+    cTUIDebugReport report;
+    report.SetName("ws");
+    report.Coalesce();
+    std::cerr.rdbuf(old);
+
+    fs::current_path(before);
+    fs::remove_all(dir);
+
+    CHECK(captured.str().find("A crash report has been created") != std::string::npos);
+    CHECK(captured.str().find("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.") != std::string::npos);
+    CHECK(captured.str().find('@') == std::string::npos);
 }

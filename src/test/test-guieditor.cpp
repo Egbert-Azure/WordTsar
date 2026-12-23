@@ -43,9 +43,11 @@
 #include <QTimer>
 #include <QFontDialog>
 #include "src/core/utils/config.h"
+#include "src/gui/debugreport/debugreport.h"
 #include <QMetaObject>
 #include <QPaintEvent>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QProgressDialog>
 #include <QMimeData>
@@ -20325,4 +20327,54 @@ TEST_CASE("The progress box of loading and inserting has no Cancel button")
     CHECK(editor.mSeen > 0);
     CHECK(editor.mButtons == 0);
     std::filesystem::remove(file);
+}
+
+
+TEST_CASE("The crash report message says created only when the ZIP was written")
+{
+    ensureQApplication();
+    namespace fs = std::filesystem;
+    const fs::path before = fs::current_path();
+    const fs::path dir = fs::temp_directory_path() / ("wstest-crash-" + std::to_string(getpid()));
+    fs::create_directories(dir);
+
+    // the text of the message box of one report made in dir
+    auto message = [&]()
+    {
+        QString text;
+        fs::current_path(dir);
+        cDebugReport report;
+        report.SetName("WordTsar");
+        QTimer closer;
+        QObject::connect(&closer, &QTimer::timeout, [&text]()
+        {
+            QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (box != nullptr)
+            {
+                text = box->text();
+                box->accept();
+            }
+        });
+        closer.start(20);
+        report.Coalesce();
+        fs::current_path(before);
+        return text;
+    };
+
+    QString written = message();
+    CHECK(written.contains("has been created"));
+    CHECK(written.contains("Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP."));
+    CHECK(written.contains("@") == false);
+
+    for (const auto& entry : fs::directory_iterator(dir))
+    {
+        fs::remove(entry.path());
+    }
+    fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec);
+    QString failed = message();
+    fs::permissions(dir, fs::perms::owner_all);
+    CHECK(failed.isEmpty() == false);
+    CHECK(failed.contains("has been created") == false);
+
+    fs::remove_all(dir);
 }

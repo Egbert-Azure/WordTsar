@@ -248,8 +248,7 @@ void cTUIDebugReport::Coalesce(void)
                 std::cerr << "  - A core dump file\n";
             }
             std::cerr << "\nNo personal information or document content is included.\n\n"
-                      << "Please email this file to gbr@wordtsar.ca\n"
-                      << "or attach it to a ticket at https://sourceforge.net/projects/wordtsar/\n"
+                      << "Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.\n"
                       << std::flush;
         }
     }

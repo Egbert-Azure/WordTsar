@@ -168,9 +168,16 @@ void cDebugReport::SetName(std::string name)
 #endif
 
     char *cwd = getcwd(NULL, 0);
-    std::cout << "CWD: " << cwd << std::endl;
-    mPath = cwd ;
-    mPath += "/" ;
+    if (cwd != nullptr)
+    {
+        mPath = cwd ;
+        mPath += "/" ;
+    }
+    else
+    {
+        mPath = "./" ;      // the current folder is gone
+    }
+    std::cout << "CWD: " << mPath << std::endl;
 //    mPath = filePath.parent_path().string();
     std::cout << "Name: " << mName << std::endl;
     std::cout << "Path: " << mPath << std::endl;
@@ -187,8 +194,8 @@ void cDebugReport::SetName(std::string name)
 /// Writes a debug_report.txt with system info, finds core dump and
 /// backtrace files, and creates a ZIP archive using zip_create().
 /// Only files that were successfully created or found are included
-/// in the archive. Shows a QMessageBox telling the user the ZIP
-/// path and how to submit the crash report.
+/// in the archive. Shows a QMessageBox with the ZIP path and where to
+/// report the crash, or that no crash report could be created.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDebugReport::Coalesce(void)
@@ -254,6 +261,7 @@ void cDebugReport::Coalesce(void)
         filenames[filecount++] = notesfile.c_str();
     }
 
+    bool created = false;
     if (filecount > 0)
     {
         int err = zip_create(zipname.c_str(), filenames, filecount);
@@ -261,6 +269,7 @@ void cDebugReport::Coalesce(void)
         {
             std::cerr << "Failed to create crash report ZIP (error " << err << ")\n";
         }
+        created = (err == 0);
     }
     else
     {
@@ -268,6 +277,13 @@ void cDebugReport::Coalesce(void)
     }
 
     QMessageBox msg;
+    if (created == false)
+    {
+        msg.setText("WordTsar has crashed. No crash report could be written in:\n\n" + QString::fromStdString(mPath));
+        msg.exec();
+        return;
+    }
+
     QString tmsg = "WordTsar has crashed. A crash report has been created:\n\n";
     tmsg += zipname.c_str();
     tmsg += "\n\nThe ZIP file contains:\n";
@@ -278,8 +294,7 @@ void cDebugReport::Coalesce(void)
         tmsg += "  - A core dump file\n";
     }
     tmsg += "\nNo personal information or document content is included.\n\n";
-    tmsg += "Please email this file to gbr@wordtsar.ca\n";
-    tmsg += "or attach it to a ticket at https://sourceforge.net/projects/wordtsar/";
+    tmsg += "Please report it at https://github.com/Egbert-Azure/WordTsar/issues and attach the ZIP.";
     msg.setText(tmsg);
     msg.exec();
 }

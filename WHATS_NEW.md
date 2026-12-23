@@ -32,6 +32,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: inserting a file that cannot be read (^KR or Insert > File) said nothing. Both apps now show a message.
 - Fixed: a damaged color, font or tab record in a WordStar file was left out without a word. The status line now says so when the file opens. The next save writes the file without the record.
 - Fixed: Undo after inserting a file (^KR or Insert > File) removed other text, and Redo did not bring the file back. One Undo now removes exactly the inserted text, with its paragraph styles, and Redo restores it. In both apps.
+- The crash report of both apps says where to report the crash: https://github.com/Egbert-Azure/WordTsar/issues.
 
 ### Merged from upstream WordTsar 0.5.1926
 
@@ -103,6 +104,7 @@ Release history for WordTsar, in reverse chronological order.
 - Removed the Cancel button from the progress box of loading and inserting a file. It did nothing.
 - Only the left mouse button runs the commands on the status bar.
 - After a crash both apps end at once, without the normal clean-up, which could crash or hang again.
+- After a crash WordTsar.app says that a crash report was created only when it was.
 
 **Known**
 
