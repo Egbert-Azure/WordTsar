@@ -297,7 +297,7 @@ struct sDisplayMarker
 /// What happens to the paragraph styles inside a deleted range
 enum eDeletedStyles
 {
-    DELETED_STYLES_KEEP_LAST,   // the last one stays for the text after the range, if that has none of its own
+    DELETED_STYLES_KEEP_LAST,   // the last one stays for the text after the range, if that has none of its own; see JoinStyleTags() for joined paragraphs
     DELETED_STYLES_KEEP,        // all stay
     DELETED_STYLES_DROP,        // all go with the text
 };
@@ -543,6 +543,7 @@ private:
     // --- Paragraph Style Accounting ---
     void ShiftStyleTags(POSITION_T position) ;
     void DeleteStyleTags(POSITION_T position, POSITION_T length, eDeletedStyles rule, bool endsDocument) ;
+    void JoinStyleTags(POSITION_T position) ;
     void MoveStyleTags(POSITION_T from, POSITION_T to) ;
 
     // --- Offset Management ---

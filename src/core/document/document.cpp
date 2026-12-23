@@ -968,6 +968,15 @@ bool cDocument::Delete(POSITION_T position, POSITION_T length, eDeletedStyles st
     bool endsDocument = styled && position + length == eofPosition &&
                         GetCharNoAdvance(position + length - 1)[0] == HARD_RETURN ;
 
+    // the range joins the text in front of it to the text of a later paragraph
+    bool joins = false ;
+    if (styled && styles == DELETED_STYLES_KEEP_LAST && position + length < eofPosition)
+    {
+        PARAGRAPH_T first = GetParagraphFromPosition(position) ;
+        joins = position > mParagraphData[static_cast<size_t>(first)].index &&
+                GetParagraphFromPosition(position + length) != first ;
+    }
+
     // loading records no undo, so the change is tracked here
     if (mIsLoading)
     {
@@ -1067,6 +1076,10 @@ bool cDocument::Delete(POSITION_T position, POSITION_T length, eDeletedStyles st
     }
 
     DeleteStyleTags(position, length, styles, endsDocument) ;
+    if (joins)
+    {
+        JoinStyleTags(position) ;
+    }
 
     // record undo action for the delete
     if (shouldRecord && !capturedChars.empty())
@@ -2310,6 +2323,46 @@ void cDocument::DeleteStyleTags(POSITION_T position, POSITION_T length, eDeleted
         tag->first -= length ;
     }
     mStyleTags.erase(first, keep) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  position [IN] - where a deletion joined two paragraphs
+///
+/// @return nothing
+///
+/// @brief
+/// The joined text takes the style of the first paragraph: the styles at
+/// position move to the next paragraph that is not a dot command. They are
+/// dropped when a later style comes first or no such paragraph follows.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::JoinStyleTags(POSITION_T position)
+{
+    auto before = [](const StyleTagPair &tag, POSITION_T value) { return tag.first < value ; } ;
+    auto first = std::lower_bound(mStyleTags.begin(), mStyleTags.end(), position, before) ;
+    auto last = std::lower_bound(first, mStyleTags.end(), position + 1, before) ;
+    if (first == last)
+    {
+        return ;
+    }
+
+    size_t next = static_cast<size_t>(GetParagraphFromPosition(position)) + 1 ;
+    while (next < mParagraphData.size() && mParagraphData[next].buffer[0] == '.')
+    {
+        next++ ;
+    }
+
+    if (next < mParagraphData.size() && mParagraphData[next].index < GetTextSize() - 1 &&
+        (last == mStyleTags.end() || last->first > mParagraphData[next].index))
+    {
+        MoveStyleTags(position, mParagraphData[next].index) ;
+    }
+    else
+    {
+        mStyleTags.erase(first, last) ;
+    }
 }
 
 

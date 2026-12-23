@@ -990,17 +990,42 @@ TEST_CASE("cWordstarFile - paragraph styles stay with their text through edits a
     };
 
     std::string body;
+    bool checkUndo = true;      // false when the subcase itself adds a style
     SUBCASE("a split leaves the style in front of both parts")
     {
         doc->SetPosition(3);
         editor.LineBreak();
         body = StyleTag(1) + "One\x0D\x0A two\x0D\x0A" + second + plain;
     }
-    SUBCASE("a join leaves each style in front of its text")
+    SUBCASE("a join keeps the first paragraph's style, the paragraph after it keeps its own")
     {
         doc->SetPosition(8);
         editor.Backspace();
-        body = StyleTag(1) + "One two" + second + plain;
+        body = StyleTag(1) + "One twoThree\x0D\x0A" + StyleTag(2) + plain;
+    }
+    SUBCASE("a join in front of a dot command leaves the style with the paragraph after the command")
+    {
+        doc->SetPosition(14);
+        doc->Insert(".pa\r");
+        doc->SetPosition(8);
+        editor.Backspace();
+        body = StyleTag(1) + "One twoThree\x0D\x0A.pa\x0D\x0A" + StyleTag(2) + plain;
+    }
+    SUBCASE("a join in front of a styled paragraph drops the second paragraph's style")
+    {
+        doc->SetPosition(14);
+        doc->InsertStyleTag(std::string(8, 'x'));
+        doc->SetPosition(8);
+        editor.Backspace();
+        body = StyleTag(1) + "One twoThree\x0D\x0A" + SequenceBytes(SEQ_PARAGRAPHSTYLE, std::string(8, 'x')) + plain;
+        checkUndo = false;
+    }
+    SUBCASE("a paragraph keeps its style when the empty line in front of it is removed")
+    {
+        editor.Delete(0, 7);
+        doc->SetPosition(1);
+        editor.Backspace();
+        body = second + plain;
     }
     SUBCASE("a replaced first word keeps the style")
     {
@@ -1045,13 +1070,16 @@ TEST_CASE("cWordstarFile - paragraph styles stay with their text through edits a
         doc->mEndBlock = 7;
         doc->mBlockSet = true;
         editor.UpperCaseBlock();
-        CHECK(saved() == WordStar7File(StyleTag(1) + "ON" + SequenceBytes(SEQ_PARAGRAPHSTYLE, std::string(8, 'x')) + "E TWO\x0D\x0A" +
-                                       second + plain) + kStyleLibrary);
-        return;
+        body = StyleTag(1) + "ON" + SequenceBytes(SEQ_PARAGRAPHSTYLE, std::string(8, 'x')) + "E TWO\x0D\x0A" + second + plain;
+        checkUndo = false;
     }
 
     const std::string edited = WordStar7File(body) + kStyleLibrary;
     CHECK(saved() == edited);
+    if (checkUndo == false)
+    {
+        return;
+    }
     while (doc->CanUndo())
     {
         doc->Undo();
