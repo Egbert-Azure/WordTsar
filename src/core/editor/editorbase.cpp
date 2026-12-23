@@ -4400,7 +4400,8 @@ void cEditorBase::InsertText(const std::string& text, bool rawBytes)
         // here). Counting code points over-deletes for combining marks (e + U+0301)
         // and ZWJ emoji families, which are multiple code points but one grapheme.
         std::vector<POSITION_T> insertOffsets;
-        size_t graphemesToInsert = mDocument->GraphemeCount(text, insertOffsets);
+        // Only the text up to the first line break lands on the current line.
+        size_t graphemesToInsert = mDocument->GraphemeCount(text.substr(0, text.find_first_of("\r\n")), insertOffsets);
 
         // Overwrite real graphemes, applying per-type rules to control markers:
         //   - format/tab/variable markers: delete (Delete() cleans up the tables)

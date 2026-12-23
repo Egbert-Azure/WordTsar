@@ -1350,6 +1350,25 @@ TEST_CASE("InsertText overwrite mode")
 }
 
 
+TEST_CASE("Paste of several lines in overwrite mode replaces text for its first line only")
+{
+    ensureQApplication();
+
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Insert("ABCDEFGHIJKLMNOP\r");
+    editor.GetLayout()->LayoutDocument(doc);
+    doc->SetPosition(0);
+
+    editor.mInsertMode = false;
+    editor.InsertPastedText("x\ryyyyyyy");
+    editor.mInsertMode = true;
+
+    CHECK(doc->GetParagraphText(0) == "x\r");
+    CHECK(doc->GetParagraphText(1) == "yyyyyyyBCDEFGHIJKLMNOP\r");
+}
+
+
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @brief

@@ -20,6 +20,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: characters stored as plain 8-bit bytes in an RTF file were dropped. They are now read in the code page the file names.
 - Fixed: non-breaking hyphens in an RTF file were dropped.
 - Fixed: a zero byte in an RTF file ended it, and the rest of the text was not loaded.
+- Fixed: pasting several lines in overwrite mode deleted one character of the current line for every pasted character. Only the first pasted line replaces text now; the other lines are inserted.
 
 ### Merged from upstream WordTsar 0.5.1926
 
