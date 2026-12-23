@@ -677,9 +677,9 @@ eDotCommandStatus cDotCommandParser::ParseDotCommand(const std::string& command)
 
         case 'U':
         {
-            if (cmdCode == "UJ")  // Micro Justify
+            if (cmdCode == "UJ")  // Micro-justification
             {
-                return DOT_NOTIMPLEMENTED;
+                return ParseMicroJustification(upperCmd);
             }
             if (cmdCode == "UL")  // Continuous Underlining
             {
@@ -1501,6 +1501,40 @@ eDotCommandStatus cDotCommandParser::ParseContinuousUnderline(const std::string&
         return DOT_ERROR;
     }
 
+    return DOT_GOOD;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  command [in] full dot command string (.uj on, .uj off or .uj dis)
+///
+/// @return DOT_GOOD if parsed successfully, DOT_ERROR otherwise
+///
+/// @brief
+/// Parses .UJ (micro-justification). On and dis, the default, spread the
+/// extra space of a justified line evenly between its words; off adds
+/// whole spaces.
+///
+/////////////////////////////////////////////////////////////////////////////
+eDotCommandStatus cDotCommandParser::ParseMicroJustification(const std::string& command)
+{
+    std::string param = command.substr(3);
+    param.erase(0, param.find_first_not_of(" \t\r\n"));
+    if (!param.empty())
+    {
+        param.erase(param.find_last_not_of(" \t\r\n") + 1);
+    }
+
+    // command arrives uppercased
+    if (param != "ON" && param != "OFF" && param != "DIS")
+    {
+        return DOT_ERROR;
+    }
+
+    sModifiers modifiers = mLayoutState->GetModifiers();
+    modifiers.microJustify = (param != "OFF");
+    mLayoutState->SetModifiers(modifiers);
     return DOT_GOOD;
 }
 

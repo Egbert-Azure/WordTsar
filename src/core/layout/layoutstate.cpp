@@ -121,6 +121,7 @@ cLayoutState::cLayoutState(void)
     mModifiers.right = false;
     mModifiers.center = false;
     mModifiers.linespace = 1.0;
+    mModifiers.microJustify = true;
 
     // Page number settings
     mPageNumberOffset = 0;           // No offset (page 1 displays as 1)

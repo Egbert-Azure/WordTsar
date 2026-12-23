@@ -18,6 +18,7 @@
 //
 //////////////////////////////////////////////////////////////////////////////
 
+#include <cmath>
 #include <numeric>
 #include "doctest.h"
 
@@ -10645,8 +10646,8 @@ TEST_CASE("Layout R2-1c: DOT_NOTIMPLEMENTED commands - group M-X")
     // flag as an error/not-implemented in the editor)
     CHECK(f.parser.ParseDotCommand(".TC entry") == DOT_GOOD);
 
-    // 'U' commands (UJ -- UL is implemented)
-    CHECK(f.parser.ParseDotCommand(".UJ on") == DOT_NOTIMPLEMENTED);
+    // 'U' commands
+    CHECK(f.parser.ParseDotCommand(".UJ on") == DOT_GOOD);
 
     // 'X' commands
     CHECK(f.parser.ParseDotCommand(".XE entry") == DOT_NOTIMPLEMENTED);
@@ -15193,5 +15194,94 @@ TEST_CASE("Layout: justified lines end at the right margin")
             last--;
         }
         CHECK(layout.FindLayoutCoordInLine(last + 1, line.rawLineNumber) == doctest::Approx(layout.GetBoxRight()).epsilon(0.0001));
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @brief
+/// .uj on (the default) and .uj dis spread the extra space of a justified
+/// line evenly between its words; .uj off adds whole spaces, so the line
+/// ends less than one space before the right margin.
+///
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("Layout: .uj off justifies in whole spaces and .uj on evenly")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    for (const std::string& command : {std::string(".uj on"), std::string(".uj dis"), std::string(".uj off")})
+    {
+        CAPTURE(command);
+        doc.Clear();
+        doc.Insert(command + "\r.oj on\r");
+        for (int word = 0; word < 60; ++word)
+        {
+            doc.Insert("word" + std::to_string(word * 7) + " ");
+        }
+        doc.Insert("end\r");
+        layout.LayoutDocument(&doc);
+        CHECK(layout.GetParagraphDotStatus(0) == DOT_GOOD);
+
+        const sParagraphLayout* paragraph = layout.GetParagraphLayout(2);
+        REQUIRE(paragraph != nullptr);
+        REQUIRE(paragraph->lines.size() >= 3);
+
+        // a space's own width, on the last line of the paragraph (not justified)
+        const sLineLayout& ragged = paragraph->lines.back();
+        POSITION_T space = ragged.documentPosition;
+        while (doc.GetChar(space) != " ")
+        {
+            space++;
+        }
+        COORD_T spaceWidth = layout.FindLayoutCoordInLine(space + 1, ragged.rawLineNumber)
+                           - layout.FindLayoutCoordInLine(space, ragged.rawLineNumber);
+        REQUIRE(spaceWidth > 0);
+
+        int softSpaces = 0;
+        for (size_t li = 0; li + 1 < paragraph->lines.size(); ++li)
+        {
+            const sLineLayout& line = paragraph->lines[li];
+            CAPTURE(li);
+            POSITION_T last = line.documentPosition - line.linestart + layout.GetLineEndPosition(line.rawLineNumber);
+            while (doc.GetChar(last) == " ")
+            {
+                last--;
+            }
+            COORD_T lineEnd = layout.FindLayoutCoordInLine(last + 1, line.rawLineNumber);
+            CHECK(lineEnd <= layout.GetBoxRight() + 1);
+            CHECK(lineEnd > layout.GetBoxRight() - spaceWidth);
+
+            std::vector<COORD_T> gaps;
+            for (POSITION_T pos = line.documentPosition; pos < last; ++pos)
+            {
+                if (doc.GetChar(pos) == " ")
+                {
+                    gaps.push_back(layout.FindLayoutCoordInLine(pos + 1, line.rawLineNumber)
+                                   - layout.FindLayoutCoordInLine(pos, line.rawLineNumber));
+                }
+            }
+            REQUIRE(gaps.empty() == false);
+            for (COORD_T gap : gaps)
+            {
+                if (command == ".uj off")
+                {
+                    double spaces = gap / spaceWidth;
+                    CHECK(spaces == doctest::Approx(std::round(spaces)).epsilon(0.002));
+                    softSpaces += static_cast<int>(std::lround(spaces)) - 1;
+                }
+                else
+                {
+                    CHECK(gap == doctest::Approx(gaps.front()).epsilon(0.002));
+                }
+            }
+        }
+        if (command == ".uj off")
+        {
+            CHECK(softSpaces > 0);
+        }
     }
 }

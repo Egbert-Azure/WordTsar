@@ -27,6 +27,10 @@ Release history for WordTsar, in reverse chronological order.
 
 ### Merged from upstream WordTsar 0.5.1926
 
+**Additions**
+
+- The dot command .uj works. .uj on and .uj dis (the default) spread the extra space of a justified line evenly between its words. .uj off adds only whole spaces, so a line can end up to one space before the right margin. WordTsar never adds space inside words.
+
 **Fixes**
 
 - Fixed: OK in System Preferences moved an open document into the default folder in WordTsar.app, so the next save went there and could overwrite a file of the same name. The document now keeps its own folder; only an untitled document moves. In ws, OK in Preferences or System Preferences no longer stores the document's folder as the default folder.

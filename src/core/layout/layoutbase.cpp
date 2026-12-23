@@ -95,6 +95,8 @@
 #include <chrono>
 #include <ctime>
 #include <algorithm>
+#include <cmath>
+#include <numeric>
 #include <cstdlib>
 #include <cstring>
 
@@ -1006,6 +1008,7 @@ void cLayoutBase::SaveParagraphEndState(PARAGRAPH_T para)
     mParagraphLayout[para].endState.center = mLayoutState->GetModifiers().center;
     mParagraphLayout[para].endState.justify = mLayoutState->GetModifiers().justify;
     mParagraphLayout[para].endState.linespace = mLayoutState->GetModifiers().linespace;
+    mParagraphLayout[para].endState.microJustify = mLayoutState->GetModifiers().microJustify;
     mParagraphLayout[para].endState.wordWrap = mLayoutState->IsWordWrapEnabled();
     mParagraphLayout[para].endState.hyphenation = mLayoutState->IsHyphenationEnabled();
 
@@ -5456,7 +5459,9 @@ void cLayoutBase::MarkControlCodesInSegment(sSegmentLayout& segment,
 ///
 /// For center alignment: shifts all positions by (boxWidth - lineWidth) / 2
 /// For right alignment: shifts all positions by (boxWidth - lineWidth)
-/// For full justification: distributes extra space across word separators
+/// For full justification: distributes extra space across word separators,
+/// evenly with micro-justification (.uj on, .uj dis), in whole spaces with
+/// .uj off; the line then ends up to one space before the margin
 ///
 /// Modifies the position deque in each segment to achieve the alignment.
 ///
@@ -5466,6 +5471,10 @@ void cLayoutBase::MarkControlCodesInSegment(sSegmentLayout& segment,
 /////////////////////////////////////////////////////////////////////////////
 void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, COORD_T maxLineWidth)
 {
+    line.justifySeparators = 0;
+    line.justifyUnits = 0;
+    line.justifyMicro = mLayoutState->GetModifiers().microJustify;
+
     // Skip if no segments or no alignment needed
     if (line.segments.empty())
     {
@@ -5506,6 +5515,7 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
         // Fetch graphemes on-demand from document
         int spaceCount = 0;
         int trailingSpaces = 0;
+        std::vector<COORD_T> spaceWidths;
         for (const auto& segment : line.segments)
         {
             if (segment.isTab)
@@ -5522,6 +5532,7 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
                 {
                     spaceCount++;
                     trailingSpaces++;
+                    spaceWidths.push_back(segment.GraphemeWidth(i));
                 }
                 else if (segment.GraphemeWidth(i) > 0)
                 {
@@ -5537,13 +5548,27 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
             return;
         }
 
-        // Distribute space evenly across all word separators
-        COORD_T spacePerSeparator = extraSpace / spaceCount;
+        // Soft spaces: the whole spaces, of average width, that fit in the extra space
+        spaceWidths.resize(static_cast<size_t>(spaceCount));
+        COORD_T spaceWidth = std::accumulate(spaceWidths.begin(), spaceWidths.end(), static_cast<COORD_T>(0)) / spaceCount;
+        line.justifySeparators = spaceCount;
+        line.justifyUnits = (spaceWidth > 0) ? static_cast<int>(std::floor(extraSpace / spaceWidth + 0.001)) : 0;
+
+        // Width added after each separator
+        std::vector<COORD_T> added(static_cast<size_t>(spaceCount), extraSpace / spaceCount);
+        if (!line.justifyMicro)
+        {
+            for (int separator = 0; separator < spaceCount; ++separator)
+            {
+                size_t index = static_cast<size_t>(separator);
+                added[index] = line.SoftSpacesAfter(separator) * spaceWidths[index];
+            }
+        }
         COORD_T accumulatedOffset = 0;
 
         // Walk through all segments and adjust positions after each separator
         // Fetch graphemes on-demand from document
-        int separatorsLeft = spaceCount;
+        size_t separator = 0;
         for (auto& segment : line.segments)
         {
             std::vector<std::string> graphemes;
@@ -5556,10 +5581,10 @@ void cLayoutBase::JustifyLine(sLineLayout& line, bool isFinalLineOfParagraph, CO
                 segment.position[i] += accumulatedOffset;
 
                 // If this is a separating space, add to accumulated offset
-                if (i < graphemes.size() && graphemes[i] == " " && separatorsLeft > 0)
+                if (i < graphemes.size() && graphemes[i] == " " && separator < added.size())
                 {
-                    accumulatedOffset += spacePerSeparator;
-                    separatorsLeft--;
+                    accumulatedOffset += added[separator];
+                    separator++;
                 }
             }
 

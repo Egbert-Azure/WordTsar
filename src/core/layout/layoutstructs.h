@@ -70,6 +70,7 @@ struct sModifierParagraph
     bool wordWrap;                                 // Word wrap (.aw) state at the end of the paragraph
     bool hyphenation;                              // Auto-hyphenation (.hy) state at the end of the paragraph
     double linespace;
+    bool microJustify;                             // Micro-justification (.uj) state at the end of the paragraph
 
     // Margin state at end of paragraph (for identical full/partial layout)
     COORD_T leftMargin;                            // Left margin in twips
@@ -84,6 +85,7 @@ struct sModifierParagraph
                            wordWrap(true),
                            hyphenation(true),
                            linespace(1.0),
+                           microJustify(true),
                            leftMargin(0), rightMargin(9360), paragraphMargin(0),
                            validParagraphMargin(false)
     {
@@ -376,6 +378,11 @@ struct sLineLayout
     bool centerLine;                        // Center this line only (from TAB_CENTER control in this line)
     bool rightLine;                         // Right-align this line only (from TAB_RIGHT control in this line)
 
+    // Justification: the first justifySeparators spaces of the line get extra width
+    int justifySeparators;                  // Spaces that get extra width (0 = not justified)
+    int justifyUnits;                       // Soft spaces: the extra width in whole spaces
+    bool justifyMicro;                      // true: extra width spread evenly; false: whole spaces
+
     // Position (absolute page coordinates in twips)
     COORD_T pagex;                          // X position on page
     COORD_T pagey;                          // Y position on page
@@ -401,6 +408,7 @@ struct sLineLayout
     // Constructor
     sLineLayout() : left(true), center(false), right(false), justify(false),
                      centerLine(false), rightLine(false),
+                     justifySeparators(0), justifyUnits(0), justifyMicro(true),
                      pagex(0), pagey(0), screeny(0),
                      pagenumber(0), pageLineNumber(0), contentLineNumber(0), rawLineNumber(0),
                      lineheight(0), cumalativeheight(0), isPrintable(true),
@@ -413,6 +421,9 @@ struct sLineLayout
     COORD_T DecorationOffset(size_t segmentIndex, size_t index) const;
     COORD_T DecorationWidth(void) const;
     COORD_T LayoutEndX(void) const;
+
+    // Soft spaces (whole spaces added by justification) after a separator
+    int SoftSpacesAfter(int separator) const;
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -766,16 +777,17 @@ struct sModifiers
     bool right;        // Right align (.oj r)
     bool center;       // Center text (.oj c)
     double linespace;  // Line spacing multiplier (.ls) - for Task 5
+    bool microJustify; // Extra space spread evenly (.uj on/dis); false: whole spaces (.uj off)
 
-    // Constructor: default to left align, single spacing
-    sModifiers() : justify(false), left(true), right(false), center(false), linespace(1.0) {}
+    // Constructor: default to left align, single spacing, micro-justification
+    sModifiers() : justify(false), left(true), right(false), center(false), linespace(1.0), microJustify(true) {}
 
     // Equality comparison for checkpoint matching
     bool operator==(const sModifiers& other) const
     {
         return justify == other.justify && left == other.left &&
                right == other.right && center == other.center &&
-               linespace == other.linespace;
+               linespace == other.linespace && microJustify == other.microJustify;
     }
 };
 

@@ -76,6 +76,7 @@ protected:
     eDotCommandStatus ParseWordWrap(const std::string& command);
     eDotCommandStatus ParseHyphenation(const std::string& command);
     eDotCommandStatus ParseContinuousUnderline(const std::string& command);
+    eDotCommandStatus ParseMicroJustification(const std::string& command);
     eDotCommandStatus ParseSuppressBlankLines(const std::string& command);
     eDotCommandStatus ParsePrinterOrientation(const std::string& command);
     eDotCommandStatus ParseOmitPageNumbers(const std::string& command);

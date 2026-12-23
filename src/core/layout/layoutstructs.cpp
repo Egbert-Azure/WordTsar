@@ -72,6 +72,7 @@
 #include "src/core/document/document.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 
 /////////////////////////////////////////////////////////////////////////////
@@ -578,8 +579,9 @@ bool sParagraphLayout::IsEqualTo(const sParagraphLayout& other) const
         return false;
     }
 
-    // Check line spacing
-    if (endState.linespace != other.endState.linespace)
+    // Check line spacing and micro-justification
+    if (endState.linespace != other.endState.linespace ||
+        endState.microJustify != other.endState.microJustify)
     {
         return false;
     }
@@ -773,3 +775,23 @@ COORD_T sLineLayout::LayoutEndX(void) const
     return segment.position.back() + lastWidth;
 }
 
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  separator [in] a space between words, counted from the line start
+///
+/// @return int - soft spaces after that separator (0 past the last one)
+///
+/// @brief
+/// Spreads the line's soft spaces over its separators in whole spaces.
+///
+/////////////////////////////////////////////////////////////////////////////
+int sLineLayout::SoftSpacesAfter(int separator) const
+{
+    if (separator < 0 || separator >= justifySeparators)
+    {
+        return 0;
+    }
+    double perSeparator = static_cast<double>(justifyUnits) / justifySeparators;
+    return static_cast<int>(std::lround(perSeparator * (separator + 1)) - std::lround(perSeparator * separator));
+}
