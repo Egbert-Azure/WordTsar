@@ -951,12 +951,114 @@ TEST_CASE("cWordstarFile - paragraph styles and the style library save back byte
 
     std::string input = WordStar7File(StyleTag(1) + "One " + StyleTag(2) + StyleTag(3) + "two" + StyleTag(1) + "\x0D\x0A" +
                                       StyleTag(2) + ".lm 5\x0D\x0A" + "Three\x0D\x0A" + StyleTag(1)) + kStyleLibrary;
+    cDocument* doc = editor.GetDocument();
+    doc->SetLoading(true);
     CHECK(RoundTrip(editor, input) == input);
+    doc->SetLoading(false);
 
     // the document text holds no trace of them
-    cDocument* doc = editor.GetDocument();
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "One two\n.lm 5\nThree\n");
     CHECK(doc->GetTextSize() == 21);
+}
+
+
+TEST_CASE("cWordstarFile - paragraph styles stay with their text through edits and undo")
+{
+    ensureQApplication();
+    cEditorCtrl editor;
+    cDocument* doc = editor.GetDocument();
+    doc->Clear();
+
+    const std::string first = StyleTag(1) + "One two\x0D\x0A";
+    const std::string second = StyleTag(2) + "Three\x0D\x0A";
+    const std::string plain = "Four\x0D\x0A";
+    const std::string input = WordStar7File(first + second + plain) + kStyleLibrary;
+    REQUIRE(RoundTrip(editor, input) == input);
+    doc->ClearUndoHistory();
+
+    auto saved = [&](void)
+    {
+        std::filesystem::path path = TempPath();
+        cWordstarFile saver(&editor);
+        REQUIRE(saver.SaveFile(path.string(), doc->GetTextSize()));
+        std::string bytes = ReadFileBytes(path);
+        std::filesystem::remove(path);
+        return bytes;
+    };
+
+    std::string body;
+    SUBCASE("a split leaves the style in front of both parts")
+    {
+        doc->SetPosition(3);
+        editor.LineBreak();
+        body = StyleTag(1) + "One\x0D\x0A two\x0D\x0A" + second + plain;
+    }
+    SUBCASE("a join leaves each style in front of its text")
+    {
+        doc->SetPosition(8);
+        editor.Backspace();
+        body = StyleTag(1) + "One two" + second + plain;
+    }
+    SUBCASE("a replaced first word keeps the style")
+    {
+        doc->SetPosition(0);
+        editor.Delete(0, 3);
+        editor.InsertText("New");
+        editor.CloseTypingGroup();
+        body = StyleTag(1) + "New two\x0D\x0A" + second + plain;
+    }
+    SUBCASE("a dot command typed in front of a styled paragraph leaves the style with the paragraph")
+    {
+        doc->SetPosition(8);
+        doc->BeginUndoGroup();
+        doc->Insert(".");
+        doc->Insert("pa");
+        doc->Insert("\r");
+        doc->EndUndoGroup();
+        body = first + ".pa\x0D\x0A" + second + plain;
+    }
+    SUBCASE("a moved paragraph takes its style along, the text after it keeps its own")
+    {
+        doc->mStartBlock = 8;
+        doc->mEndBlock = 14;
+        doc->mBlockSet = true;
+        doc->SetPosition(0);
+        editor.MoveBlock();
+        body = second + first + StyleTag(2) + plain;
+    }
+    SUBCASE("sorted lines take their styles along")
+    {
+        doc->mStartBlock = 0;
+        doc->mEndBlock = 14;
+        doc->mBlockSet = true;
+        editor.SortBlock(false);
+        body = second + first + plain;
+    }
+    SUBCASE("a case change leaves a style inside a word where it is")
+    {
+        doc->SetPosition(2);
+        doc->InsertStyleTag(std::string(8, 'x'));
+        doc->mStartBlock = 0;
+        doc->mEndBlock = 7;
+        doc->mBlockSet = true;
+        editor.UpperCaseBlock();
+        CHECK(saved() == WordStar7File(StyleTag(1) + "ON" + SequenceBytes(SEQ_PARAGRAPHSTYLE, std::string(8, 'x')) + "E TWO\x0D\x0A" +
+                                       second + plain) + kStyleLibrary);
+        return;
+    }
+
+    const std::string edited = WordStar7File(body) + kStyleLibrary;
+    CHECK(saved() == edited);
+    while (doc->CanUndo())
+    {
+        doc->Undo();
+    }
+    CHECK(saved() == input);
+    while (doc->CanRedo())
+    {
+        doc->Redo();
+    }
+    CHECK(saved() == edited);
 }
 
 
@@ -964,9 +1066,9 @@ TEST_CASE("cWordstarFile - paragraph styles and the style library save back byte
 ///
 /// @brief
 /// For every WordStar file under WORDTSAR_ARCHIVE_DIR (recursive) with a
-/// style library: loads it, saves it and compares the paragraph style
-/// sequences and the library with the original. Without
-/// WORDTSAR_ARCHIVE_DIR the test does nothing.
+/// style library: loads it, saves it, replaces a word and saves it again,
+/// and compares the paragraph style sequences and the library of both saves
+/// with the original. Without WORDTSAR_ARCHIVE_DIR the test does nothing.
 ///
 /////////////////////////////////////////////////////////////////////////////
 TEST_CASE("cWordstarFile - archive files keep their paragraph styles and style library")
@@ -1003,6 +1105,23 @@ TEST_CASE("cWordstarFile - archive files keep their paragraph styles and style l
         std::string bytes = ReadFileBytes(saved);
         CHECK((StyleSequences(bytes) == styles));
         CHECK((StyleLibraryOf(bytes) == library));
+
+        // one word replaced in the text
+        cDocument* doc = editor.GetDocument();
+        POSITION_T word = 0;
+        while (word < doc->GetTextSize() && std::isalpha(static_cast<unsigned char>(doc->GetChar(word)[0])) == 0)
+        {
+            word++;
+        }
+        REQUIRE(word < doc->GetTextSize());
+        doc->SetPosition(word);
+        editor.DeleteWordRight();
+        editor.InsertText("Changed ");
+        REQUIRE(saver.SaveFile(saved.string(), doc->GetTextSize()));
+        std::string edited = ReadFileBytes(saved);
+        CHECK(edited != bytes);
+        CHECK((StyleSequences(edited) == styles));
+        CHECK((StyleLibraryOf(edited) == library));
     }
     std::filesystem::remove_all(tempDir);
     MESSAGE(files << " archive files with a style library");

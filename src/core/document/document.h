@@ -196,6 +196,7 @@ enum eUndoActionType
 {
     UNDO_ACTION_INSERT,     // characters were inserted (undo = delete them)
     UNDO_ACTION_DELETE,     // characters were deleted (undo = re-insert them)
+    UNDO_ACTION_STYLES,     // paragraph styles were added with inserted characters
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -225,6 +226,8 @@ struct sUndoCharInfo
     std::optional<eVariableType> variableData ;
     std::optional<unsigned char> rawByteData ;
     std::optional<sRawSequence> rawSequenceData ;
+
+    std::vector<std::string> styleTags ;                ///< paragraph styles in front of the character, see CaptureCharacters()
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -251,6 +254,9 @@ struct sUndoAction
 
     POSITION_T cursorBefore ;                           ///< cursor position before the action
     POSITION_T cursorAfter ;                            ///< cursor position after the action
+
+    std::optional<std::vector<StyleTagPair>> stylesBefore ; ///< the document's paragraph styles before the action, set when it moves or drops one
+    std::vector<StyleTagPair> stylesAfter ;             ///< the document's paragraph styles after the action, set with stylesBefore
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -288,6 +294,15 @@ struct sDisplayMarker
 };
 
 
+/// What happens to the paragraph styles inside a deleted range
+enum eDeletedStyles
+{
+    DELETED_STYLES_KEEP_LAST,   // the last one stays for the text after the range, if that has none of its own
+    DELETED_STYLES_KEEP,        // all stay
+    DELETED_STYLES_DROP,        // all go with the text
+};
+
+
 class cDocument
 {
     // =================================================================
@@ -306,7 +321,7 @@ public:
     // --- Text Operations ---
     void Insert(CHAR_T ch) ;
     void Insert(const std::string &text) ;
-    bool Delete(POSITION_T position, POSITION_T length) ;
+    bool Delete(POSITION_T position, POSITION_T length, eDeletedStyles styles = DELETED_STYLES_KEEP_LAST) ;
     std::string GetChar(POSITION_T &position) ;
     std::string GetCharNoAdvance(POSITION_T position) ;
 
@@ -414,7 +429,7 @@ public:
     void GetDisplayMarkers(POSITION_T start, POSITION_T end, std::vector<sDisplayMarker> &markers) ;
 
     // --- Characters with their marker data ---
-    std::vector<sUndoCharInfo> CaptureCharacters(POSITION_T position, POSITION_T length) ;
+    std::vector<sUndoCharInfo> CaptureCharacters(POSITION_T position, POSITION_T length, bool styles = false) ;
     void ReinsertCharacters(POSITION_T position, const std::vector<sUndoCharInfo> &chars) ;
 
     // --- Find ---
@@ -526,7 +541,9 @@ private:
     void TransferAttributesToNewParagraph(PARAGRAPH_T fromPara, sParagraphData &newData, POSITION_T splitRelPos) ;
 
     // --- Paragraph Style Accounting ---
-    void ShiftStyleTags(POSITION_T position, bool stay) ;
+    void ShiftStyleTags(POSITION_T position) ;
+    void DeleteStyleTags(POSITION_T position, POSITION_T length, eDeletedStyles rule, bool endsDocument) ;
+    void MoveStyleTags(POSITION_T from, POSITION_T to) ;
 
     // --- Offset Management ---
     void IncrementOffsets(POSITION_T position, CHAR_T ch) ;
@@ -546,7 +563,8 @@ private:
 
     // --- Undo Helpers ---
     void RecordAction(eUndoActionType type, POSITION_T position, POSITION_T length,
-                      const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore) ;
+                      const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore,
+                      const std::optional<std::vector<StyleTagPair>> &stylesBefore = std::nullopt) ;
     void CommitOpenUndoGroup(void) ;
     void RecordMerge(POSITION_T position, const std::vector<sUndoCharInfo> &before, POSITION_T cursorBefore) ;
     void PushUndoGroup(sUndoGroup &group) ;
@@ -598,6 +616,7 @@ private:
     std::string mLineEnding = "\n" ;                  ///< line ending written by a plain-text save
     std::string mTextTail ;                             ///< bytes from the first 0x1A of a text file, written after the text by a plain-text save
     std::vector<StyleTagPair> mStyleTags ;              ///< WordStar paragraph style sequences, sorted by document position
+    bool mStyleTagsMoved = false ;                      ///< set when a hard return moves a dot line's styles to the next paragraph
     std::string mStyleLibrary ;                         ///< bytes from the style offset to the end of a WordStar file
 
     // --- Paragraph Lookup Cache ---

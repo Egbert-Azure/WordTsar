@@ -665,10 +665,6 @@ void cDocument::Insert(CHAR_T ch)
     MY_ASSERT(pos >= 0)
     MY_ASSERT(currentparagraphnumber >= 0)
 
-    // text goes after a paragraph style at the start of a paragraph or the end of
-    // the document, and in front of one inside a line
-    bool stylesStay = mStyleTags.empty() || mIsLoading || pos == paraiter->index || pos == GetTextSize() - 1 ;
-
     parapos = mCurrentPosition - paraiter->index;
     std::vector<POSITION_T> offsets;
     size_t len = GetParagraphGraphemeOffsets(currentparagraphnumber, offsets);
@@ -746,12 +742,16 @@ void cDocument::Insert(CHAR_T ch)
         {
             IncrementAttributes(pos) ;
         }
-        ShiftStyleTags(pos, stylesStay) ;
+        ShiftStyleTags(pos) ;
     }
 
     // deal with a hard return to create paragraphs
+    std::optional<std::vector<StyleTagPair>> stylesBefore ;
     if (ch == HARD_RETURN)
     {
+        POSITION_T start = paraiter->index ;
+        bool dotLine = (paraiter->buffer[0] == '.') ;
+
         parapos = mCurrentPosition - paraiter->index;
 
         // index against offsets.size(): parapos == offsets.size() means split at
@@ -770,6 +770,24 @@ void cDocument::Insert(CHAR_T ch)
         }
 
         InsertParagraph(mCurrentPosition, splitOffset, currentparagraphnumber);
+
+        // a dot line entered in front of a styled paragraph leaves the style with that paragraph
+        if (dotLine && mIsLoading == false && GetStyleTags(start).empty() == false)
+        {
+            if (shouldRecord)
+            {
+                stylesBefore = mStyleTags ;
+                for (StyleTagPair &tag : *stylesBefore)
+                {
+                    if (tag.first > cursorBefore)
+                    {
+                        tag.first-- ;
+                    }
+                }
+            }
+            MoveStyleTags(start, mCurrentPosition) ;
+            mStyleTagsMoved = true ;
+        }
     }
 
     // record undo action for the insert, or for the change of the
@@ -780,7 +798,7 @@ void cDocument::Insert(CHAR_T ch)
         charInfo.codepoint = originalCodepoint ;
         std::vector<sUndoCharInfo> chars ;
         chars.push_back(charInfo) ;
-        RecordAction(UNDO_ACTION_INSERT, cursorBefore, 1, chars, cursorBefore) ;
+        RecordAction(UNDO_ACTION_INSERT, cursorBefore, 1, chars, cursorBefore, stylesBefore) ;
     }
     else if (shouldRecord && cursorBefore > 0)
     {
@@ -823,6 +841,12 @@ void cDocument::Insert(const std::string &text)
         charBefore = CaptureCharacters(insertPosition - 1, 1) ;
         textBefore = GetCharNoAdvance(insertPosition - 1) ;
     }
+    std::optional<std::vector<StyleTagPair>> stylesBefore ;
+    if (shouldRecord && mStyleTags.empty() == false)
+    {
+        stylesBefore = mStyleTags ;
+    }
+    mStyleTagsMoved = false ;
 
     // Batch the per-character inserts into ONE undo action and ONE notification.
     // Use mSuppressUndo (not mIsLoading) so file-loading semantics are not falsely
@@ -871,11 +895,16 @@ void cDocument::Insert(const std::string &text)
         RecordMerge(insertPosition - 1, charBefore, cursorBefore) ;
     }
 
+    if (mStyleTagsMoved == false)
+    {
+        stylesBefore.reset() ;
+    }
+
     POSITION_T length = mCurrentPosition - insertPosition ;
     if (shouldRecord && length > 0)
     {
         RecordAction(UNDO_ACTION_INSERT, insertPosition, length,
-                     CaptureCharacters(insertPosition, length), cursorBefore) ;
+                     CaptureCharacters(insertPosition, length), cursorBefore, stylesBefore) ;
     }
 
     if (openedGroup)
@@ -895,6 +924,7 @@ void cDocument::Insert(const std::string &text)
 ///
 /// @param  position   [IN] - the current cursor position in the editor
 /// @param  length     [IN] - the length of text we are deleting
+/// @param  styles     [IN] - what happens to the paragraph styles in the text
 ///
 /// @return bool - true on success
 ///
@@ -902,7 +932,7 @@ void cDocument::Insert(const std::string &text)
 /// delete text from the editor (grapheme based)
 ///
 /////////////////////////////////////////////////////////////////////////////
-bool cDocument::Delete(POSITION_T position, POSITION_T length)
+bool cDocument::Delete(POSITION_T position, POSITION_T length, eDeletedStyles styles)
 {
     MY_ASSERT(position >= 0)
     MY_ASSERT(length > 0)
@@ -925,6 +955,18 @@ bool cDocument::Delete(POSITION_T position, POSITION_T length)
     {
         capturedChars = CaptureCharacters(position, length) ;
     }
+
+    bool styled = std::any_of(mStyleTags.begin(), mStyleTags.end(), [position, length](const StyleTagPair &tag)
+    {
+        return tag.first >= position && tag.first <= position + length ;
+    }) ;
+    std::optional<std::vector<StyleTagPair>> stylesBefore ;
+    if (shouldRecord && styled)
+    {
+        stylesBefore = mStyleTags ;
+    }
+    bool endsDocument = styled && position + length == eofPosition &&
+                        GetCharNoAdvance(position + length - 1)[0] == HARD_RETURN ;
 
     // loading records no undo, so the change is tracked here
     if (mIsLoading)
@@ -1024,10 +1066,12 @@ bool cDocument::Delete(POSITION_T position, POSITION_T length)
         }
     }
 
+    DeleteStyleTags(position, length, styles, endsDocument) ;
+
     // record undo action for the delete
     if (shouldRecord && !capturedChars.empty())
     {
-        RecordAction(UNDO_ACTION_DELETE, position, length, capturedChars, cursorBefore) ;
+        RecordAction(UNDO_ACTION_DELETE, position, length, capturedChars, cursorBefore, stylesBefore) ;
     }
 
     // notify listeners of document content change
@@ -2209,22 +2253,88 @@ std::string cDocument::GetStyleLibrary(void) const
 /////////////////////////////////////////////////////////////////////////////
 ///
 /// @param  position [IN] - where one character was inserted
-/// @param  stay     [IN] - true if the styles at position stay in front of
-///                         the character, false if they move behind it
 ///
 /// @return nothing
 ///
+/// @brief
+/// The styles at position stay in front of the character.
+///
 /////////////////////////////////////////////////////////////////////////////
-void cDocument::ShiftStyleTags(POSITION_T position, bool stay)
+void cDocument::ShiftStyleTags(POSITION_T position)
 {
-    for (auto tag = mStyleTags.rbegin(); tag != mStyleTags.rend(); ++tag)
+    for (auto tag = mStyleTags.rbegin(); tag != mStyleTags.rend() && tag->first > position; ++tag)
     {
-        if (tag->first < position || (stay && tag->first == position))
-        {
-            break ;
-        }
         tag->first++ ;
     }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  position     [IN] - start of the deleted range
+/// @param  length       [IN] - number of characters deleted
+/// @param  rule         [IN] - what happens to the styles in the range
+/// @param  endsDocument [IN] - true if the range ended with a hard return
+///                             and no text follows it
+///
+/// @return nothing
+///
+/// @brief
+/// Styles after the range move with their text. Styles in the range that
+/// stay are at position afterwards.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::DeleteStyleTags(POSITION_T position, POSITION_T length, eDeletedStyles rule, bool endsDocument)
+{
+    auto before = [](const StyleTagPair &tag, POSITION_T value) { return tag.first < value ; } ;
+    auto first = std::lower_bound(mStyleTags.begin(), mStyleTags.end(), position, before) ;
+    auto last = std::lower_bound(first, mStyleTags.end(), position + length, before) ;
+
+    auto keep = last ;
+    if (rule == DELETED_STYLES_KEEP)
+    {
+        keep = first ;
+    }
+    else if (rule == DELETED_STYLES_KEEP_LAST && first != last && endsDocument == false &&
+             (last == mStyleTags.end() || last->first != position + length))
+    {
+        keep = std::lower_bound(first, last, (last - 1)->first, before) ;
+    }
+
+    for (auto tag = keep; tag != last; ++tag)
+    {
+        tag->first = position ;
+    }
+    for (auto tag = last; tag != mStyleTags.end(); ++tag)
+    {
+        tag->first -= length ;
+    }
+    mStyleTags.erase(first, keep) ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param  from [IN] - document position
+/// @param  to   [IN] - document position after from
+///
+/// @return nothing
+///
+/// @brief
+/// Moves the styles at from to to, in front of those there.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cDocument::MoveStyleTags(POSITION_T from, POSITION_T to)
+{
+    auto before = [](const StyleTagPair &tag, POSITION_T value) { return tag.first < value ; } ;
+    auto first = std::lower_bound(mStyleTags.begin(), mStyleTags.end(), from, before) ;
+    auto last = std::lower_bound(first, mStyleTags.end(), from + 1, before) ;
+    auto target = std::lower_bound(last, mStyleTags.end(), to, before) ;
+    for (auto tag = first; tag != last; ++tag)
+    {
+        tag->first = to ;
+    }
+    std::rotate(first, last, target) ;
 }
 
 
@@ -3683,7 +3793,7 @@ void cDocument::Copy(void)
         // Use CaptureCharacters to get text + metadata
         // This preserves tabs, fonts, colors, footnotes, endnotes, variables
         POSITION_T length = mEndBlock - mStartBlock ;
-        mCopyBuffer = CaptureCharacters(mStartBlock, length) ;
+        mCopyBuffer = CaptureCharacters(mStartBlock, length, true) ;
     }
 }
 
@@ -4098,11 +4208,13 @@ void cDocument::GetDisplayMarkers(POSITION_T start, POSITION_T end, std::vector<
 
 /////////////////////////////////////////////////////////////////////////////
 ///
-/// @param  type          [IN] - UNDO_ACTION_INSERT or UNDO_ACTION_DELETE
+/// @param  type          [IN] - eUndoActionType
 /// @param  position      [IN] - document position where action occurred
 /// @param  length        [IN] - number of graphemes involved
 /// @param  chars         [IN] - character data for the action
 /// @param  cursorBefore  [IN] - cursor position before the action
+/// @param  stylesBefore  [IN] - the paragraph styles before the action, for
+///                              an action that moves, drops or adds one
 ///
 /// @return nothing
 ///
@@ -4113,7 +4225,8 @@ void cDocument::GetDisplayMarkers(POSITION_T start, POSITION_T end, std::vector<
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDocument::RecordAction(eUndoActionType type, POSITION_T position, POSITION_T length,
-                             const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore)
+                             const std::vector<sUndoCharInfo> &chars, POSITION_T cursorBefore,
+                             const std::optional<std::vector<StyleTagPair>> &stylesBefore)
 {
     if (mUndoDisabled || mIsLoading || mSuppressUndo)
     {
@@ -4127,6 +4240,11 @@ void cDocument::RecordAction(eUndoActionType type, POSITION_T position, POSITION
     action.chars = chars ;
     action.cursorBefore = cursorBefore ;
     action.cursorAfter = mCurrentPosition ;
+    action.stylesBefore = stylesBefore ;
+    if (stylesBefore.has_value())
+    {
+        action.stylesAfter = mStyleTags ;
+    }
 
     // clear redo stack on new action (a save point on it becomes unreachable)
     if (std::any_of(mRedoStack.begin(), mRedoStack.end(),
@@ -4223,6 +4341,7 @@ void cDocument::RecordMerge(POSITION_T position, const std::vector<sUndoCharInfo
 ///
 /// @param  position  [IN] - document position to start capturing from
 /// @param  length    [IN] - number of graphemes to capture
+/// @param  styles    [IN] - capture the paragraph styles in the range too
 ///
 /// @return vector of sUndoCharInfo -- one entry per grapheme
 ///
@@ -4233,7 +4352,7 @@ void cDocument::RecordMerge(POSITION_T position, const std::vector<sUndoCharInfo
 /// (tab, font, color, footnote, endnote, variable).
 ///
 /////////////////////////////////////////////////////////////////////////////
-std::vector<sUndoCharInfo> cDocument::CaptureCharacters(POSITION_T position, POSITION_T length)
+std::vector<sUndoCharInfo> cDocument::CaptureCharacters(POSITION_T position, POSITION_T length, bool styles)
 {
     std::vector<sUndoCharInfo> result ;
 
@@ -4241,6 +4360,10 @@ std::vector<sUndoCharInfo> cDocument::CaptureCharacters(POSITION_T position, POS
     {
         POSITION_T absPos = position + i ;
         sUndoCharInfo charInfo ;
+        if (styles)
+        {
+            charInfo.styleTags = GetStyleTags(absPos) ;
+        }
 
         // get the paragraph and relative position
         PARAGRAPH_T para = GetParagraphFromPosition(absPos) ;
@@ -4426,7 +4549,8 @@ std::vector<sUndoCharInfo> cDocument::CaptureCharacters(POSITION_T position, POS
 /// Uses the appropriate cDocument method for each character type:
 /// InsertTab for tabs, InsertFont for fonts, InsertColor for colors,
 /// InsertFootnote/InsertEndnote for notes, InsertVariable for variables,
-/// and Insert(CHAR_T) for regular characters and format codes.
+/// and Insert(CHAR_T) for regular characters and format codes. When the
+/// characters bring paragraph styles, the styles at position go behind them.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cDocument::ReinsertCharacters(POSITION_T position, const std::vector<sUndoCharInfo> &chars)
@@ -4500,6 +4624,23 @@ void cDocument::ReinsertCharacters(POSITION_T position, const std::vector<sUndoC
             Insert(charInfo.codepoint) ;
         }
     }
+
+    if (std::any_of(chars.begin(), chars.end(), [](const sUndoCharInfo &info) { return info.styleTags.empty() == false ; }))
+    {
+        POSITION_T cursor = mCurrentPosition ;
+        std::vector<StyleTagPair> stylesBefore = mStyleTags ;
+        MoveStyleTags(position, position + std::ssize(chars)) ;
+        for (size_t i = 0 ; i < chars.size() ; ++i)
+        {
+            mCurrentPosition = position + static_cast<POSITION_T>(i) ;
+            for (const std::string &body : chars[i].styleTags)
+            {
+                InsertStyleTag(body) ;
+            }
+        }
+        mCurrentPosition = cursor ;
+        RecordAction(UNDO_ACTION_STYLES, position, 0, {}, cursor, stylesBefore) ;
+    }
 }
 
 
@@ -4535,12 +4676,17 @@ bool cDocument::Undo(void)
         if (action.type == UNDO_ACTION_INSERT)
         {
             // undo insert = delete the inserted characters
-            Delete(action.position, action.length) ;
+            Delete(action.position, action.length, DELETED_STYLES_KEEP) ;
         }
         else if (action.type == UNDO_ACTION_DELETE)
         {
             // undo delete = re-insert the deleted characters
             ReinsertCharacters(action.position, action.chars) ;
+        }
+
+        if (action.stylesBefore.has_value())
+        {
+            mStyleTags = action.stylesBefore.value() ;
         }
     }
 
@@ -4597,6 +4743,11 @@ bool cDocument::Redo(void)
         {
             // redo delete = delete the characters again
             Delete(action.position, action.length) ;
+        }
+
+        if (action.stylesBefore.has_value())
+        {
+            mStyleTags = action.stylesAfter ;
         }
     }
 

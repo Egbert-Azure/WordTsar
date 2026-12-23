@@ -5434,7 +5434,7 @@ void cEditorBase::ConvertBlockCase(std::string (cDocument::*convert)(const std::
     BeginBatchUpdate() ;
 
     // replace runs of adjacent changed characters, last run first so the
-    // positions of earlier runs stay valid
+    // positions of earlier runs stay valid; a paragraph style starts a run
     POSITION_T delta = 0 ;
     size_t index = graphemes.size() ;
     while (index > 0)
@@ -5448,7 +5448,8 @@ void cEditorBase::ConvertBlockCase(std::string (cDocument::*convert)(const std::
 
         size_t first = last ;
         while (first > 0 && replaceable[first - 1] && converted[first - 1] != graphemes[first - 1]
-               && positions[first - 1] + 1 == positions[first])
+               && positions[first - 1] + 1 == positions[first]
+               && mDocument->GetStyleTags(positions[first]).empty())
         {
             first-- ;
         }
@@ -5649,7 +5650,7 @@ void cEditorBase::SortBlock(bool ascending)
     for (size_t i = 0 ; i < lineStarts.size() ; i++)
     {
         keys.push_back(mDocument->GetPlainText(lineStarts[i], lineStarts[i] + lineLengths[i], "")) ;
-        lines.push_back(mDocument->CaptureCharacters(lineStarts[i], lineLengths[i])) ;
+        lines.push_back(mDocument->CaptureCharacters(lineStarts[i], lineLengths[i], true)) ;
     }
 
     std::vector<size_t> order(lineStarts.size()) ;
@@ -5676,7 +5677,7 @@ void cEditorBase::SortBlock(bool ascending)
 
         if (lineLengths[slot] > 0)
         {
-            mDocument->Delete(lineStarts[slot], lineLengths[slot]) ;
+            mDocument->Delete(lineStarts[slot], lineLengths[slot], DELETED_STYLES_DROP) ;
         }
         mDocument->ReinsertCharacters(lineStarts[slot], lines[order[slot]]) ;
     }

@@ -99,6 +99,7 @@ struct sColumnEdit
     POSITION_T del = 0 ;
     std::vector<sUndoCharInfo> ins ;
     size_t seq = 0 ;
+    eDeletedStyles styles = DELETED_STYLES_KEEP_LAST ;
     POSITION_T finalPos = 0 ;               // position of ins after every edit
 } ;
 
@@ -200,7 +201,7 @@ void ApplyEdits(cDocument* document, std::vector<sColumnEdit>& edits)
         const sColumnEdit& edit = edits[index] ;
         if (edit.del > 0)
         {
-            document->Delete(edit.pos, edit.del) ;
+            document->Delete(edit.pos, edit.del, edit.styles) ;
         }
         if (edit.ins.empty() == false)
         {
@@ -1172,7 +1173,7 @@ void cEditorBase::ColumnSort(bool ascending)
     for (const sColumnRow& row : rows)
     {
         keys.push_back(mDocument->GetPlainText(row.contentFrom, row.contentTo, "")) ;
-        lines.push_back(mDocument->CaptureCharacters(row.lineStart, row.lineEnd - row.lineStart)) ;
+        lines.push_back(mDocument->CaptureCharacters(row.lineStart, row.lineEnd - row.lineStart, true)) ;
     }
 
     std::vector<size_t> order(rows.size()) ;
@@ -1193,6 +1194,7 @@ void cEditorBase::ColumnSort(bool ascending)
         edit.pos = rows[slot].lineStart ;
         edit.del = rows[slot].lineEnd - rows[slot].lineStart ;
         edit.ins = lines[order[slot]] ;
+        edit.styles = DELETED_STYLES_DROP ;
         edit.seq = edits.size() ;
         edits.push_back(edit) ;
     }
