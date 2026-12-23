@@ -3569,7 +3569,7 @@ void cWSWordTsar::DrawRuler(cScreen& screen, int row)
     COORD_T paraIndent = layout->GetParagraphMargin();
     if (paraIndent != 0)
     {
-        int pmCol = static_cast<int>(paraIndent / twipsPerCol);
+        int pmCol = static_cast<int>((paraIndent - leftMargin) / twipsPerCol);
         if ((pmCol > 0) && (pmCol < rulerCols - 1))
         {
             screen.PutCell(row, offset + pmCol, "\xc2\xb6", style);
@@ -3596,7 +3596,8 @@ void cWSWordTsar::DrawRuler(cScreen& screen, int row)
             bool hide = layout->ParagraphIsCommand(caretPara) || layout->ParagraphIsComment(caretPara);
             if (hide == false)
             {
-                COORD_T pageOffset = layout->GetPageOffsetOdd();
+                bool evenPage = (layout->GetLinePageNumber(caretLine) % 2) == 0;
+                COORD_T pageOffset = evenPage ? layout->GetPageOffsetEven() : layout->GetPageOffsetOdd();
                 COORD_T absoluteX = layout->FindLayoutCoordInLine(pos, caretLine);
                 COORD_T relativeX = absoluteX - pageOffset - leftMargin;
                 int caretCol = static_cast<int>(relativeX / twipsPerCol);

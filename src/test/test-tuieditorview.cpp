@@ -3096,3 +3096,57 @@ TEST_CASE("cWSEditorCtrl - Undo and Redo of an inserted file take out and put ba
     editor.Redo();
     CHECK(doc->GetPlainText(0, doc->GetTextSize(), "\n") == "onenew\nline\n two\n");
 }
+
+
+TEST_CASE("ws ruler - caret on an even page with its own offset, and the paragraph margin from the left margin")
+{
+    cWSWordTsar app;
+    app.TestEnterEditor();
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    REQUIRE(editor != nullptr);
+    cDocument* doc = editor->GetDocument();
+    doc->Clear();
+    const std::string text = ".poo 1\"\r.poe 2\"\r.lm 1\"\r.pm 2\"\r.pa\rText\r";
+    doc->Insert(text);
+    doc->SetPosition(static_cast<POSITION_T>(text.find("Text")));
+    editor->RelayoutAndRedraw();
+    cLayoutBase* layout = editor->GetLayout();
+    LINE_T line = layout->GetLineFromPosition(doc->GetPosition());
+    REQUIRE(layout->GetLinePageNumber(line) == 2);
+    REQUIRE(layout->GetPageOffsetEven() != layout->GetPageOffsetOdd());
+
+    wordstartui::cScreen screen;
+    screen.Resize(25, 80);
+    app.TestDraw(screen);
+    editor->LayoutDocument(true);
+    app.TestDraw(screen);
+    REQUIRE(layout->GetLeftMargin() == TWIPSPERINCH);
+    REQUIRE(layout->GetParagraphMargin() == 2 * TWIPSPERINCH);
+
+    int caretCol = -1;
+    int marginCol = -1;
+    for (int row = 0; row < 25; ++row)
+    {
+        if (screen.GetCell(row, 0)->textUtf8 != "\xe2\x94\x9c")
+        {
+            continue;
+        }
+        for (int col = 0; col < 80; ++col)
+        {
+            const wordstartui::sCell* cell = screen.GetCell(row, col);
+            if (cell->textUtf8 == "\xc2\xb6")
+            {
+                marginCol = col;
+            }
+            if ((cell->style.attrs & wordstartui::CELL_ATTR_INVERSE) != 0)
+            {
+                caretCol = col;
+            }
+        }
+    }
+
+    // the first line starts at the paragraph margin, one inch right of the left margin
+    int expected = static_cast<int>(TWIPSPERINCH / editor->GetTwipsPerColumn());
+    CHECK(marginCol == expected);
+    CHECK(caretCol == expected);
+}
