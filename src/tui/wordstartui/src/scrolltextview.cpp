@@ -106,7 +106,9 @@ void cScrollTextView::Draw(cScreen& screen, const cTheme& theme)
             break;
         }
 
+        screen.PushClip(mBounds);
         screen.PutText(mBounds.row + row, mBounds.col, mLines[static_cast<size_t>(line)], style);
+        screen.PopClip();
     }
 }
 

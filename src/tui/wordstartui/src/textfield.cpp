@@ -56,6 +56,25 @@ cTextField::cTextField(const sRect& bounds, const std::string& text)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @param  graphemes [in] field graphemes
+/// @param  from [in] first grapheme index
+/// @param  to [in] grapheme index after the last
+///
+/// @return screen columns the graphemes from..to-1 take
+///
+/////////////////////////////////////////////////////////////////////////////
+static int ColumnWidth(const std::vector<std::string>& graphemes, int from, int to)
+{
+    int width = 0;
+    for (int index = from; index < to; ++index)
+    {
+        width += cUtf8Helper::GraphemeWidth(graphemes[static_cast<size_t>(index)]);
+    }
+    return width;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  cScreen& screen [in,out] target screen
 /// @param  const cTheme& theme [in] color theme
 ///
@@ -85,20 +104,21 @@ void cTextField::Draw(cScreen& screen, const cTheme& theme)
 
     for (int index = mScroll; index < static_cast<int>(graphemes.size()); ++index)
     {
-        if (displayCol >= mBounds.cols)
+        const int width = cUtf8Helper::GraphemeWidth(graphemes[static_cast<size_t>(index)]);
+        if ((displayCol + width) > mBounds.cols)
         {
             break;
         }
 
         screen.PutCell(mBounds.row, mBounds.col + displayCol, graphemes[static_cast<size_t>(index)], style);
-        displayCol += cUtf8Helper::GraphemeWidth(graphemes[static_cast<size_t>(index)]);
+        displayCol += width;
     }
 
     // Paint a visible block cursor when focused: modal dialogs run without a
     // hardware cursor, so the field draws its own.
     if (mHasFocus == true)
     {
-        int cursorCol = mCursor - mScroll;
+        int cursorCol = ColumnWidth(graphemes, mScroll, mCursor);
 
         if ((cursorCol >= 0) && (cursorCol < mBounds.cols))
         {
@@ -254,7 +274,7 @@ std::string cTextField::GetText(void) const
 /////////////////////////////////////////////////////////////////////////////
 int cTextField::GetCursorColumn(void) const
 {
-    int column = mCursor - mScroll;
+    int column = ColumnWidth(cUtf8Helper::SplitGraphemes(mText), mScroll, mCursor);
 
     if (column < 0)
     {
@@ -407,8 +427,8 @@ void cTextField::SetCursorFromColumn(int column)
         column = 0;
     }
 
-    int targetColumn = mScroll + column;
     std::vector<std::string> graphemes = cUtf8Helper::SplitGraphemes(mText);
+    int targetColumn = ColumnWidth(graphemes, 0, mScroll) + column;
     int displayColumn = 0;
     mCursor = static_cast<int>(graphemes.size());
 
@@ -468,14 +488,18 @@ void cTextField::ClampCursor(void)
         mScroll = mCursor;
     }
 
-    if (mCursor >= (mScroll + mBounds.cols))
-    {
-        mScroll = mCursor - mBounds.cols + 1;
-    }
-
     if (mScroll < 0)
     {
         mScroll = 0;
+    }
+
+    // Scroll until the cursor column fits the field
+    const std::vector<std::string> graphemes = cUtf8Helper::SplitGraphemes(mText);
+    int cursorCol = ColumnWidth(graphemes, mScroll, mCursor);
+    while ((cursorCol >= mBounds.cols) && (mScroll < mCursor))
+    {
+        cursorCol -= cUtf8Helper::GraphemeWidth(graphemes[static_cast<size_t>(mScroll)]);
+        mScroll++;
     }
 }
 

@@ -24,6 +24,10 @@
 #include "src/tui/dialogs/dialoghost.h"
 #include "src/tui/dialogs/dialogs.h"
 #include "src/tui/wordstartui/src/dialog.h"
+#include "src/tui/wordstartui/src/dropdown.h"
+#include "src/tui/wordstartui/src/listbox.h"
+#include "src/tui/wordstartui/src/scrolltextview.h"
+#include "src/tui/wordstartui/src/textfield.h"
 #include "src/tui/wordstartui/src/glyphs.h"
 #include "src/tui/wordstartui/src/screen.h"
 #include "src/tui/wordstartui/src/terminaldriver.h"
@@ -1136,4 +1140,55 @@ TEST_CASE("TUI dialogs - F10 and ^K press OK")
         CHECK(wsdialogs::YesNo(&question, "Question", "Sure?", false) == false);
         CHECK(question.mLeftOpen == true);
     }
+}
+
+
+TEST_CASE("TUI dialogs - text stays inside its box and the field cursor counts columns")
+{
+    const std::string wide = "\xE6\xBC\xA2";         // U+6F22, two columns
+    wordstartui::cTheme theme;
+    wordstartui::sStyle plain{};
+    wordstartui::sRect box;
+    box.row = 1;
+    box.col = 2;
+    box.rows = 1;
+    box.cols = 5;
+
+    auto outside = [&](wordstartui::cWidget& widget)
+    {
+        wordstartui::cScreen screen;
+        screen.Resize(4, 20);
+        screen.Clear(plain);
+        widget.Draw(screen, theme);
+        cGridDriver driver;
+        screen.Present(driver);
+        std::string text;
+        for (int col = 7; col < 20; ++col)
+        {
+            text += driver.mCells[1][static_cast<size_t>(col)];
+        }
+        return text;
+    };
+    const std::string blank(13, ' ');
+
+    wordstartui::cListBox list(box);
+    list.SetItems({ "a long list item" });
+    CHECK(outside(list) == blank);
+
+    wordstartui::cScrollTextView view(box);
+    view.SetLines({ "a long line of text" });
+    CHECK(outside(view) == blank);
+
+    wordstartui::cTextField field(box, wide + wide + wide);
+    CHECK(outside(field) == blank);
+
+    // two wide characters before the cursor: column 4
+    wordstartui::cTextField two(box, "");
+    two.SetFocus(true);
+    wordstartui::sInputEvent event{};
+    event.type = wordstartui::INPUT_TYPE_TEXT;
+    event.textUtf8 = wide;
+    two.HandleEvent(event);
+    two.HandleEvent(event);
+    CHECK(two.GetCursorColumn() == 4);
 }

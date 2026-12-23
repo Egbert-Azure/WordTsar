@@ -111,7 +111,9 @@ void cListBox::Draw(cScreen& screen, const cTheme& theme)
         lineRect.rows = 1;
         lineRect.cols = mBounds.cols;
         screen.FillRect(lineRect, " ", style);
+        screen.PushClip(mBounds);
         screen.PutText(mBounds.row + row, mBounds.col, mItems[static_cast<size_t>(itemIndex)], style);
+        screen.PopClip();
     }
 
     cScrollBar scrollbar;
