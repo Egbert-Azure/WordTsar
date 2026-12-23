@@ -1396,6 +1396,55 @@ TEST_CASE("TUI System Preferences - Code Page takes the number of a code page an
 }
 
 
+TEST_CASE("ws Print - a PDF name starting with ~ goes to the home folder")
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("wstuitest-pdfhome-" + std::to_string(getpid()));
+    fs::create_directories(dir / "home");
+    fs::create_directories(dir / "docs");
+    fs::create_directories(dir / "bin");
+    const std::string home = std::getenv("HOME");
+    const std::string path = std::getenv("PATH");
+    setenv("HOME", (dir / "home").c_str(), 1);
+    setenv("PATH", (dir / "bin").c_str(), 1);        // no lp
+
+    const std::vector<std::pair<std::string, fs::path>> names = {
+        { "~/x.pdf", dir / "home" / "x.pdf" },
+        { "~", dir / "home" / "letter.pdf" },
+        { "~x.pdf", dir / "docs" / "~x.pdf" } };
+    for (const auto& [typed, file] : names)
+    {
+        CAPTURE(typed);
+        cWSEditorCtrl editor;
+        cKeyHost host;
+        editor.SetDialogHost(&host);
+        editor.mFileName = "letter.ws";
+        editor.mFileDir = (dir / "docs").string();
+        editor.GetDocument()->Insert("Text\r");
+
+        // the PDF file field
+        for (int i = 0; i < 4; ++i)
+        {
+            host.Tab();
+        }
+        host.Special(wordstartui::SPECIAL_KEY_END);
+        for (int i = 0; i < 20; ++i)
+        {
+            host.Special(wordstartui::SPECIAL_KEY_BACKSPACE);
+        }
+        host.Type(typed);
+        host.F10();
+        editor.Print();
+        CHECK(host.mLeftOpen == false);
+        CHECK(fs::exists(file));
+    }
+
+    setenv("HOME", home.c_str(), 1);
+    setenv("PATH", path.c_str(), 1);
+    fs::remove_all(dir);
+}
+
+
 TEST_CASE("TUI System Preferences - Save Theme trims the name and refuses a built-in one")
 {
     auto save = [](const std::string& name)

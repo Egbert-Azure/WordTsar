@@ -3603,7 +3603,8 @@ void cWSEditorCtrl::Print(void)
     std::filesystem::path target;
 
     wsdialogs::sPrintOptions options;
-    options.file = std::filesystem::path(stem).replace_extension(".pdf").string();
+    const std::string defaultFile = std::filesystem::path(stem).replace_extension(".pdf").string();
+    options.file = defaultFile;
 
     while (true)
     {
@@ -3612,8 +3613,14 @@ void cWSEditorCtrl::Print(void)
             return;
         }
 
-        // A relative name is taken from the document's folder
+        // ~ is the home folder; a relative name is taken from the document's
         target = options.file;
+        const char* home = std::getenv("HOME");
+        if ((home != nullptr) && ((options.file == "~") || (options.file.rfind("~/", 0) == 0)))
+        {
+            const std::string name = options.file.substr(std::min<size_t>(2, options.file.size()));
+            target = std::string(home) + "/" + (name.empty() ? defaultFile : name);
+        }
         if ((target.is_relative() == true) && (mFileDir.empty() == false))
         {
             target = std::filesystem::path(mFileDir) / target;
