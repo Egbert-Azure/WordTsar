@@ -754,12 +754,45 @@ void cTerminalDriverPosix::SetCursorShape(eCursorShape shape)
 /// @return nothing
 ///
 /// @brief
-/// Flush pending terminal output.
+/// Write the collected output in one piece, as one synchronized update for
+/// terminals that know mode 2026. A signal or a full terminal only delays it.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTerminalDriverPosix::Flush(void)
 {
-    fsync(STDOUT_FILENO);
+    if (mPendingOutput.empty() == true)
+    {
+        return;
+    }
+
+    const std::string frame = "\x1b[?2026h" + mPendingOutput + "\x1b[?2026l";
+    mPendingOutput.clear();
+
+    const char* data = frame.data();
+    size_t remaining = frame.size();
+
+    while (remaining > 0U)
+    {
+        const ssize_t written = write(STDOUT_FILENO, data, remaining);
+
+        if (written > 0)
+        {
+            data += written;
+            remaining -= static_cast<size_t>(written);
+        }
+        else if ((written < 0) && (errno == EAGAIN))
+        {
+            pollfd descriptor;
+            descriptor.fd = STDOUT_FILENO;
+            descriptor.events = POLLOUT;
+            descriptor.revents = 0;
+            poll(&descriptor, 1, 100);
+        }
+        else if ((written == 0) || (errno != EINTR))
+        {
+            break;
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1573,26 +1606,12 @@ int cTerminalDriverPosix::AnsiColor(eColor color, bool foreground) const
 /// @return nothing
 ///
 /// @brief
-/// Write a string to stdout.
+/// Add a string to the output written at the next Flush().
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cTerminalDriverPosix::WriteString(const std::string& text)
 {
-    const char* data = text.data();
-    size_t remaining = text.size();
-
-    while (remaining > 0U)
-    {
-        const ssize_t written = write(STDOUT_FILENO, data, remaining);
-
-        if (written <= 0)
-        {
-            break;
-        }
-
-        data += written;
-        remaining -= static_cast<size_t>(written);
-    }
+    mPendingOutput += text;
 }
 
 }

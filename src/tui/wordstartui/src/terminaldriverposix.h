@@ -84,6 +84,7 @@ private:
     sTerminalCapabilities mCapabilities;
     mutable sTerminalSize mSize;
     std::vector<uint8_t> mPendingBytes;      // read again before standard input
+    std::string mPendingOutput;              // written at the next Flush()
     bool mInPaste;                           // the end marker of a paste is missing
     std::string mPasteHeld;                  // first part of a possible end marker
     std::string mPasteStartSeen;             // first part of a possible start marker

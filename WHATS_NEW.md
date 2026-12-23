@@ -106,6 +106,7 @@ Release history for WordTsar, in reverse chronological order.
 - After a crash both apps end at once, without the normal clean-up, which could crash or hang again.
 - After a crash WordTsar.app says that a crash report was created only when it was.
 - Fixed: in ws, a wide character such as 世 or an emoji at the right edge of a box was drawn without its second half. A space is drawn there now.
+- ws writes each screen update in one piece, so there is less flicker. Fixed: resizing the window while ws was drawing could leave parts of the screen undrawn.
 
 **Known**
 

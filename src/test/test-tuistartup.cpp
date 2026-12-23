@@ -31,16 +31,22 @@
 #include "src/core/utils/config.h"
 #include "src/core/include/version.h"
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include <csignal>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 
@@ -1693,4 +1699,103 @@ TEST_CASE("TUI terminal - a paste that stalls or whose start marker is split run
     feed("\x1b");
     feed("\x7f");
     CHECK(document->GetPlainText(0, document->GetTextSize() - 1, "\n") == "onetwoxaaaaa[b");
+}
+
+
+namespace
+{
+
+void IgnoreAlarm(int /*sig*/)
+{
+}
+
+// Runs an action with standard output going to the given descriptor.
+void WithStdout(int descriptor, const std::function<void(void)>& action)
+{
+    std::fflush(stdout);
+    int saved = dup(STDOUT_FILENO);
+    dup2(descriptor, STDOUT_FILENO);
+    action();
+    dup2(saved, STDOUT_FILENO);
+    close(saved);
+}
+
+// One full screen of "x"
+std::vector<wordstartui::sCellRun> ScreenOfText(int rows, int cols)
+{
+    std::vector<wordstartui::sCellRun> runs;
+    for (int row = 0; row < rows; ++row)
+    {
+        wordstartui::sCellRun run{};
+        run.row = row;
+        wordstartui::sCell cell{};
+        cell.textUtf8 = "x";
+        cell.width = 1;
+        run.cells.assign(static_cast<size_t>(cols), cell);
+        runs.push_back(run);
+    }
+    return runs;
+}
+
+}
+
+
+TEST_CASE("TUI terminal - a frame is one write and a signal cuts nothing")
+{
+    // Each write to a datagram socket is one message
+    int sockets[2];
+    REQUIRE(socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) == 0);
+    WithStdout(sockets[1], []()
+    {
+        wordstartui::cTerminalDriverPosix driver;
+        driver.Present(ScreenOfText(2, 10));
+        driver.SetCursor(0, 0, true);
+        driver.Flush();
+    });
+    close(sockets[1]);
+    int writes = 0;
+    char buffer[4096];
+    while (recv(sockets[0], buffer, sizeof(buffer), MSG_DONTWAIT) > 0)
+    {
+        ++writes;
+    }
+    close(sockets[0]);
+    CHECK(writes == 1);
+
+    // Signals arrive while the full pipe blocks the write
+    int fds[2];
+    REQUIRE(pipe(fds) == 0);
+    std::atomic<size_t> letters{0};
+    std::thread reader([&letters, &fds]()
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        char bytes[4096];
+        ssize_t count = 0;
+        while ((count = read(fds[0], bytes, sizeof(bytes))) != 0)
+        {
+            letters += (count > 0) ? static_cast<size_t>(std::count(bytes, bytes + count, 'x')) : 0U;
+        }
+    });
+
+    struct sigaction action {};
+    struct sigaction previous {};
+    action.sa_handler = IgnoreAlarm;      // no SA_RESTART
+    sigaction(SIGALRM, &action, &previous);
+    itimerval interval{};
+    interval.it_interval.tv_usec = 5000;
+    interval.it_value.tv_usec = 5000;
+    setitimer(ITIMER_REAL, &interval, nullptr);
+    WithStdout(fds[1], []()
+    {
+        wordstartui::cTerminalDriverPosix driver;
+        driver.Present(ScreenOfText(400, 400));
+        driver.Flush();
+    });
+    interval = itimerval{};
+    setitimer(ITIMER_REAL, &interval, nullptr);
+    sigaction(SIGALRM, &previous, nullptr);
+    close(fds[1]);
+    reader.join();
+    close(fds[0]);
+    CHECK(letters == 160000U);
 }
