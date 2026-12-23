@@ -151,6 +151,7 @@ public:
         mCols = screen.GetCols();
         Draw(screen, GetTheme());
     }
+    void TestResize(int rows, int cols) { OnResize(rows, cols); }
     void TestTickStartup(void) { TickStartupScreen(); }
     void TestTickAutoSave(std::chrono::steady_clock::time_point now) { TickAutoSave(now); }
     void TestOfferStartupRecovery(void) { OfferStartupRecovery(); }
@@ -309,6 +310,7 @@ private:
     cWSEditorView* mNoteView = nullptr;          // view of mNoteEditor (owned)
     cWordStarInput* mNoteMenuInput = nullptr;    // menu input handler of mNoteEditor (owned)
     bool mShowScrollBar = true;                  // Display > Show scroll bar
+    bool mResized = false;                       // the cursor must be on screen at the next draw
     int mNoteTextRows = 0;                       // text rows above the note pane at the last draw
     wordstartui::cMenuBar mMenu;
     int mMenuMacroState = 0;              // MacroMenuState() mMenu was built for

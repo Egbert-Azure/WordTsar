@@ -2117,6 +2117,7 @@ void cWSWordTsar::OnResize(int rows, int cols)
 {
     mRows = rows;
     mCols = cols;
+    mResized = true;
     LayoutChrome();
 }
 
@@ -3070,11 +3071,12 @@ void cWSWordTsar::DrawEditor(cScreen& screen, const cTheme& theme)
         mNoteEditor->SetChromeRows(mRows - noteRows);
         mNoteView->SetBounds(noteRect);
 
-        if (textRows != mNoteTextRows)
+        if ((textRows != mNoteTextRows) || (mResized == true))
         {
             mView->EnsureCaretVisible();
             mNoteView->EnsureCaretVisible();
             mNoteTextRows = textRows;
+            mResized = false;
         }
 
         mView->Draw(screen);
@@ -3099,6 +3101,11 @@ void cWSWordTsar::DrawEditor(cScreen& screen, const cTheme& theme)
     {
         mEditor->SetChromeRows(mRows - editorRows);
         mView->SetBounds(editorRect);
+        if (mResized == true)
+        {
+            mView->EnsureCaretVisible();
+            mResized = false;
+        }
         mView->Draw(screen);
     }
 

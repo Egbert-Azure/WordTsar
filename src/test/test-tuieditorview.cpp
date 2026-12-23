@@ -2884,6 +2884,45 @@ TEST_CASE("cWSEditorView - a click past the end of a line stays on that line")
 }
 
 
+TEST_CASE("ws - the cursor stays on screen when the window gets smaller")
+{
+    cWSWordTsar app;
+    app.TestCountModals();
+    app.TestEnterEditor();
+    cWSEditorCtrl* editor = app.TestGetEditor();
+    for (int line = 0; line < 60; ++line)
+    {
+        editor->GetDocument()->Insert("line " + std::to_string(line) + "\r");
+    }
+    editor->GetDocument()->SetPosition(0);
+    editor->LayoutDocument(true);
+
+    auto shows = [](const wordstartui::cScreen& screen)
+    {
+        std::string text;
+        for (int cell = 0; cell < screen.GetRows() * screen.GetCols(); ++cell)
+        {
+            text += screen.GetCell(cell / screen.GetCols(), cell % screen.GetCols())->textUtf8;
+        }
+        return text.find("line 30 ") != std::string::npos;
+    };
+
+    wordstartui::cScreen large;
+    large.Resize(50, 80);
+    app.TestResize(50, 80);
+    app.TestDraw(large);
+    editor->GetDocument()->SetPosition(editor->GetLayout()->GetLineByRawLineNumber(30)->documentPosition);
+    app.TestDraw(large);
+    REQUIRE(shows(large) == true);
+
+    wordstartui::cScreen small;
+    small.Resize(20, 80);
+    app.TestResize(20, 80);
+    app.TestDraw(small);
+    CHECK(shows(small) == true);
+}
+
+
 TEST_CASE("cWSEditorView - a mouse click ends the typing group")
 {
     cWSEditorCtrl editor;
