@@ -91,6 +91,7 @@ public:
     // ---- Pure virtual: clipboard and search ----
     void ClipboardCopy(void) override;
     void ClipboardPaste(void) override;
+    void TerminalPaste(const std::string& text);              // Text pasted by the terminal
     void FindAgain(void) override;
     bool ReplaceAgain(bool noquery = false) override;
     bool PromptFind(sFindRequest& request) override;

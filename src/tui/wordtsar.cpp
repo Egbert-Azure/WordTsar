@@ -3777,11 +3777,12 @@ bool cWSWordTsar::HandleEvent(const sInputEvent& event)
         return true;
     }
 
-    // While a note is open, mouse events go to the note pane and the cursor
-    // in the text stays at the note; keys go through mEditor to the note.
+    // While a note is open, mouse events and pastes go to the note pane and the
+    // cursor in the text stays at the note; keys go through mEditor to the note.
     cWSEditorView* target = mView;
     SyncNotePane();
-    if ((mNoteView != nullptr) && (event.type == wordstartui::INPUT_TYPE_MOUSE))
+    if ((mNoteView != nullptr) &&
+        ((event.type == wordstartui::INPUT_TYPE_MOUSE) || (event.type == wordstartui::INPUT_TYPE_PASTE)))
     {
         target = mNoteView;
     }

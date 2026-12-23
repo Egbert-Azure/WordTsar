@@ -58,6 +58,7 @@ public:
 private:
     void InitializeEvent(sInputEvent& event) const;
     bool ReadByte(uint8_t& byte, int timeoutMs);
+    void ReadPaste(sInputEvent& event);
     bool DecodeBytes(sInputEvent& event, const std::vector<uint8_t>& bytes);
     bool DecodeEscape(sInputEvent& event, const std::vector<uint8_t>& bytes);
     bool DecodeCsi(sInputEvent& event, const std::string& sequence);
