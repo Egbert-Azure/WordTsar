@@ -183,6 +183,7 @@ private:
     void GetHeaderFooter(cRTFGroup *group, const std::string &type) ;
     void ProcessHeaderChildren(cRTFGroup *group) ;
     void EmitHeaderPrefix(void) ;
+    void EmitHeaderAlignTab(void) ;
     std::string ExtractGroupText(cRTFGroup *group) ;
     void CollectHeaderFooterContent(cRTFGroup *group, std::string &currentLine, std::vector<std::string> &lines, std::string &alignment) ;
 

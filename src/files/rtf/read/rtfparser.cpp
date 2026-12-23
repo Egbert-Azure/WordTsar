@@ -2027,6 +2027,35 @@ void cRTFParser::EmitHeaderPrefix(void)
 
 /////////////////////////////////////////////////////////////////////////////
 ///
+/// @return nothing
+///
+/// @brief
+/// Insert the center or right tab of a header/footer line with \qc or \qr
+/// alignment, once, before the first content of the line.
+///
+/////////////////////////////////////////////////////////////////////////////
+void cRTFParser::EmitHeaderAlignTab(void)
+{
+    if(!mHeaderNeedAlignTab)
+    {
+        return ;
+    }
+    mHeaderNeedAlignTab = false ;
+
+    if(mRTFParaState.mAlign == "qc" || mRTFParaState.mAlign == "qr")
+    {
+        sWSTab tab ;
+        tab.tabsize = 0 ;
+        tab.abstabsize = 0 ;
+        tab.size = 0 ;
+        tab.type = (mRTFParaState.mAlign == "qc") ? TAB_CENTER : TAB_RIGHT ;
+        mDocument->InsertTab(tab) ;
+    }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
 /// @param  group [in] - RTF group containing header/footer content
 ///
 /// @return nothing
@@ -2064,29 +2093,7 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
                             {
                                 std::string instrText = ExtractGroupText(fieldGroup) ;
 
-                                // Emit alignment tab before variable if needed
-                                if(mHeaderNeedAlignTab)
-                                {
-                                    mHeaderNeedAlignTab = false ;
-                                    if(mRTFParaState.mAlign == "qc")
-                                    {
-                                        sWSTab tab ;
-                                        tab.tabsize = 0 ;
-                                        tab.abstabsize = 0 ;
-                                        tab.size = 0 ;
-                                        tab.type = TAB_CENTER ;
-                                        mDocument->InsertTab(tab) ;
-                                    }
-                                    else if(mRTFParaState.mAlign == "qr")
-                                    {
-                                        sWSTab tab ;
-                                        tab.tabsize = 0 ;
-                                        tab.abstabsize = 0 ;
-                                        tab.size = 0 ;
-                                        tab.type = TAB_RIGHT ;
-                                        mDocument->InsertTab(tab) ;
-                                    }
-                                }
+                                EmitHeaderAlignTab() ;
 
                                 // Emit formatting before variable
                                 EmitFont() ;
@@ -2151,16 +2158,19 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
                 else if(word->mWord == "chpgn")
                 {
                     // Legacy page number field
+                    EmitHeaderAlignTab() ;
                     mDocument->InsertVariable(VAR_PAGE_NUMBER) ;
                     mFirstColumn = false ;
                 }
                 else if(word->mWord == "chdate")
                 {
+                    EmitHeaderAlignTab() ;
                     mDocument->InsertVariable(VAR_DATE) ;
                     mFirstColumn = false ;
                 }
                 else if(word->mWord == "chtime")
                 {
+                    EmitHeaderAlignTab() ;
                     mDocument->InsertVariable(VAR_TIME) ;
                     mFirstColumn = false ;
                 }
@@ -2181,29 +2191,7 @@ void cRTFParser::ProcessHeaderChildren(cRTFGroup *group)
 
             case eRTFTypeText :
             {
-                // Emit alignment tab before first text on this line
-                if(mHeaderNeedAlignTab)
-                {
-                    mHeaderNeedAlignTab = false ;
-                    if(mRTFParaState.mAlign == "qc")
-                    {
-                        sWSTab tab ;
-                        tab.tabsize = 0 ;
-                        tab.abstabsize = 0 ;
-                        tab.size = 0 ;
-                        tab.type = TAB_CENTER ;
-                        mDocument->InsertTab(tab) ;
-                    }
-                    else if(mRTFParaState.mAlign == "qr")
-                    {
-                        sWSTab tab ;
-                        tab.tabsize = 0 ;
-                        tab.abstabsize = 0 ;
-                        tab.size = 0 ;
-                        tab.type = TAB_RIGHT ;
-                        mDocument->InsertTab(tab) ;
-                    }
-                }
+                EmitHeaderAlignTab() ;
 
                 // Emit formatting changes (font, color, attributes) -- no DoDotChanges
                 EmitFont() ;
@@ -2517,13 +2505,18 @@ void cRTFParser::CheckFirstChar(void)
 ///
 /// @brief
 /// Called before anything is inserted into a paragraph: writes the hard
-/// return a \par left pending, then the dot commands and character
+/// return a \par left pending, or the alignment tab of a header or footer
+/// line, then the dot commands and character
 /// formatting that changed.
 ///
 /////////////////////////////////////////////////////////////////////////////
 void cRTFParser::DoChanges(void)
 {
-    if(mRequireHardReturn && !mInHeaderFooter)
+    if(mInHeaderFooter)
+    {
+        EmitHeaderAlignTab() ;
+    }
+    else if(mRequireHardReturn)
     {
         EmitParagraph() ;
     }

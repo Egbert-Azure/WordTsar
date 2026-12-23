@@ -2249,3 +2249,27 @@ TEST_CASE("RTF reader - a zero byte does not end the file")
     std::replace(rtf.begin(), rtf.end(), '|', '\0') ;
     CHECK(RTFLines(rtf) == "One\nTwo\nThree") ;
 }
+
+
+TEST_CASE("RTF reader - the alignment tab comes first in a header that starts with an escaped character or a field")
+{
+    EnsureQApplication() ;
+
+    std::string marker(1, static_cast<char>(MARKER_CHAR)) ;
+    CHECK(FindParagraph(ParseRTF("{\\rtf1\\ansi{\\header\\qc\\'c4rger}Body}"), ".h1") == ".h1 " + marker + "\xC3\x84rger") ;
+    CHECK(FindParagraph(ParseRTF("{\\rtf1\\ansi{\\header\\qr\\u196?rger}Body}"), ".h1") == ".h1 " + marker + "\xC3\x84rger") ;
+
+    cDocument doc ;
+    doc.Clear() ;
+    cRTFParser parser("{\\rtf1\\ansi{\\header\\qc\\chpgn}Body}", &doc, nullptr) ;
+    POSITION_T start, end ;
+    PARAGRAPH_T header = 0 ;
+    while (header < doc.GetNumberofParagraphs() && doc.GetParagraphText(header).rfind(".h1", 0) != 0)
+    {
+        header++ ;
+    }
+    REQUIRE(header < doc.GetNumberofParagraphs()) ;
+    doc.GetParagraphStartandEnd(header, start, end) ;
+    CHECK(doc.GetControlChar(start + 4) == STYLE_TAB) ;
+    CHECK(doc.GetControlChar(start + 5) == STYLE_VARIABLE) ;
+}
