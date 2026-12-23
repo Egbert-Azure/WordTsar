@@ -3768,19 +3768,19 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
     }
     else if (startsWith(".lm"))
     {
-        double value = mDocument->GetValue(text.substr(3), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
         char type = mDocument->GetType(text.substr(3)) ;
         mWLeftMargin = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".rm"))
     {
-        double value = mDocument->GetValue(text.substr(3), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
         char type = mDocument->GetType(text.substr(3)) ;
         mWRightMarginPos = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".pm"))
     {
-        double value = mDocument->GetValue(text.substr(3), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
         char type = mDocument->GetType(text.substr(3)) ;
         mWFirstLine = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
@@ -3791,31 +3791,31 @@ void cDOCXFile::SaveDotCommand(pugi::xml_node &body, std::string &text)
         {
             rest = rest.substr(1) ;   // .poo/.poe (odd/even) -- treated the same as .po here
         }
-        double value = mDocument->GetValue(rest, incdec) ;
+        double value = mDocument->GetValueOrZero(rest, incdec) ;
         char type = mDocument->GetType(rest) ;
         mWPageOffset = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".mt"))
     {
-        double value = mDocument->GetValue(text.substr(3), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
         char type = mDocument->GetType(text.substr(3)) ;
         mWTopMargin = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".mb"))
     {
-        double value = mDocument->GetValue(text.substr(3), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
         char type = mDocument->GetType(text.substr(3)) ;
         mWBottomMargin = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".psb"))
     {
-        double value = mDocument->GetValue(text.substr(4), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(4), incdec) ;
         char type = mDocument->GetType(text.substr(4)) ;
         mWSpaceBefore = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }
     else if (startsWith(".psa"))
     {
-        double value = mDocument->GetValue(text.substr(4), incdec) ;
+        double value = mDocument->GetValueOrZero(text.substr(4), incdec) ;
         char type = mDocument->GetType(text.substr(4)) ;
         mWSpaceAfter = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
     }

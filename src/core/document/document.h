@@ -442,6 +442,7 @@ public:
     // --- Conversion Utilities ---
     COORD_T ConvertToTwips(double value, char type, double cwidth = 240) ;
     double GetValue(std::string txt, bool &incdec) ;
+    double GetValueOrZero(const std::string &txt, bool &incdec) ;
     char GetType(std::string text) ;
     double EvaluateExpression(const std::string &text, bool &incdec, bool &hasUnits) ;
     bool EvaluateMeasurement(const std::string &text, double defaultTwips, double &twips,

@@ -846,7 +846,7 @@ void cRTFWriter::PreScanMargins(void)
         if (lowtext.starts_with(".poo") || lowtext.starts_with(".poe"))
         {
             // odd/even page offset -- skip the 'o' or 'e' suffix
-            double value = mDocument->GetValue(paraText.substr(4), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(4), incdec) ;
             char type = mDocument->GetType(paraText.substr(4)) ;
             if (!incdec)
             {
@@ -855,7 +855,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".po"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -864,7 +864,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".lm"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -873,7 +873,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".rm"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -882,7 +882,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".pm"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -891,7 +891,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".mt"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -900,7 +900,7 @@ void cRTFWriter::PreScanMargins(void)
         }
         else if (lowtext.starts_with(".mb"))
         {
-            double value = mDocument->GetValue(paraText.substr(3), incdec) ;
+            double value = mDocument->GetValueOrZero(paraText.substr(3), incdec) ;
             char type = mDocument->GetType(paraText.substr(3)) ;
             if (!incdec)
             {
@@ -1876,7 +1876,7 @@ void cRTFWriter::CreateDot(std::string &text)
                 ControlWord("sect") ;
                 ControlWord("sectd") ;
                 ControlWord("sbknone") ;
-                int value = static_cast<int>(mDocument->GetValue(text.substr(3), incdec));
+                int value = static_cast<int>(mDocument->GetValueOrZero(text.substr(3), incdec));
 
                 // Always emit \cols (including \cols 1 to explicitly reset)
                 ControlWord("cols", value) ;
@@ -1887,7 +1887,7 @@ void cRTFWriter::CreateDot(std::string &text)
                     std::string colrest = text.substr(3) ;
                     colrest = AfterLast(colrest, ' ') ;
                     colrest = AfterLast(colrest, ',') ;
-                    double w = mDocument->GetValue(colrest, incdec) ;
+                    double w = mDocument->GetValueOrZero(colrest, incdec) ;
                     char t = mDocument->GetType(colrest) ;
 
                     if (std::abs(w) >= 1e-6)
@@ -1957,7 +1957,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // footer margin
             else if (StartsWith(lowtext, ".fm", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
                 int twips = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
                 ControlWord("footery", twips) ;
@@ -2019,7 +2019,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // header margin
             else if (StartsWith(lowtext, ".hm", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
                 int twips = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
                 ControlWord("headery", twips) ;
@@ -2086,7 +2086,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // line height (.lh maps to \sl with negative value for exact height)
             else if (StartsWith(lowtext, ".lh", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec) ;
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec) ;
                 char type = mDocument->GetType(text.substr(3)) ;
                 int twips = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
                 // Negative \sl = exact line height in twips
@@ -2122,7 +2122,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // left margin
             else if (StartsWith(lowtext, ".lm", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
 
                 int newlm;
@@ -2141,7 +2141,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // bottom margin -- section-level property, needs section break
             if (StartsWith(lowtext, ".mb", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
 
                 mCurrentBottomMargin = mDocument->ConvertToTwips(value, type);
@@ -2160,7 +2160,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // top margin -- section-level property, needs section break
             else if (StartsWith(lowtext, ".mt", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
 
                 mCurrentTopMargin = mDocument->ConvertToTwips(value, type);
@@ -2231,7 +2231,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // paragraph margin
              else if (StartsWith(lowtext, ".pm", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
 
                 int newpm ;
@@ -2279,7 +2279,7 @@ void cRTFWriter::CreateDot(std::string &text)
                 {
                     rest = rest.substr(1) ;
 
-                    double value = mDocument->GetValue(rest, incdec);
+                    double value = mDocument->GetValueOrZero(rest, incdec);
                     char type = mDocument->GetType(rest);
                     size_t twips = mDocument->ConvertToTwips(value, type) ;
 
@@ -2304,7 +2304,7 @@ void cRTFWriter::CreateDot(std::string &text)
                 }
                 else                            // .po
                 {
-                    double value = mDocument->GetValue(rest, incdec);
+                    double value = mDocument->GetValueOrZero(rest, incdec);
                     char type = mDocument->GetType(rest);
                     size_t twips = mDocument->ConvertToTwips(value, type) ;
 
@@ -2340,7 +2340,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // paragraph space before (.psb maps to \sb)
             else if (StartsWith(lowtext, ".psb", &rest))
             {
-                double value = mDocument->GetValue(text.substr(4), incdec) ;
+                double value = mDocument->GetValueOrZero(text.substr(4), incdec) ;
                 char type = mDocument->GetType(text.substr(4)) ;
                 int twips = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
                 ControlWord("sb", twips) ;
@@ -2349,7 +2349,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // paragraph space after (.psa maps to \sa)
             else if (StartsWith(lowtext, ".psa", &rest))
             {
-                double value = mDocument->GetValue(text.substr(4), incdec) ;
+                double value = mDocument->GetValueOrZero(text.substr(4), incdec) ;
                 char type = mDocument->GetType(text.substr(4)) ;
                 int twips = static_cast<int>(mDocument->ConvertToTwips(value, type)) ;
                 ControlWord("sa", twips) ;
@@ -2361,7 +2361,7 @@ void cRTFWriter::CreateDot(std::string &text)
             // right margin  (really right indent)
             if (StartsWith(lowtext, ".rm", &rest))
             {
-                double value = mDocument->GetValue(text.substr(3), incdec);
+                double value = mDocument->GetValueOrZero(text.substr(3), incdec);
                 char type = mDocument->GetType(text.substr(3));
 
                 int newrm ;
@@ -2423,7 +2423,7 @@ void cRTFWriter::CreateDot(std::string &text)
                         item = item.substr(1) ;
                     }
 
-                    double value = mDocument->GetValue(item, incdec);
+                    double value = mDocument->GetValueOrZero(item, incdec);
                     char type = mDocument->GetType(item);
                     int newtab = static_cast<int>(mDocument->ConvertToTwips(value, type));
 

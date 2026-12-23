@@ -4356,6 +4356,23 @@ TEST_CASE("SR Command Parsing")
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/// @brief A malformed .SR value leaves the roll as it was
+/////////////////////////////////////////////////////////////////////////////
+TEST_CASE("SR Command - a malformed value changes nothing")
+{
+    ensureQApplication();
+    cDocument doc;
+    cLayout layout;
+    layout.SetDocument(&doc);
+
+    layout.ParseDotCommand(".SR 5");
+    layout.ParseDotCommand(".SR abc");
+    CHECK(layout.GetSubSuperRoll() == 150);
+    layout.ParseDotCommand(".SR -((1");
+    CHECK(layout.GetSubSuperRoll() == 150);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 /// @brief Test subscript/superscript segment attributes
 /////////////////////////////////////////////////////////////////////////////
 TEST_CASE("Subscript/Superscript Segment Attributes")

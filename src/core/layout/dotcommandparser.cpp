@@ -1206,7 +1206,7 @@ eDotCommandStatus cDotCommandParser::ParseSubSuperRoll(const std::string& comman
     bool incdec;
     double roll = mDocument->GetValue(param, incdec);
 
-    if (roll < 0.0 && !incdec)
+    if (roll == -32768.0 || (roll < 0.0 && !incdec))
     {
         return DOT_ERROR;
     }
@@ -1297,7 +1297,7 @@ eDotCommandStatus cDotCommandParser::ParsePageNumber(const std::string& command)
     bool incdec;
     double pageNum = mDocument->GetValue(param, incdec);
 
-    if (pageNum < 1.0 && !incdec)
+    if (pageNum == -32768.0 || (pageNum < 1.0 && !incdec))
     {
         return DOT_ERROR;
     }

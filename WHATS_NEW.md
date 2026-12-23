@@ -18,7 +18,7 @@ Release history for WordTsar, in reverse chronological order.
 - Fixed: text was lost when a WordStar file had a header, color, font or tab record of an unusual size.
 - Fixed: saving a WordStar file wrote random values into the width and previous font of a font that did not come from a WordStar file.
 - Fixed: a dot command with thousands of nested brackets crashed WordTsar.app and ws. A value longer than 256 characters or nested deeper than 64 is now an error.
-- Fixed: a malformed dot command value such as .mt 1..5 or .po ((1 set a wrong value or 0. It is now an error and changes nothing.
+- Fixed: a malformed dot command value such as .mt 1..5, .po ((1 or .sr abc set a wrong value or 0. It is now an error and changes nothing.
 - Fixed: a Word file with a very large list start number hung WordTsar. Start numbers above 32767 are read as 32767, and list letters past 780 as digits.
 - Fixed: a note that a Word file refers to more than once was copied for every reference. It is now read once, at the first reference.
 - Fixed: running out of memory while a WordStar, RTF or Word file was opened ended the program. The file is now reported as not opened.

@@ -3037,7 +3037,7 @@ static bool ExpressionTooComplex(const std::string &text)
 /// @param   txt          [in] - the string we are converting to a double
 /// @param   incdec       [out] - true if this is an increment or decrement, else false
 ///
-/// @return  double
+/// @return  double, -32768.0 if the text has no value or is malformed
 ///
 /// @brief
 /// Converts a string to a double, removing the type indicator (M, ", C, etc)
@@ -3095,9 +3095,28 @@ double cDocument::GetValue(std::string txt, bool &incdec)
 
     std::string expression_str = txt.c_str() ;
 
-    value = mMath.DoMath(expression_str) ;
-    
-    return value ;
+    bool valid = false ;
+    value = mMath.DoMath(expression_str, &valid) ;
+
+    return valid ? value : -32768.0 ;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////
+///
+/// @param   txt          [in] - the string we are converting to a double
+/// @param   incdec       [out] - true if this is an increment or decrement, else false
+///
+/// @return  double, 0.0 if the text has no value or is malformed
+///
+/// @brief
+/// GetValue() for the file writers, which have no error to report.
+///
+/////////////////////////////////////////////////////////////////////////////
+double cDocument::GetValueOrZero(const std::string &txt, bool &incdec)
+{
+    double value = GetValue(txt, incdec) ;
+    return (value == -32768.0) ? 0.0 : value ;
 }
 
 

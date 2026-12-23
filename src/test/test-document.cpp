@@ -6412,14 +6412,14 @@ TEST_CASE("Measurement System")
         
         // Test with non-numeric input
         double result1 = document.GetValue("abc", incDec);
-        CHECK(result1 == 0.0); // Should return 0 for invalid input
+        CHECK(result1 == -32768.0); // Should return the error value for invalid input
         
         double result2 = document.GetValue("", incDec);
         CHECK(result2 == -32768.0); // Should return 0 for empty input
         
         double result3 = document.GetValue("12.34.56", incDec);
-        // Should handle malformed decimals gracefully
-        CHECK(result3 >= 0.0);
+        // Malformed decimals return the error value
+        CHECK(result3 == -32768.0);
     }
 
     SUBCASE("GetType - Common Types")
