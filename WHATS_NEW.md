@@ -2,7 +2,7 @@
 
 Release history for WordTsar, in reverse chronological order.
 
-## 0.22.0 (unreleased)
+## 0.22.0 (2026-12-23) Paragraph styles and upstream 0.5.1926
 
 **Fixes**
 
